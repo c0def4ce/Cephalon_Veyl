@@ -359,7 +359,11 @@ function liveWorldState(data) {
   remaining(data.alerts).forEach(item => add("Alerts", "Alert", item.mission?.type, item.mission?.node, rewardText(item.mission?.reward), liveExpiry(item.expiry), null, { missionType: item.mission?.type, node: item.mission?.node, faction: item.mission?.faction, level: item.mission?.minEnemyLevel && `${item.mission.minEnemyLevel}–${item.mission.maxEnemyLevel}` }));
   remaining(data.invasions).filter(item => !item.completed).forEach(item => add("Invasions", "Invasion", `${item.attacker?.faction || "Attacker"} vs ${item.defender?.faction || "Defender"}`, item.node, `Attacker: ${rewardText(item.attacker?.reward)} · Defender: ${rewardText(item.defender?.reward)}`, liveExpiry(item.expiry), Math.floor(item.completion || 0), { node: item.node, faction: `${item.attacker?.faction || "Unknown"} / ${item.defender?.faction || "Unknown"}` }));
 
-  if (data.arbitration) add("Arbitrations", "Arbitration", data.arbitration.missionType, data.arbitration.node, data.arbitration.enemy, liveExpiry(data.arbitration.expiry), null, { missionType: data.arbitration.missionType, node: data.arbitration.node, faction: data.arbitration.enemy });
+  if (data.arbitration) {
+    const arbitrationNode = String(data.arbitration.node || "");
+    const readableNode = arbitrationNode.startsWith("SolNode") ? "Node details unavailable" : arbitrationNode;
+    add("Arbitrations", "Arbitration", data.arbitration.missionType, readableNode, data.arbitration.rewardPool || "Arbitration rotation", liveExpiry(data.arbitration.expiry), null, { missionType: data.arbitration.missionType, node: readableNode, faction: data.arbitration.enemy });
+  }
   if (data.sortie) remaining(data.sortie.variants).forEach((mission, index) => add("Sorties", `Sortie · ${data.sortie.boss || "Active"}${data.sortie.variants.length > 1 ? ` · ${index + 1}/3` : ""}`, mission.missionType, mission.node, data.sortie.rewardPool || "Sortie reward pool", liveExpiry(data.sortie.expiry), null, { missionType: mission.missionType, node: mission.node, faction: data.sortie.faction, boss: data.sortie.boss, modifier: mission.modifier, description: mission.modifierDescription }));
   if (data.archonHunt) {
     const missions = remaining(data.archonHunt.missions).length ? data.archonHunt.missions : remaining(data.archonHunt.variants);
