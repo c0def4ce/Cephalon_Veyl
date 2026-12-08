@@ -275,6 +275,29 @@ input[type=checkbox]:focus-visible,select:focus-visible,button:focus-visible{out
 .module-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(177,198,210,.08);font-size:13px;color:#c4d1d7}
 .module-row span{color:var(--cyan);font:600 12px var(--display);letter-spacing:.08em}
 
+/* Warframe-style tactical world-state cards */
+.world-state-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.world-event-card{position:relative;min-width:0;padding:13px 14px 11px;background:linear-gradient(135deg,rgba(14,24,29,.95),rgba(10,16,21,.9));border:1px solid rgba(105,212,220,.17);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:border-color .18s,background .18s}
+.world-event-card::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--cyan),transparent 78%);opacity:.55}
+.world-event-card:hover{border-color:rgba(105,212,220,.45);background:linear-gradient(135deg,rgba(17,34,39,.98),rgba(10,17,22,.95))}
+.world-event-head{display:flex;align-items:center;gap:10px;min-width:0}
+.world-event-title{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.world-event-title strong{overflow:hidden;color:#e5edef;font:600 17px/1.1 var(--display);letter-spacing:.045em;text-overflow:ellipsis;white-space:nowrap}
+.world-event-title small,.world-event-description{color:#8fa2ab;font-size:10px;letter-spacing:.045em}
+.world-event-head .tag{flex:none;border-color:rgba(240,191,112,.22);color:#e5bf7f;background:rgba(240,191,112,.06)}
+.world-event-description{margin:10px 0 0;line-height:1.5;white-space:pre-line}
+.world-event-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(177,198,210,.08)}
+.world-event-facts>div,.world-event-foot>div:first-child{display:flex;min-width:0;flex-direction:column;gap:3px}
+.world-event-facts small,.world-event-foot>div:first-child small{color:#647983;font-size:8px;font-weight:700;letter-spacing:.14em}
+.world-event-facts span,.world-event-foot>div:first-child span{overflow-wrap:anywhere;color:#c4d1d7;font-size:11px;line-height:1.4}
+.world-event-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:11px;padding-top:9px;border-top:1px solid rgba(177,198,210,.08)}
+.world-event-foot .event-timer{flex:none;text-align:right}
+.world-event-foot .event-timer strong{color:var(--cyan);font:600 14px var(--display);letter-spacing:.06em}
+.world-event-foot .event-timer small{display:block;color:#647983;font-size:8px;letter-spacing:.14em}
+.event-symbol.global-boosts,.event-symbol.events{color:var(--gold);border-color:rgba(240,191,112,.25);background:rgba(240,191,112,.07)}
+@media(max-width:780px){.world-state-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.world-event-card{padding:11px}.world-event-title strong{font-size:15px}.world-event-facts{gap:7px}.world-event-foot{align-items:flex-start}}
+
 /* ==========================================================================
    10. Responsive layouts
    ========================================================================== */

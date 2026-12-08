@@ -50,7 +50,7 @@ const RARITY_CHANCE = {
 const REFINEMENTS = Object.keys(RARITY_CHANCE.Common);
 const RIVEN_STATS = [...new Set(SAMPLE.riven.flatMap(r => r.positive))];
 const LICH_ELEMENTS = [...new Set(SAMPLE.lich.map(l => l.element))];
-const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", Nightwave: "♧" };
+const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧" };
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
 
 const NOTIFY_OPTIONS = [
@@ -187,19 +187,11 @@ function listModule(toolbar, note = SAMPLE_NOTE) {
 const modules = {
   "World State": {
     defaults: { category: "All" },
-    markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category)),
+    markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()),
     results: f => {
       const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category);
       if (!rows.length) return emptyState("No events in this category", "Choose another category to review current activity.");
-      return `<div class="data-list">${rows.map(e => `
-        <div class="data-row">
-          <div class="event-symbol ${e.category.toLowerCase().replace(/\s+/g, "-")}">${TIMER_ICONS[e.category]}</div>
-          <div class="data-main"><strong>${escapeHtml(e.label)} <span class="tag">${escapeHtml(e.tag)}</span></strong><small>${escapeHtml(e.location)}</small></div>
-          <div class="data-meta"><small>REWARD</small><span>${escapeHtml(e.reward)}</span></div>
-          <div class="event-timer">${e.endsAt
-            ? `<strong data-ends="${e.endsAt}">${formatRemaining(e.endsAt - Date.now())}</strong><small>REMAINING</small>`
-            : `<strong>${e.progress}%</strong><small>PROGRESS</small>`}</div>
-        </div>`).join("")}</div>`;
+      return `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>`;
     }
   },
   "Market": {
@@ -329,23 +321,56 @@ function liveExpiry(value) {
   return Number.isFinite(timestamp) && timestamp > Date.now() ? timestamp : null;
 }
 
+function worldStateNote() {
+  return worldStateLive
+    ? `LIVE WARFRAME STATUS API · UPDATED ${new Date(worldStateFetchedAt).toLocaleTimeString()}`
+    : "CONNECTING TO WARFRAME STATUS API";
+}
+
+function renderWorldEvent(e) {
+  const icon = TIMER_ICONS[e.category] || "◉";
+  const timer = e.endsAt
+    ? `<strong data-ends="${e.endsAt}">${formatRemaining(e.endsAt - Date.now())}</strong><small>REMAINING</small>`
+    : e.progress != null
+      ? `<strong>${e.progress}%</strong><small>PROGRESS</small>`
+      : `<strong>ACTIVE</strong><small>STATUS</small>`;
+  const facts = [e.missionType && ["MISSION", e.missionType], e.node && ["STAR CHART", e.node], e.modifier && ["MODIFIER", e.modifier], e.faction && ["FACTION", e.faction], e.boss && ["TARGET", e.boss], e.level && ["LEVEL", e.level], e.mapType && ["MAP TYPE", e.mapType], e.hazards && ["HAZARDS", e.hazards], e.boon && ["BOON", e.boon]]
+    .filter(Boolean);
+  return `<article class="world-event-card">
+    <header class="world-event-head"><div class="event-symbol ${e.category.toLowerCase().replace(/\s+/g, "-")}">${icon}</div><div class="world-event-title"><strong>${escapeHtml(e.label)}</strong><small>${escapeHtml(e.location)}</small></div><span class="tag">${escapeHtml(e.tag)}</span></header>
+    ${e.description ? `<p class="world-event-description">${escapeHtml(e.description)}</p>` : ""}
+    ${facts.length ? `<div class="world-event-facts">${facts.map(([label, value]) => `<div><small>${escapeHtml(label)}</small><span>${escapeHtml(value)}</span></div>`).join("")}</div>` : ""}
+    <footer class="world-event-foot"><div><small>${e.category === "Global Boosts" ? "SYSTEM BOOST" : "REWARD / INTEL"}</small><span>${escapeHtml(e.reward || "No reward details supplied")}</span></div><div class="event-timer">${timer}</div></footer>
+  </article>`;
+}
+
 function liveWorldState(data) {
   const rows = [];
-  const add = (category, label, tag, location, reward, endsAt, progress) => {
+  const add = (category, label, tag, location, reward, endsAt, progress, extra = {}) => {
     if (endsAt && endsAt <= Date.now()) return;
-    rows.push({ category, label, tag: tag || "ACTIVE", location: location || "Location unavailable", reward: reward || "—", endsAt, progress });
+    rows.push({ category, label, tag: tag || "ACTIVE", location: location || "Location unavailable", reward: reward || "—", endsAt, progress, ...extra });
   };
   const remaining = list => Array.isArray(list) ? list : [];
 
-  remaining(data.fissures).forEach(item => add("Fissures", "Void Fissure", [item.tier, item.isStorm ? "STORM" : "", item.isHard ? "STEEL PATH" : ""].filter(Boolean).join(" · "), item.node, item.missionType, liveExpiry(item.expiry)));
-  remaining(data.alerts).forEach(item => add("Alerts", "Alert", item.mission?.type, item.mission?.node, item.mission?.reward?.asString || item.mission?.reward?.items?.map(reward => reward.name).join(", "), liveExpiry(item.expiry)));
-  remaining(data.invasions).filter(item => !item.completed).forEach(item => add("Invasions", "Invasion", item.attacker?.faction || item.defender?.faction, item.node, item.attacker?.reward?.asString || item.defender?.reward?.asString, liveExpiry(item.expiry), Math.floor(item.completion || 0)));
+  const rewardText = reward => reward?.asString || reward?.items?.map(item => item.name).join(", ") || reward?.countedItems?.map(item => `${item.count}× ${item.type}`).join(", ") || "—";
+  remaining(data.fissures).forEach(item => add("Fissures", "Void Fissure", [item.tier, item.isStorm ? "STORM" : "", item.isHard ? "STEEL PATH" : ""].filter(Boolean).join(" · "), item.node, item.missionType, liveExpiry(item.expiry), null, { missionType: item.missionType, node: item.node, faction: item.enemy, description: item.isStorm ? "Void Storm active on this node." : "" }));
+  remaining(data.alerts).forEach(item => add("Alerts", "Alert", item.mission?.type, item.mission?.node, rewardText(item.mission?.reward), liveExpiry(item.expiry), null, { missionType: item.mission?.type, node: item.mission?.node, faction: item.mission?.faction, level: item.mission?.minEnemyLevel && `${item.mission.minEnemyLevel}–${item.mission.maxEnemyLevel}` }));
+  remaining(data.invasions).filter(item => !item.completed).forEach(item => add("Invasions", "Invasion", `${item.attacker?.faction || "Attacker"} vs ${item.defender?.faction || "Defender"}`, item.node, `Attacker: ${rewardText(item.attacker?.reward)} · Defender: ${rewardText(item.defender?.reward)}`, liveExpiry(item.expiry), Math.floor(item.completion || 0), { node: item.node, faction: `${item.attacker?.faction || "Unknown"} / ${item.defender?.faction || "Unknown"}` }));
 
-  if (data.arbitration) add("Arbitrations", "Arbitration", data.arbitration.missionType, data.arbitration.node, data.arbitration.enemy, liveExpiry(data.arbitration.expiry));
-  if (data.sortie) remaining(data.sortie.variants).forEach((mission, index) => add("Sorties", index === 0 ? `Sortie · ${data.sortie.boss || "Active"}` : "Sortie Mission", mission.missionType, mission.node, mission.modifier, liveExpiry(data.sortie.expiry)));
-  if (data.archonHunt) remaining(data.archonHunt.variants).forEach((mission, index) => add("Archon Hunts", index === 0 ? `Archon Hunt · ${data.archonHunt.boss || "Active"}` : "Archon Hunt Mission", data.archonHunt.faction, mission.node, mission.missionType, liveExpiry(data.archonHunt.expiry)));
+  if (data.arbitration) add("Arbitrations", "Arbitration", data.arbitration.missionType, data.arbitration.node, data.arbitration.enemy, liveExpiry(data.arbitration.expiry), null, { missionType: data.arbitration.missionType, node: data.arbitration.node, faction: data.arbitration.enemy });
+  if (data.sortie) remaining(data.sortie.variants).forEach((mission, index) => add("Sorties", `Sortie · ${data.sortie.boss || "Active"}${data.sortie.variants.length > 1 ? ` · ${index + 1}/3` : ""}`, mission.missionType, mission.node, data.sortie.rewardPool || "Sortie reward pool", liveExpiry(data.sortie.expiry), null, { missionType: mission.missionType, node: mission.node, faction: data.sortie.faction, boss: data.sortie.boss, modifier: mission.modifier, description: mission.modifierDescription }));
+  if (data.archonHunt) {
+    const missions = remaining(data.archonHunt.missions).length ? data.archonHunt.missions : remaining(data.archonHunt.variants);
+    missions.forEach((mission, index) => add("Archon Hunts", `Archon Hunt · ${data.archonHunt.boss || "Active"}${missions.length > 1 ? ` · ${index + 1}/${missions.length}` : ""}`, mission.type || mission.missionType || data.archonHunt.faction, mission.node, data.archonHunt.rewardPool || "Archon Hunt reward pool", liveExpiry(data.archonHunt.expiry), null, { missionType: mission.type || mission.missionType, node: mission.node, faction: data.archonHunt.faction, boss: data.archonHunt.boss, description: [mission.nightmare && "Nightmare mission", mission.archwingRequired && "Archwing required", mission.isSharkwing && "Archwing underwater"].filter(Boolean).join(" · "), hazards: Array.isArray(mission.levelAuras) ? mission.levelAuras.map(aura => typeof aura === "string" ? aura : aura.name || aura.description || "").filter(Boolean).join(", ") : "" }));
+  }
+  remaining(data.globalUpgrades).forEach(boost => add("Global Boosts", boost.upgrade || "System Boost", `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim(), "Origin System", boost.upgrade || "Global upgrade", liveExpiry(boost.expiry), null, { description: "Active system-wide booster", boon: `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim() }));
+  remaining(data.events).forEach(event => add("Events", event.name || "System Event", event.tooltip || "EVENT", event.node || event.victimNode || "Origin System", rewardText(event.reward) !== "—" ? rewardText(event.reward) : event.description, liveExpiry(event.expiry), null, { node: event.node || event.victimNode, faction: event.faction, description: event.description || event.tooltip }));
+  [["Cetus", data.cetusCycle], ["Orb Vallis", data.vallisCycle], ["Cambion Drift", data.cambionCycle], ["Earth", data.earthCycle], ["Zariman", data.zarimanCycle]].forEach(([region, cycle]) => {
+    if (cycle?.expiry) add("Open World", `${region} Cycle`, cycle.state || cycle.shortString || "Cycle", region, cycle.state || cycle.shortString || "Open-world cycle", liveExpiry(cycle.expiry), null, { mapType: region, description: "Current open-world environmental cycle" });
+  });
 
-  return rows.sort((a, b) => (a.endsAt || Infinity) - (b.endsAt || Infinity));
+  const priority = { Sorties: 0, "Archon Hunts": 1, Arbitrations: 2, "Global Boosts": 3, Alerts: 4, Events: 5, Invasions: 6, Fissures: 7 };
+  return rows.sort((a, b) => (priority[a.category] ?? 99) - (priority[b.category] ?? 99) || (a.endsAt || Infinity) - (b.endsAt || Infinity));
 }
 
 function updateOverviewWorldState() {
@@ -354,8 +379,9 @@ function updateOverviewWorldState() {
   if (!list || !note) return;
 
   const icons = { Fissures: "✧", Alerts: "◉", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳" };
-  const rows = SAMPLE.worldState.slice(0, 6);
-  list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${icons[event.category] || "◉"}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : `<strong>${event.progress ?? "—"}%</strong><small>PROGRESS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
+  const preferred = ["Sorties", "Archon Hunts", "Arbitrations", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures"];
+  const rows = preferred.map(category => SAMPLE.worldState.find(event => event.category === category)).filter(Boolean).slice(0, 6);
+  list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${icons[event.category] || TIMER_ICONS[event.category] || "◉"}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
   note.innerHTML = `<span class="pulse-dot"></span> ${worldStateLive ? `LIVE WARFRAME STATUS FEED · UPDATED ${new Date(worldStateFetchedAt).toLocaleTimeString()}` : "LIVE WARFRAME STATUS FEED · SOURCE UNAVAILABLE"}`;
   const count = document.querySelector(".metric-grid .metric-card:first-child .metric-value");
   if (count) count.textContent = String(SAMPLE.worldState.length).padStart(2, "0");
@@ -380,6 +406,7 @@ function refreshResults() {
   const module = modules[currentView];
   const target = content.querySelector("[data-results]");
   if (module && module.results && target) target.innerHTML = module.results(filters[currentView]);
+  if (currentView === "World State") content.querySelector(".module-panel .panel-footnote")?.replaceChildren(Object.assign(document.createElement("span"), { className: "pulse-dot" }), document.createTextNode(` ${worldStateNote()}`));
   updateTimers();
 }
 
