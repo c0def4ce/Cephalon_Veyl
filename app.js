@@ -4,12 +4,12 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const SAMPLE_NOTE = "SAMPLE DATA // THIS FEED IS NOT CONNECTED";
+const ORDIS_DISCORD_INVITE = "https://discord.gg/4m3Ya3Yqz9";
 
 const defaults = {
   lastView: "Overview",
   watchlist: ["Arcane Energize", "Wisp Prime Set", "Galvanized Diffusion"],
   progress: { masteryRank: "", masteryXp: "", goals: [] },
-  discordInvite: "",
   notify: { worldState: true, market: true, riven: false, lich: true },
   prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true }
 };
@@ -109,7 +109,6 @@ function loadState() {
       ...saved,
       watchlist: Array.isArray(saved.watchlist) ? saved.watchlist : clone(defaults.watchlist),
       progress: { ...clone(defaults.progress), ...(saved.progress || {}), goals: Array.isArray(saved.progress?.goals) ? saved.progress.goals : [] },
-      discordInvite: typeof saved.discordInvite === "string" ? saved.discordInvite : "",
       notify: { ...defaults.notify, ...(saved.notify || {}) },
       prefs: { ...defaults.prefs, ...(saved.prefs || {}) }
     };
@@ -185,16 +184,6 @@ function toggleList(options) {
     const [group, key] = path.split(".");
     return `<label class="toggle-row"><span><strong>${label}</strong><small>${description}</small></span><input type="checkbox" data-pref="${path}"${state[group][key] ? " checked" : ""}></label>`;
   }).join("")}</div>`;
-}
-
-function discordInviteHref(value = state.discordInvite) {
-  try {
-    const url = new URL(value);
-    const supportedHost = ["discord.gg", "www.discord.gg", "discord.com", "www.discord.com"].includes(url.hostname);
-    return url.protocol === "https:" && supportedHost && /\/(invite\/)?[A-Za-z0-9-]+\/?$/.test(url.pathname) ? url.href : "";
-  } catch {
-    return "";
-  }
 }
 
 function listModule(toolbar, note = SAMPLE_NOTE) {
@@ -325,9 +314,8 @@ const modules = {
     defaults: {},
     markup: () => `<div class="module-grid two-col">
       <section class="panel module-panel"><div class="eyebrow">ORDIS COMMUNITY</div><h3 class="panel-title">Development relay</h3>
-        <p class="muted-note">Use the ORDIS development and test server while integrations are being prepared.</p>
-        ${discordInviteHref() ? `<a class="external-link" href="${escapeHtml(discordInviteHref())}" target="_blank" rel="noopener noreferrer">OPEN ORDIS DEVELOPMENT SERVER ↗</a>` : `<div class="invite-placeholder">SERVER INVITE NOT CONFIGURED · ADD IT IN SETTINGS</div>`}
-        <div class="module-actions"><button class="secondary-button" type="button" data-action="discord-connect">CHECK BOT RELAY</button></div>
+        <p class="muted-note">Join the ORDIS development community for project updates, testing and support.</p>
+        <a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a>
       </section>
       <section class="panel module-panel"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
         ${emptyState("NOT CONNECTED", "The ORDIS bot is not configured yet. No server, channel or permission data is available, and nothing has been connected.")}
@@ -338,10 +326,8 @@ const modules = {
   "Settings": {
     defaults: {},
     markup: () => `<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
-      <p class="muted-note">Link this panel to the ORDIS development and test Discord server. Its invite is not in the repository, so it remains unset until a server invite is supplied.</p>
-      <label class="search-field wide-field"><span>DISCORD SERVER INVITE</span><input type="url" data-discord-invite value="${escapeHtml(state.discordInvite)}" placeholder="https://discord.gg/your-server-invite" autocomplete="off"></label>
-      <div class="module-actions"><button class="secondary-button" type="button" data-action="save-discord-invite">SAVE RELAY LINK</button></div>
-      ${discordInviteHref() ? `<a class="external-link" href="${escapeHtml(discordInviteHref())}" target="_blank" rel="noopener noreferrer">OPEN ORDIS DEVELOPMENT SERVER ↗</a>` : `<p class="muted-note invite-placeholder">ORDIS RELAY · INVITE LINK NOT CONFIGURED</p>`}
+      <p class="muted-note">Connect with the ORDIS community for development updates, testing and support.</p>
+      <a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a>
     </section>
     <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3>
       <div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are intentionally on hold until DE confirms an approved integration path and project continuity. ORDIS will never ask for or store your Warframe password.</p></div></div>
@@ -643,15 +629,6 @@ function onAction(event) {
     persist();
     setView("Progress Tracker");
     showToast("Goal removed from your local progress log.");
-  } else if (action === "save-discord-invite") {
-    const invite = content.querySelector("[data-discord-invite]")?.value.trim() || "";
-    if (invite && !discordInviteHref(invite)) return showToast("Enter a valid Discord invite URL.");
-    state.discordInvite = invite;
-    persist();
-    setView("Settings");
-    showToast(invite ? "ORDIS relay link saved in this browser." : "ORDIS relay link cleared.");
-  } else if (action === "discord-connect") {
-    showToast("Discord bot integration is not configured yet. Nothing was connected.");
   } else if (action === "reset") {
     resetState();
   }
