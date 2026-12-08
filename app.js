@@ -5,6 +5,28 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const SAMPLE_NOTE = "SAMPLE DATA // THIS FEED IS NOT CONNECTED";
 const ORDIS_DISCORD_INVITE = "https://discord.gg/4m3Ya3Yqz9";
+const WARFRAME_ITEM_IMAGES = {
+  "Arcane Energize": "ArcaneProjectionBI.png",
+  "Wisp Prime": "WispPrime.png",
+  "Wisp Prime Set": "WispPrime.png",
+  "Galvanized Diffusion": "WeaponFireIterationsSPModMods.jpg",
+  "Primed Continuity": "AbilityDurationMod.jpg",
+  "Ash Prime": "AshPrime.png",
+  "Ash Prime Set": "AshPrime.png",
+  "Orokin Catalyst": "ComponentCatalyst.png",
+  "Kavasa Prime Kubrow Collar": "KubrowCollarPrimeA.png",
+  Rubico: "Rubico.png",
+  Soma: "Soma.png",
+  Lenz: "Lenz.png",
+  Kohm: "Kohm.png",
+  "Kuva Bramma": "KuvaGrnBow.png",
+  "Kuva Hek": "KuvaHek.png",
+  "Kuva Nukor": "KuvaNukor.png",
+  "Kuva Ogris": "KuvaLichOgrisSkin.png",
+  "Lith C1": "RelicLithA.png",
+  "Meso A1": "RelicMesoA.png",
+  "Neo B2": "RelicNeoA.png"
+};
 
 const defaults = {
   lastView: "Overview",
@@ -138,6 +160,13 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function warframeItemIcon(name, fallback = "◇") {
+  const image = WARFRAME_ITEM_IMAGES[name];
+  return image
+    ? `<img class="item-image" src="assets/warframe/${image}" alt="" loading="lazy" decoding="async">`
+    : `<span class="item-glyph" aria-hidden="true">${fallback}</span>`;
+}
+
 function showToast(message) {
   if (!state.prefs.toasts) return;
   toast.textContent = message;
@@ -204,7 +233,7 @@ function progressModuleMarkup() {
     </section>
   </div>
   <section class="panel module-panel progress-goals"><div class="panel-heading"><div><div class="eyebrow">PERSONAL TRACKING</div><h3>Collection goals</h3></div><span class="local-stamp">SAVED ON THIS DEVICE</span></div>
-    ${goals.length ? `<div class="goal-list">${goals.map(goal => `<article class="goal-row${goal.mastered ? " mastered" : ""}"><button class="goal-toggle" type="button" data-action="toggle-progress-goal" data-id="${escapeHtml(goal.id)}" aria-pressed="${Boolean(goal.mastered)}"><span>${goal.mastered ? "✓" : ""}</span><div><strong>${escapeHtml(goal.name)}</strong><small>${escapeHtml(goal.category)} · ${goal.mastered ? "MASTERED" : "IN PROGRESS"}</small></div></button><button class="goal-remove" type="button" data-action="remove-progress-goal" data-id="${escapeHtml(goal.id)}" aria-label="Remove ${escapeHtml(goal.name)}">×</button></article>`).join("")}</div>` : emptyState("No goals tracked yet", "Add items or milestones above. Your progress log stays in this browser.")}
+    ${goals.length ? `<div class="goal-list">${goals.map(goal => `<article class="goal-row${goal.mastered ? " mastered" : ""}"><button class="goal-toggle" type="button" data-action="toggle-progress-goal" data-id="${escapeHtml(goal.id)}" aria-pressed="${Boolean(goal.mastered)}"><span>${goal.mastered ? "✓" : ""}</span>${warframeItemIcon(goal.name)}<div><strong>${escapeHtml(goal.name)}</strong><small>${escapeHtml(goal.category)} · ${goal.mastered ? "MASTERED" : "IN PROGRESS"}</small></div></button><button class="goal-remove" type="button" data-action="remove-progress-goal" data-id="${escapeHtml(goal.id)}" aria-label="Remove ${escapeHtml(goal.name)}">×</button></article>`).join("")}</div>` : emptyState("No goals tracked yet", "Add items or milestones above. Your progress log stays in this browser.")}
   </section>`;
 }
 
@@ -240,7 +269,7 @@ const modules = {
         const on = watched.has(m.name);
         const trend = `${m.trend > 0 ? "+" : ""}${m.trend.toFixed(1)}%`;
         return `<tr>
-          <td><span class="item-glyph">◇</span>${escapeHtml(m.name)}</td>
+          <td>${warframeItemIcon(m.name)}${escapeHtml(m.name)}</td>
           <td>${escapeHtml(m.type)}</td>
           <td>${m.price}p</td>
           <td>${m.target ? `${m.target}p` : "—"}</td>
@@ -260,7 +289,7 @@ const modules = {
         (f.stat === "All" || r.positive.includes(f.stat)));
       if (!rows.length) return emptyState("No matching Riven listings", "Adjust the weapon or positive stat filter.");
       return table(["WEAPON", "POSITIVE STATS", "NEGATIVE", "PRICE", "DISPOSITION"], rows.map(r => `<tr>
-        <td><span class="item-glyph">⌁</span>${escapeHtml(r.weapon)}</td>
+        <td>${warframeItemIcon(r.weapon, "⌁")}${escapeHtml(r.weapon)}</td>
         <td>${r.positive.map(escapeHtml).join(" · ")}</td>
         <td>${escapeHtml(r.negative)}</td>
         <td>${r.price}p</td>
@@ -278,8 +307,8 @@ const modules = {
         (f.element === "All" || l.element === f.element));
       if (!rows.length) return emptyState("No matching targets", "Adjust the weapon or element filter.");
       return table(["TARGET", "WEAPON", "ELEMENT", "EPHEMERA", "STATUS"], rows.map(l => `<tr>
-        <td><span class="item-glyph">✳</span>${escapeHtml(l.target)}</td>
-        <td>${escapeHtml(l.weapon)}</td>
+        <td><span class="item-glyph" aria-hidden="true">✳</span>${escapeHtml(l.target)}</td>
+        <td>${warframeItemIcon(l.weapon)}${escapeHtml(l.weapon)}</td>
         <td>${escapeHtml(l.element)}</td>
         <td class="${l.ephemera === "Available" ? "trend-up" : "neutral-text"}">${l.ephemera}</td>
         <td>${escapeHtml(l.status)}</td>
@@ -294,7 +323,7 @@ const modules = {
       const rows = SAMPLE.relics.filter(r => !q || r.name.toLowerCase().includes(q));
       if (!rows.length) return emptyState("No matching relics", "Try a different relic name.");
       return rows.map(r => `<div class="relic-block">
-        <div class="relic-head"><strong>${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted ? " tag-red" : ""}">${r.vaulted ? "VAULTED" : "UNVAULTED"}</span></div>
+        <div class="relic-head"><strong>${warframeItemIcon(r.name)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted ? " tag-red" : ""}">${r.vaulted ? "VAULTED" : "UNVAULTED"}</span></div>
         ${table(["REWARD", "RARITY", `${f.refinement.toUpperCase()} CHANCE`], r.rewards.map(([item, rarity]) => `<tr>
           <td>${escapeHtml(item)}</td>
           <td>${rarity}</td>
@@ -333,6 +362,10 @@ const modules = {
       <div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are intentionally on hold until DE confirms an approved integration path and project continuity. ORDIS will never ask for or store your Warframe password.</p></div></div>
       <button class="secondary-button" type="button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button>
       <p class="muted-note">The Progress Log is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p>
+    </section>
+    <section class="panel module-panel"><div class="eyebrow">ARTWORK CREDITS</div><h3 class="panel-title">Warframe item icons</h3>
+      <p class="muted-note">Item images are from Warframe’s Public Export. Warframe and its game assets are owned by Digital Extremes. ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.</p>
+      <div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div>
     </section>
     <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>
       ${toggleList(PREF_OPTIONS)}
