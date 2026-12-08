@@ -413,6 +413,35 @@ body{background:radial-gradient(ellipse at 78% -14%,rgba(92,136,160,.2),transpar
 .goal-toggle strong{color:#dce7e9;font-size:13px}.goal-row.mastered .goal-toggle strong{color:#97a9ad;text-decoration:line-through}
 .goal-toggle small{color:#758995;font-size:8px;letter-spacing:.1em}
 .goal-remove{width:28px;height:28px;background:transparent;border:1px solid transparent;color:#82949d;font-size:18px}.goal-remove:hover{color:var(--red);border-color:rgba(212,125,120,.3)}
+
+/* Prime white, Orokin gold and cyan energy accents with an Orbiter command view. */
+:root{--text:#f1eee5;--muted:#b5b8b6;--gold:#ecd18c;--cyan:#8ce8ef;--cyan-soft:rgba(140,232,239,.14);--panel:#1b252b;--panel-2:#253239}
+body{background:radial-gradient(ellipse at 82% 0%,rgba(140,232,239,.10),transparent 38%),radial-gradient(ellipse at 8% 90%,rgba(236,209,140,.055),transparent 35%),linear-gradient(180deg,#151d22,#0c1216 80%)}
+.hero-panel{height:280px;background:#11191f;border-color:rgba(236,209,140,.36)}
+.orbiter-backdrop{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,15,19,.78) 0%,rgba(9,15,19,.48) 50%,rgba(9,15,19,.12) 100%),url('assets/warframe/ui/orbiter-interior.jpg') center 43%/cover;opacity:.76}
+.hero-panel:before{z-index:1;background:linear-gradient(90deg,rgba(8,14,18,.3),transparent 70%),repeating-linear-gradient(135deg,transparent 0 34px,rgba(236,209,140,.025) 35px 36px)}
+.hero-content{z-index:3;max-width:52%;padding-top:34px}
+.hero-image{right:30%;height:190px;opacity:.82;z-index:2}
+.deimos-window{position:absolute;z-index:2;right:2.3%;top:26px;bottom:43px;width:26%;min-width:190px;border:2px solid rgba(236,209,140,.65);outline:1px solid rgba(140,232,239,.25);outline-offset:4px;background:linear-gradient(180deg,rgba(7,13,17,.04),rgba(7,13,17,.37)),url('assets/warframe/ui/deimos-cycler-planet-sky.png') center/cover;box-shadow:inset 0 0 28px rgba(0,0,0,.55),0 0 24px rgba(140,232,239,.14)}
+.deimos-window:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.12),transparent 35%,rgba(8,14,19,.25));pointer-events:none}
+.deimos-window span,.deimos-window small{position:absolute;left:10px;z-index:1;padding:4px 6px;background:rgba(8,14,19,.78);font-size:8px;letter-spacing:.14em;color:#f2dcaa}
+.deimos-window span{top:10px}.deimos-window small{bottom:9px;color:var(--cyan)}
+.nav-icon img{width:20px;height:20px;object-fit:contain;display:block;filter:drop-shadow(0 0 4px rgba(140,232,239,.22))}
+.metric-icon img{width:24px;height:24px;object-fit:contain;display:block}
+.event-icon{width:24px;height:24px;object-fit:contain;display:block}
+.event-symbol .event-icon{width:24px;height:24px}
+.welcome-side{display:flex;align-items:center;gap:20px}
+.welcome-artwork{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid rgba(236,209,140,.22);background:linear-gradient(130deg,rgba(236,209,140,.06),rgba(140,232,239,.035));color:#a9b8ba;font-size:8px;letter-spacing:.12em;text-transform:uppercase}
+.welcome-icon{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(140,232,239,.2))}
+.activity-image{width:20px;height:20px;object-fit:contain}
+.item-fallback{object-fit:contain;padding:3px}
+.metric-card,.panel{background:linear-gradient(145deg,rgba(35,46,50,.98),rgba(18,28,32,.99));border-color:rgba(236,209,140,.18)}
+.panel-heading h3,.panel-title,.metric-value{color:#f4f1e8}
+.event-symbol{background:linear-gradient(145deg,rgba(140,232,239,.1),rgba(236,209,140,.035))}
+.hero-kicker{color:#e4d9ba}.hero-content h2 span{color:var(--cyan)}
+.welcome-artwork,.date-block{flex-shrink:0}
+@media(max-width:780px){.hero-image{right:31%;height:145px;opacity:.45}.deimos-window{right:4%;width:31%;min-width:145px}.hero-content{max-width:58%}.welcome-side{gap:10px}}
+@media(max-width:560px){.hero-panel{min-height:300px}.hero-content{max-width:100%;padding:22px 18px}.hero-image{right:8%;height:105px;top:auto;bottom:7px;opacity:.38}.deimos-window{right:13px;top:auto;bottom:13px;width:37%;height:92px;min-width:120px}.hero-index{display:none}.welcome-side{align-items:flex-start;flex-direction:column;gap:8px}.welcome-artwork{padding:4px 7px}.welcome-icon{width:27px;height:27px}}
 .connection-settings,.account-sync-panel{margin-bottom:15px}
 .invite-placeholder{margin:13px 0 0;padding:11px;border:1px dashed rgba(227,194,127,.27);color:#aa9b76;font-size:9px;letter-spacing:.11em}
 .account-pending{display:flex;gap:13px;padding:13px;margin:12px 0 16px;border:1px solid rgba(184,168,238,.22);background:rgba(184,168,238,.045)}

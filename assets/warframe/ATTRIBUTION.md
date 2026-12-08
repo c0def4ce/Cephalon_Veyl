@@ -33,3 +33,17 @@ Item-to-file mapping:
 | Lith C1 | `RelicLithA.png` |
 | Meso A1 | `RelicMesoA.png` |
 | Neo B2 | `RelicNeoA.png` |
+
+Interface artwork:
+
+| Section or use | Asset files | Source |
+| --- | --- | --- |
+| Orbiter interior backdrop | `ui/orbiter-interior.jpg` | [Warframe Wiki, Orbiter](https://wiki.warframe.com/w/Orbiter) |
+| Deimos hull viewport | `ui/deimos-cycler-planet-sky.png` | [Official Image Asset category](https://wiki.warframe.com/w/Category:Official_Image_Asset) |
+| Alerts, Invasions, Sorties, Fissures, Arbitrations | `ui/star-chart-*-node.png` | Official Warframe Star Chart image assets via [Warframe Wiki](https://wiki.warframe.com/w/Category:Official_Image_Asset) |
+| Kuva activities | `ui/star-chart-kuva-flood-node.png`, `ui/star-chart-kuva-siphon-node.png` | Official Warframe Star Chart image assets |
+| Riven activity | `ui/riven-splicer.png`, `ui/riven-mod-slot.png` | Official Warframe image assets |
+| Archon Hunt and Nightwave | `ui/ArchonHunter.png`, `ui/Nightwave.png` | [WarframeStatus public image catalogue](https://docs.warframestat.us/) |
+| Orbiter corridor screenshot | `ui/orbiter-interior.jpg` | [Warframe Wiki, Orbiter](https://wiki.warframe.com/w/Orbiter) |
+
+Warframe and all game artwork remain the property of Digital Extremes. Assets are used under the Warframe fan content policy; ORDIS is unofficial and is not endorsed by Digital Extremes. See the policy links above for current requirements.

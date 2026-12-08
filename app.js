@@ -74,7 +74,16 @@ const RARITY_CHANCE = {
 const REFINEMENTS = Object.keys(RARITY_CHANCE.Common);
 const RIVEN_STATS = [...new Set(SAMPLE.riven.flatMap(r => r.positive))];
 const LICH_ELEMENTS = [...new Set(SAMPLE.lich.map(l => l.element))];
-const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧", "Steel Path": "⬟", Archimedea: "◈", Syndicate: "⌬", "Void Trader": "◇", "Prime Resurgence": "◉", "Daily Deals": "◍", Duviri: "⌂", "Kuva Fortress": "⚒", "Sentient Outpost": "◈", Synthesis: "⌖", Descendia: "⬡", Conclave: "⚔", "Clan Initiative": "⌘", News: "▤" };
+const TIMER_ICONS = {
+  Alerts: "star-chart-alert-node.png", Fissures: "star-chart-void-fissure-node.png", Invasions: "star-chart-invasion-node.png",
+  Sorties: "star-chart-sortie-node.png", Arbitrations: "star-chart-arbitration-node.png", "Archon Hunts": "ArchonHunter.png",
+  "Global Boosts": "star-chart-node-container.png", Events: "star-chart-alert-node.png", "Open World": "star-chart-landscape-node.png",
+  Nightwave: "Nightwave.png", "Steel Path": "star-chart-steel-meridian-node.png", Archimedea: "star-chart-arbitration-node.png",
+  Syndicate: "star-chart-steel-meridian-node.png", "Void Trader": "star-chart-node-container.png", "Prime Resurgence": "star-chart-node-container.png",
+  "Daily Deals": "star-chart-node-container.png", Duviri: "star-chart-landscape-node.png", "Kuva Fortress": "star-chart-kuva-flood-node.png",
+  "Sentient Outpost": "star-chart-node-container.png", Synthesis: "star-chart-node-container.png", Descendia: "star-chart-landscape-node.png",
+  Conclave: "star-chart-steel-meridian-node.png", "Clan Initiative": "star-chart-node-container.png", News: "star-chart-alert-node.png"
+};
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
 
 const NOTIFY_OPTIONS = [
@@ -90,10 +99,10 @@ const PREF_OPTIONS = [
 ];
 const DISCORD_FEATURES = ["Server announcements", "World-state alert posts", "Market and Riven match alerts", "Role-restricted commands"];
 const HISTORY = [
-  { icon: "◇", tone: "gold", title: "Riven listing matched", detail: "Rubico · Critical Chance", time: "2 MIN AGO" },
-  { icon: "◉", tone: "blue", title: "World-state update", detail: "New Void Fissure detected", time: "14 MIN AGO" },
-  { icon: "♧", tone: "violet", title: "Discord relay not connected", detail: "ORDIS bot is not configured", time: "1 HOUR AGO" },
-  { icon: "✳", tone: "red", title: "Lich watchlist updated", detail: "Kuva weapon filter saved", time: "3 HOURS AGO" }
+  { icon: "riven-splicer.png", tone: "gold", title: "Riven listing matched", detail: "Rubico · Critical Chance", time: "2 MIN AGO" },
+  { icon: "star-chart-void-fissure-node.png", tone: "blue", title: "World-state update", detail: "New Void Fissure detected", time: "14 MIN AGO" },
+  { icon: "star-chart-node-container.png", tone: "violet", title: "Discord relay not connected", detail: "ORDIS bot is not configured", time: "1 HOUR AGO" },
+  { icon: "star-chart-kuva-siphon-node.png", tone: "red", title: "Lich watchlist updated", detail: "Kuva weapon filter saved", time: "3 HOURS AGO" }
 ];
 
 const viewCopy = {
@@ -160,11 +169,19 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function warframeItemIcon(name, fallback = "◇") {
+function uiIcon(file, className = "") {
+  return `<img class="${className}" src="assets/warframe/ui/${file}" alt="" loading="lazy" decoding="async">`;
+}
+
+function categoryIcon(category, className = "") {
+  return uiIcon(TIMER_ICONS[category] || "star-chart-node-container.png", className);
+}
+
+function warframeItemIcon(name) {
   const image = WARFRAME_ITEM_IMAGES[name];
   return image
     ? `<img class="item-image" src="assets/warframe/${image}" alt="" loading="lazy" decoding="async">`
-    : `<span class="item-glyph" aria-hidden="true">${fallback}</span>`;
+    : uiIcon("star-chart-node-container.png", "item-image item-fallback");
 }
 
 function showToast(message) {
@@ -336,7 +353,7 @@ const modules = {
     defaults: {},
     markup: () => `<div class="module-grid two-col">
       <section class="panel module-panel"><div class="eyebrow">ALERT ROUTING</div><h3 class="panel-title">Delivery categories</h3>${toggleList(NOTIFY_OPTIONS)}<p class="muted-note">Saved on this device. Delivery begins once the bot and feed integrations exist.</p></section>
-      <section class="panel module-panel"><div class="eyebrow">RELAY HISTORY</div><h3 class="panel-title">Recent notifications</h3><div class="activity-list">${HISTORY.map(h => `<div class="activity-item"><span class="activity-mark ${h.tone}">${h.icon}</span><div><strong>${h.title}</strong><p>${h.detail}</p><small>${h.time}</small></div></div>`).join("")}</div><p class="muted-note">Sample history for interface preview only.</p></section>
+      <section class="panel module-panel"><div class="eyebrow">RELAY HISTORY</div><h3 class="panel-title">Recent notifications</h3><div class="activity-list">${HISTORY.map(h => `<div class="activity-item"><span class="activity-mark ${h.tone}">${uiIcon(h.icon, "activity-image")}</span><div><strong>${h.title}</strong><p>${h.detail}</p><small>${h.time}</small></div></div>`).join("")}</div><p class="muted-note">Sample history for interface preview only.</p></section>
     </div>`
   },
   "Discord": {
@@ -377,10 +394,11 @@ const modules = {
 
 function moduleShell(view) {
   const [title, subtitle] = viewCopy[view];
+  const artwork = { "World State": ["star-chart-node-container.png", "Origin System chart"], "Progress Tracker": ["star-chart-landscape-node.png", "Warframe collection"], Market: ["star-chart-node-container.png", "Market inventory"], "Riven Watch": ["riven-splicer.png", "Riven mod"], "Lich Intel": ["star-chart-kuva-siphon-node.png", "Kuva siphon"], "Relic Tracker": ["star-chart-arbitration-node.png", "Relic archive"], Notifications: ["star-chart-alert-node.png", "Alerts"], Discord: ["star-chart-node-container.png", "Relay link"], Settings: ["star-chart-node-container.png", "System settings"] }[view];
   return `<section class="welcome-row">
-      <div><div class="eyebrow"><span class="eyebrow-line"></span> ORDIS // ${view.toUpperCase()}</div>
+      <div class="welcome-heading"><div class="eyebrow"><span class="eyebrow-line"></span> ORDIS // ${view.toUpperCase()}</div>
       <h1>${title}</h1><p class="subheading">${subtitle}</p></div>
-      <div class="date-block"><span>LOCAL SYSTEM TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOCAL TIME</small></div>
+      <div class="welcome-side">${artwork ? `<div class="welcome-artwork">${uiIcon(artwork[0], "welcome-icon")}<span>${artwork[1]}</span></div>` : ""}<div class="date-block"><span>LOCAL SYSTEM TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOCAL TIME</small></div></div>
     </section>${modules[view].markup(filters[view])}
     <footer class="footer"><span>ORDIS // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION CONCEPT · NOT AFFILIATED WITH DIGITAL EXTREMES</span></footer>`;
 }
@@ -398,7 +416,7 @@ function worldStateNote() {
 }
 
 function renderWorldEvent(e) {
-  const icon = TIMER_ICONS[e.category] || "◉";
+  const icon = categoryIcon(e.category, "event-icon");
   const timer = e.endsAt
     ? `<strong data-ends="${e.endsAt}">${formatRemaining(e.endsAt - Date.now())}</strong><small>REMAINING</small>`
     : e.progress != null
@@ -526,10 +544,10 @@ function updateOverviewWorldState() {
   const note = document.querySelector(".world-panel .panel-footnote");
   if (!list || !note) return;
 
-  const icons = { Fissures: "✧", Alerts: "◉", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳" };
+  const icons = {};
   const preferred = ["Sorties", "Archon Hunts", "Archimedea", "Descendia", "Arbitrations", "Steel Path", "Nightwave", "Clan Initiative", "Syndicate", "Conclave", "Void Trader", "Prime Resurgence", "Daily Deals", "Duviri", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures", "News"];
   const rows = preferred.map(category => SAMPLE.worldState.find(event => event.category === category)).filter(Boolean).slice(0, 6);
-  list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${icons[event.category] || TIMER_ICONS[event.category] || "◉"}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
+  list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${categoryIcon(event.category, "event-icon")}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
   note.innerHTML = `<span class="pulse-dot"></span> ${worldStateNote()}`;
   const count = document.querySelector(".metric-grid .metric-card:first-child .metric-value");
   if (count) count.textContent = String(SAMPLE.worldState.length).padStart(2, "0");
