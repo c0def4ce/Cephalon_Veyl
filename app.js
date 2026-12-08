@@ -318,7 +318,9 @@ function moduleShell(view) {
 
 function liveExpiry(value) {
   const timestamp = Date.parse(value || "");
-  return Number.isFinite(timestamp) && timestamp > Date.now() ? timestamp : null;
+  const remaining = timestamp - Date.now();
+  // Ignore malformed upstream rotations that would otherwise render century-long timers.
+  return Number.isFinite(timestamp) && remaining > 0 && remaining <= 30 * 24 * 60 * 60 * 1000 ? timestamp : null;
 }
 
 function worldStateNote() {
