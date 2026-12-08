@@ -450,6 +450,11 @@ body{background:radial-gradient(ellipse at 82% 0%,rgba(140,232,239,.10),transpar
 @media(max-width:780px){.hero-image{right:31%;height:145px;opacity:.45}.deimos-window{right:4%;width:31%;min-width:145px}.hero-content{max-width:58%}.welcome-side{gap:10px}}
 @media(max-width:560px){.hero-panel{min-height:300px}.hero-content{max-width:100%;padding:22px 18px}.hero-image{right:8%;height:105px;top:auto;bottom:7px;opacity:.38}.deimos-window{right:13px;top:auto;bottom:13px;width:37%;height:92px;min-width:120px}.hero-index{display:none}.welcome-side{align-items:flex-start;flex-direction:column;gap:8px}.welcome-artwork{padding:4px 7px}.welcome-icon{width:27px;height:27px}}
 .connection-settings,.account-sync-panel{margin-bottom:15px}
+.source-callout{display:grid;gap:6px;margin-top:14px;padding:13px 15px;border:1px solid rgba(236,209,140,.2);border-left:2px solid var(--gold);background:linear-gradient(100deg,rgba(236,209,140,.055),rgba(140,232,239,.025));color:#aebbc0;font-size:11px;line-height:1.5}
+.source-callout strong{font:600 15px var(--display);color:#f4f1e8}
+.source-callout a{width:max-content;color:var(--cyan);font-size:9px;letter-spacing:.12em;text-decoration:none}
+.metric-value a{color:inherit;text-decoration:none}
+.metric-value a:hover{color:var(--cyan)}
 .invite-placeholder{margin:13px 0 0;padding:11px;border:1px dashed rgba(227,194,127,.27);color:#aa9b76;font-size:9px;letter-spacing:.11em}
 .account-pending{display:flex;gap:13px;padding:13px;margin:12px 0 16px;border:1px solid rgba(184,168,238,.22);background:rgba(184,168,238,.045)}
 .account-pending .pending-mark{color:var(--violet);font-size:21px}.account-pending strong{font:600 16px var(--display);color:#e1dcf2}

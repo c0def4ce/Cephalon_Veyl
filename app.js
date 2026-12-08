@@ -3,8 +3,11 @@ const SESSION_START = Date.now();
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const SAMPLE_NOTE = "SAMPLE DATA // THIS FEED IS NOT CONNECTED";
 const ORDIS_DISCORD_INVITE = "https://discord.gg/4m3Ya3Yqz9";
+const WARFRAME_MARKET = "https://warframe.market";
+const WARFRAME_MARKET_AUCTIONS = "https://warframe.market/auctions";
+const WARFRAME_MARKET_DOCS = "https://docs.warframe.market/docs/intro/";
+const MARKET_ATTRIBUTION = "warframe.market API · PC";
 const WARFRAME_ITEM_IMAGES = {
   "Arcane Energize": "ArcaneProjectionBI.png",
   "Wisp Prime": "WispPrime.png",
@@ -25,12 +28,15 @@ const WARFRAME_ITEM_IMAGES = {
   "Kuva Ogris": "KuvaLichOgrisSkin.png",
   "Lith C1": "RelicLithA.png",
   "Meso A1": "RelicMesoA.png",
-  "Neo B2": "RelicNeoA.png"
+  "Neo B2": "RelicNeoA.png",
+  Lith: "RelicLithA.png",
+  Meso: "RelicMesoA.png",
+  Neo: "RelicNeoA.png"
 };
 
 const defaults = {
   lastView: "Overview",
-  watchlist: ["Arcane Energize", "Wisp Prime Set", "Galvanized Diffusion"],
+  watchlist: [],
   progress: { masteryRank: "", masteryXp: "", goals: [] },
   notify: { worldState: true, market: true, riven: false, lich: true },
   prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true }
@@ -38,42 +44,26 @@ const defaults = {
 
 const SAMPLE = {
   worldState: [],
-  market: [
-    { name: "Arcane Energize", type: "Arcane", price: 96, target: 120, trend: 4.2 },
-    { name: "Wisp Prime Set", type: "Warframe", price: 91, target: 85, trend: -1.8 },
-    { name: "Galvanized Diffusion", type: "Mod", price: 16, target: 18, trend: -6.5 },
-    { name: "Primed Continuity", type: "Mod", price: 45, target: null, trend: 0.7 },
-    { name: "Ash Prime Set", type: "Warframe", price: 210, target: null, trend: 2.1 },
-    { name: "Orokin Catalyst", type: "Resource", price: 12, target: null, trend: -0.4 },
-    { name: "Kavasa Prime Kubrow Collar", type: "Cosmetic", price: 22, target: 25, trend: 1.3 }
-  ],
-  riven: [
-    { weapon: "Rubico", positive: ["Critical Chance", "Critical Damage"], negative: "Fire Rate", price: 180, disposition: 4 },
-    { weapon: "Soma", positive: ["Multishot", "Fire Rate"], negative: "Recoil", price: 95, disposition: 3 },
-    { weapon: "Lenz", positive: ["Critical Damage", "Status Chance"], negative: "Zoom", price: 260, disposition: 5 },
-    { weapon: "Kohm", positive: ["Damage", "Critical Chance"], negative: "Reload Speed", price: 40, disposition: 2 }
-  ],
-  lich: [
-    { target: "Kuva Lich · Sample A", weapon: "Kuva Bramma", element: "Heat", ephemera: "Available", status: "Tracking" },
-    { target: "Sister · Sample B", weapon: "Kuva Hek", element: "Cold", ephemera: "Unavailable", status: "Waiting" },
-    { target: "Kuva Lich · Sample C", weapon: "Kuva Nukor", element: "Toxin", ephemera: "Available", status: "Ready" },
-    { target: "Sister · Sample D", weapon: "Kuva Ogris", element: "Electricity", ephemera: "Unavailable", status: "Tracking" }
-  ],
-  relics: [
-    { name: "Lith C1", vaulted: false, rewards: [["Forma Blueprint", "Common"], ["Ferrite Sample", "Common"], ["Sample Prime Chassis", "Uncommon"], ["Sample Prime Systems", "Uncommon"], ["Sample Prime Neuroptics", "Rare"]] },
-    { name: "Meso A1", vaulted: true, rewards: [["Sample Prime Barrel", "Common"], ["Sample Prime Stock", "Uncommon"], ["Sample Prime Receiver", "Rare"]] },
-    { name: "Neo B2", vaulted: false, rewards: [["Sample Resource Cache", "Common"], ["Sample Prime Blueprint", "Uncommon"], ["Sample Prime Set", "Rare"]] }
-  ]
+  market: [], riven: [], lich: [], relics: []
 };
 
-const RARITY_CHANCE = {
-  Common: { Intact: 25.33, Exceptional: 23.33, Flawless: 20, Radiant: 16.67 },
-  Uncommon: { Intact: 11, Exceptional: 13, Flawless: 17, Radiant: 20 },
-  Rare: { Intact: 2, Exceptional: 4, Flawless: 6, Radiant: 10 }
-};
-const REFINEMENTS = Object.keys(RARITY_CHANCE.Common);
-const RIVEN_STATS = [...new Set(SAMPLE.riven.flatMap(r => r.positive))];
-const LICH_ELEMENTS = [...new Set(SAMPLE.lich.map(l => l.element))];
+const REFINEMENTS = ["Intact", "Exceptional", "Flawless", "Radiant"];
+let marketItems = [];
+let marketItemsFetchedAt = null;
+let marketItemsUnavailable = false;
+const marketQuotes = new Map();
+let marketQuoteLoading = new Set();
+let marketQuoteError = new Set();
+let rivenWeapons = [];
+let rivenAttributes = [];
+let rivenStats = [];
+let rivenStatsFetchedAt = null;
+let rivenStatsUnavailable = false;
+let relicData = [];
+let relicDataFetchedAt = null;
+let relicDataUnavailable = false;
+const RELIC_PAGE_SIZE = 30;
+let relicVisibleLimit = RELIC_PAGE_SIZE;
 const TIMER_ICONS = {
   Alerts: "star-chart-alert-node.png", Fissures: "star-chart-void-fissure-node.png", Invasions: "star-chart-invasion-node.png",
   Sorties: "star-chart-sortie-node.png", Arbitrations: "star-chart-arbitration-node.png", "Archon Hunts": "ArchonHunter.png",
@@ -86,35 +76,21 @@ const TIMER_ICONS = {
 };
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
 
-const NOTIFY_OPTIONS = [
-  ["notify.worldState", "World-state alerts", "Fissures, invasions and sortie changes."],
-  ["notify.market", "Market watchlist", "Price targets reached on watched items."],
-  ["notify.riven", "Riven matches", "New listings that match a saved search."],
-  ["notify.lich", "Lich and Sister listings", "Matching Kuva Lich and Sister listings."]
-];
 const PREF_OPTIONS = [
   ["prefs.rememberView", "Remember last view", "Reopen the view you used last time."],
   ["prefs.reduceMotion", "Reduce motion", "Turn off transitions and hover animations."],
   ["prefs.toasts", "Confirmation messages", "Show short feedback after actions."]
 ];
-const DISCORD_FEATURES = ["Server announcements", "World-state alert posts", "Market and Riven match alerts", "Role-restricted commands"];
-const HISTORY = [
-  { icon: "riven-splicer.png", tone: "gold", title: "Riven listing matched", detail: "Rubico · Critical Chance", time: "2 MIN AGO" },
-  { icon: "star-chart-void-fissure-node.png", tone: "blue", title: "World-state update", detail: "New Void Fissure detected", time: "14 MIN AGO" },
-  { icon: "star-chart-node-container.png", tone: "violet", title: "Discord relay not connected", detail: "ORDIS bot is not configured", time: "1 HOUR AGO" },
-  { icon: "star-chart-kuva-siphon-node.png", tone: "red", title: "Lich watchlist updated", detail: "Kuva weapon filter saved", time: "3 HOURS AGO" }
-];
-
 const viewCopy = {
   "Overview": ["Welcome back, <em>Operator.</em>", "Your systems are ready. Here's what's happening across the Origin System."],
   "World State": ["Origin System <em>Intel.</em>", "Review current activities, rotations and event intelligence."],
   "Progress Tracker": ["Operator <em>Progress.</em>", "Keep a private, manual record of mastery and collection goals on this device."],
-  "Market": ["Market <em>Intelligence.</em>", "Search listings, compare prices and keep an eye on your saved items."],
-  "Riven Watch": ["Riven <em>Surveillance.</em>", "Monitor saved weapon and stat combinations for new listings."],
-  "Lich Intel": ["Lich <em>Intelligence.</em>", "Keep track of Kuva Lich and Sister listings and their attributes."],
-  "Relic Tracker": ["Relic <em>Archive.</em>", "Explore relic contents, refinement options and Prime part targets."],
-  "Notifications": ["Your <em>Notifications.</em>", "Manage the updates and alerts delivered through your connected services."],
-  "Discord": ["Community <em>Relay.</em>", "Configure the ORDIS connection for your Discord community."],
+  "Market": ["Market <em>Intelligence.</em>", "Check live PC orders for the items you search or save to your local watchlist."],
+  "Riven Watch": ["Riven <em>Intelligence.</em>", "Compare weekly trade statistics and open current individual contracts on Warframe.market."],
+  "Lich Intel": ["Lich <em>Contracts.</em>", "Open the current Kuva Lich and Sister contracts on Warframe.market."],
+  "Relic Tracker": ["Relic <em>Archive.</em>", "Browse current relic contents, refinement chances and vault status."],
+  "Notifications": ["Your <em>Relay.</em>", "Open live activity in ORDIS or follow community updates in Discord."],
+  "Discord": ["Community <em>Relay.</em>", "Join the ORDIS Discord community and use the bot there."],
   "Settings": ["System <em>Configuration.</em>", "Manage your account, preferences and companion settings."]
 };
 
@@ -135,10 +111,13 @@ let worldStateRefreshing = false;
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null") || {};
+    const legacyDemoWatchlist = ["Arcane Energize", "Wisp Prime Set", "Galvanized Diffusion"];
+    const savedWatchlist = Array.isArray(saved.watchlist) ? saved.watchlist : clone(defaults.watchlist);
+    const migratedWatchlist = savedWatchlist.length === legacyDemoWatchlist.length && legacyDemoWatchlist.every(name => savedWatchlist.includes(name)) ? [] : savedWatchlist;
     return {
       ...clone(defaults),
       ...saved,
-      watchlist: Array.isArray(saved.watchlist) ? saved.watchlist : clone(defaults.watchlist),
+      watchlist: migratedWatchlist,
       progress: { ...clone(defaults.progress), ...(saved.progress || {}), goals: Array.isArray(saved.progress?.goals) ? saved.progress.goals : [] },
       notify: { ...defaults.notify, ...(saved.notify || {}) },
       prefs: { ...defaults.prefs, ...(saved.prefs || {}) }
@@ -175,6 +154,171 @@ function uiIcon(file, className = "") {
 
 function categoryIcon(category, className = "") {
   return uiIcon(TIMER_ICONS[category] || "star-chart-node-container.png", className);
+}
+
+async function getJson(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+  if (!response.ok) throw new Error(`Feed returned ${response.status}`);
+  return response.json();
+}
+
+function responseData(payload) {
+  const data = Array.isArray(payload) ? payload : (payload?.data ?? payload?.items ?? payload?.relics ?? []);
+  return Array.isArray(data) ? data : Object.values(data || {});
+}
+
+function normalizeOrders(payload) {
+  const data = payload?.data ?? payload;
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object") return [...(data.sell || data.sells || []), ...(data.buy || data.buys || [])];
+  return [];
+}
+
+function relicRefinement(value = "") {
+  return REFINEMENTS.find(refinement => new RegExp(`\\b${refinement}\\b`, "i").test(value)) || "Intact";
+}
+
+function normalizeRelics(payload) {
+  const records = responseData(payload);
+  const grouped = new Map();
+  const addRecord = (record, refinement = "") => {
+    const fullName = String(record.name || record.relic || record.relicName || record.shortName || "");
+    const tierRaw = String(record.tier || record.era || fullName.match(/^(Lith|Meso|Neo|Axi|Requiem)\b/i)?.[1] || "Unknown");
+    const tier = tierRaw === "Unknown" ? tierRaw : tierRaw[0].toUpperCase() + tierRaw.slice(1).toLowerCase();
+    const shortName = String(record.shortName || record.relicName || fullName).replace(/^(Lith|Meso|Neo|Axi|Requiem)\s*/i, "").replace(/\s+(Intact|Exceptional|Flawless|Radiant)$/i, "") || "Unknown";
+    if (tier === "Unknown" || shortName === "Unknown") return;
+    const name = `${tier} ${shortName}`;
+    if (!grouped.has(name)) grouped.set(name, { name, tier, shortName, rewardsByRefinement: {}, vaulted: null });
+    const relic = grouped.get(name);
+    const rawVaulted = record.vaulted ?? record.isVaulted ?? record.vaultState;
+    const vaultedValue = typeof rawVaulted === "boolean" ? rawVaulted : typeof rawVaulted === "string" && /^(vaulted|unvaulted|available)$/i.test(rawVaulted) ? /^vaulted$/i.test(rawVaulted) : null;
+    if (typeof vaultedValue === "boolean") relic.vaulted = vaultedValue;
+    const refinementValue = refinement || record.refinement || record.state || relicRefinement(fullName);
+    const defaultRefinement = REFINEMENTS.find(option => option.toLowerCase() === String(refinementValue).toLowerCase()) || relicRefinement(fullName);
+    const rewards = record.rewards;
+    if (Array.isArray(rewards)) {
+      relic.rewardsByRefinement[defaultRefinement] = rewards.map(reward => ({
+        name: reward.itemName || reward.name || reward.item || "Unknown reward",
+        rarity: reward.rarity || "Unknown",
+        chance: Number(String(reward.chance ?? reward.dropChance ?? "").replace("%", ""))
+      }));
+    } else if (rewards && typeof rewards === "object") {
+      for (const [key, list] of Object.entries(rewards)) {
+        if (!Array.isArray(list)) continue;
+        const keyRefinement = REFINEMENTS.find(option => option.toLowerCase() === key.toLowerCase()) || defaultRefinement;
+        relic.rewardsByRefinement[keyRefinement] = list.map(reward => ({
+          name: reward.itemName || reward.name || reward.item || "Unknown reward",
+          rarity: reward.rarity || "Unknown",
+          chance: Number(String(reward.chance ?? reward.dropChance ?? "").replace("%", ""))
+        }));
+      }
+    }
+  };
+  records.forEach(record => addRecord(record));
+  return [...grouped.values()]
+    .filter(relic => Object.keys(relic.rewardsByRefinement).length)
+    .sort((a, b) => ["Lith", "Meso", "Neo", "Axi", "Requiem"].indexOf(a.tier) - ["Lith", "Meso", "Neo", "Axi", "Requiem"].indexOf(b.tier) || a.shortName.localeCompare(b.shortName));
+}
+
+function normalizeRivenStats(payload) {
+  const found = [];
+  const visit = value => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!value || typeof value !== "object") return;
+    if (value.compatibility || value.weapon) {
+      found.push({
+        weapon: String(value.compatibility || value.weapon),
+        type: value.itemType || value.type || "Riven",
+        rerolled: value.rerolled,
+        average: Number(value.avg), median: Number(value.median), minimum: Number(value.min), maximum: Number(value.max),
+        trades: Number(value.pop ?? value.volume ?? value.count ?? value.trades)
+      });
+      return;
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(payload);
+  return found.filter(row => row.weapon && Number.isFinite(row.average));
+}
+
+function marketItemIcon(item, className = "item-image") {
+  const known = WARFRAME_ITEM_IMAGES[item.name];
+  if (known) return `<img class="${className}" src="assets/warframe/${known}" alt="" loading="lazy" decoding="async">`;
+  const thumb = item.thumb || item.i18n?.en?.thumb || item.i18n?.en?.icon;
+  const src = thumb && /^https:\/\/(?:www\.)?warframe\.market\//i.test(thumb)
+    ? thumb
+    : thumb && !/^https?:/i.test(thumb) && /^[\w./-]+$/.test(thumb)
+      ? `https://warframe.market/static/assets/${thumb.replace(/^\/+/, "")}`
+      : "assets/warframe/ui/star-chart-node-container.png";
+  return `<img class="${className}" src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async">`;
+}
+
+async function loadMarketCatalogue() {
+  if (marketItems.length && marketItemsFetchedAt && Date.now() - marketItemsFetchedAt < 6 * HOUR) return;
+  try {
+    const payload = await getJson("/api/market/items");
+    marketItems = responseData(payload).map(item => ({
+      slug: item.slug, id: item.id, name: item.i18n?.en?.name || item.name || item.slug,
+      thumb: item.i18n?.en?.thumb || item.i18n?.en?.icon || item.thumb || item.icon || null, tags: item.tags || []
+    })).filter(item => item.slug && item.name).sort((a, b) => a.name.localeCompare(b.name));
+    marketItemsFetchedAt = Date.now();
+    marketItemsUnavailable = false;
+  } catch {
+    marketItemsUnavailable = true;
+  }
+}
+
+async function loadRivenReference() {
+  if ((rivenWeapons.length || rivenStats.length) && rivenStatsFetchedAt && Date.now() - rivenStatsFetchedAt < 6 * HOUR) return;
+  const [weaponsResult, attributesResult, statsResult] = await Promise.allSettled([
+    getJson("/api/market/riven-weapons"), getJson("/api/market/riven-attributes"), getJson("/api/riven-stats")
+  ]);
+  if (weaponsResult.status === "fulfilled") rivenWeapons = responseData(weaponsResult.value).map(row => ({
+    slug: row.slug, name: row.i18n?.en?.name || row.name || row.slug, thumb: row.i18n?.en?.thumb || row.thumb,
+    type: row.rivenType || "Unknown", disposition: Number(row.disposition), mastery: row.reqMasteryRank
+  })).filter(row => row.slug && row.name);
+  if (attributesResult.status === "fulfilled") rivenAttributes = responseData(attributesResult.value).map(row => ({
+    slug: row.slug, name: row.i18n?.en?.name || row.name || row.slug, type: row.exclusiveTo || [],
+    positiveOnly: Boolean(row.positiveOnly), negativeOnly: Boolean(row.negativeOnly)
+  })).filter(row => row.slug && row.name);
+  if (statsResult.status === "fulfilled") {
+    rivenStats = normalizeRivenStats(statsResult.value);
+    rivenStatsUnavailable = false;
+  } else rivenStatsUnavailable = true;
+  // Keep the reference usable from genuine weekly DE trade records if the
+  // Warframe.market weapon catalogue is unavailable through the Worker.
+  if (!rivenWeapons.length && rivenStats.length) {
+    const byWeapon = new Map();
+    for (const stat of rivenStats) {
+      if (!byWeapon.has(stat.weapon)) byWeapon.set(stat.weapon, {
+        name: stat.weapon,
+        slug: stat.weapon.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+        type: stat.type || "Riven",
+        disposition: NaN
+      });
+    }
+    rivenWeapons = [...byWeapon.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  rivenStatsFetchedAt = Date.now();
+}
+
+async function loadRelics() {
+  if (relicData.length && relicDataFetchedAt && Date.now() - relicDataFetchedAt < 6 * HOUR) return;
+  try {
+    const payload = await getJson("/api/relics");
+    relicData = normalizeRelics(payload);
+    relicDataFetchedAt = Date.now();
+    relicDataUnavailable = relicData.length === 0;
+  } catch {
+    relicDataUnavailable = true;
+  }
+}
+
+async function loadViewData(view) {
+  if (view === "Market") await loadMarketCatalogue();
+  else if (view === "Riven Watch") await loadRivenReference();
+  else if (view === "Relic Tracker") await loadRelics();
+  if (currentView === view) refreshResults();
 }
 
 function warframeItemIcon(name) {
@@ -232,7 +376,7 @@ function toggleList(options) {
   }).join("")}</div>`;
 }
 
-function listModule(toolbar, note = SAMPLE_NOTE) {
+function listModule(toolbar, note = "LIVE DATA FROM ITS LISTED SOURCE") {
   return `<section class="module-toolbar">${toolbar}</section><section class="panel module-panel"><div data-results></div><div class="panel-footnote"><span class="pulse-dot"></span> ${note}</div></section>`;
 }
 
@@ -255,141 +399,22 @@ function progressModuleMarkup() {
 }
 
 const modules = {
-  "World State": {
-    defaults: { category: "All" },
-    markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()),
-    results: f => {
-      const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category);
-      if (!rows.length) return emptyState("No events in this category", "Choose another category to review current activity.");
-      return `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>`;
-    }
-  },
-  "Progress Tracker": {
-    defaults: {},
-    markup: progressModuleMarkup
-  },
+  "World State": { defaults: { category: "All" }, markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()), results: f => { const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category); return rows.length ? `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>` : emptyState("No events in this category", "Choose another category to review current activity."); } },
+  "Progress Tracker": { defaults: {}, markup: progressModuleMarkup },
   "Market": {
-    defaults: { q: "", scope: "All" },
-    markup: f => listModule(searchField("Search items or types", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope)),
-    results: f => {
-      const q = f.q.trim().toLowerCase();
-      const watched = new Set(state.watchlist);
-      const rows = SAMPLE.market.filter(m =>
-        (f.scope === "All" || watched.has(m.name)) &&
-        (!q || `${m.name} ${m.type}`.toLowerCase().includes(q)));
-      if (!rows.length) {
-        return f.scope === "Watchlist" && !q
-          ? emptyState("Watchlist is empty", "Select WATCH on any item to track it here.")
-          : emptyState("No matching items", "Try another item name or type.");
-      }
-      return table(["ITEM", "TYPE", "LOWEST SELL", "TARGET", "7-DAY TREND", "WATCH"], rows.map(m => {
-        const on = watched.has(m.name);
-        const trend = `${m.trend > 0 ? "+" : ""}${m.trend.toFixed(1)}%`;
-        return `<tr>
-          <td>${warframeItemIcon(m.name)}${escapeHtml(m.name)}</td>
-          <td>${escapeHtml(m.type)}</td>
-          <td>${m.price}p</td>
-          <td>${m.target ? `${m.target}p` : "—"}</td>
-          <td class="${m.trend >= 0 ? "trend-up" : "trend-down"}">${trend}</td>
-          <td><button class="watch-toggle${on ? " on" : ""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on ? "WATCHING" : "WATCH"}</button></td>
-        </tr>`;
-      }));
-    }
+    defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope), `${MARKET_ATTRIBUTION} · LIVE ONLINE ORDERS ON REQUEST · CACHED 30 SECONDS · <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
+    results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside ORDIS right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&o.user?.status==="online").map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&o.user?.status==="online").map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"—"}</td><td>${buys.length?buys[0]+"p":"—"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy?" disabled":""}>${busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell · "+buys.length+" buy":"CHECK LIVE"}</button></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
   },
-  "Riven Watch": {
-    defaults: { q: "", stat: "All" },
-    markup: f => listModule(searchField("Search weapon", f.q) + selectField("stat", "POSITIVE STAT", RIVEN_STATS, f.stat)),
-    results: f => {
-      const q = f.q.trim().toLowerCase();
-      const rows = SAMPLE.riven.filter(r =>
-        (!q || r.weapon.toLowerCase().includes(q)) &&
-        (f.stat === "All" || r.positive.includes(f.stat)));
-      if (!rows.length) return emptyState("No matching Riven listings", "Adjust the weapon or positive stat filter.");
-      return table(["WEAPON", "POSITIVE STATS", "NEGATIVE", "PRICE", "DISPOSITION"], rows.map(r => `<tr>
-        <td>${warframeItemIcon(r.weapon, "⌁")}${escapeHtml(r.weapon)}</td>
-        <td>${r.positive.map(escapeHtml).join(" · ")}</td>
-        <td>${escapeHtml(r.negative)}</td>
-        <td>${r.price}p</td>
-        <td class="disposition">${"●".repeat(r.disposition)}${"○".repeat(5 - r.disposition)}</td>
-      </tr>`));
-    }
-  },
-  "Lich Intel": {
-    defaults: { q: "", element: "All" },
-    markup: f => listModule(searchField("Search target or weapon", f.q) + selectField("element", "ELEMENT", LICH_ELEMENTS, f.element)),
-    results: f => {
-      const q = f.q.trim().toLowerCase();
-      const rows = SAMPLE.lich.filter(l =>
-        (!q || `${l.target} ${l.weapon}`.toLowerCase().includes(q)) &&
-        (f.element === "All" || l.element === f.element));
-      if (!rows.length) return emptyState("No matching targets", "Adjust the weapon or element filter.");
-      return table(["TARGET", "WEAPON", "ELEMENT", "EPHEMERA", "STATUS"], rows.map(l => `<tr>
-        <td><span class="item-glyph" aria-hidden="true">✳</span>${escapeHtml(l.target)}</td>
-        <td>${warframeItemIcon(l.weapon)}${escapeHtml(l.weapon)}</td>
-        <td>${escapeHtml(l.element)}</td>
-        <td class="${l.ephemera === "Available" ? "trend-up" : "neutral-text"}">${l.ephemera}</td>
-        <td>${escapeHtml(l.status)}</td>
-      </tr>`));
-    }
-  },
-  "Relic Tracker": {
-    defaults: { q: "", refinement: "Intact" },
-    markup: f => listModule(searchField("Search relic", f.q) + selectField("refinement", "REFINEMENT", REFINEMENTS, f.refinement, false)),
-    results: f => {
-      const q = f.q.trim().toLowerCase();
-      const rows = SAMPLE.relics.filter(r => !q || r.name.toLowerCase().includes(q));
-      if (!rows.length) return emptyState("No matching relics", "Try a different relic name.");
-      return rows.map(r => `<div class="relic-block">
-        <div class="relic-head"><strong>${warframeItemIcon(r.name)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted ? " tag-red" : ""}">${r.vaulted ? "VAULTED" : "UNVAULTED"}</span></div>
-        ${table(["REWARD", "RARITY", `${f.refinement.toUpperCase()} CHANCE`], r.rewards.map(([item, rarity]) => `<tr>
-          <td>${escapeHtml(item)}</td>
-          <td>${rarity}</td>
-          <td>${RARITY_CHANCE[rarity][f.refinement].toFixed(2)}%</td>
-        </tr>`))}
-      </div>`).join("");
-    }
-  },
-  "Notifications": {
-    defaults: {},
-    markup: () => `<div class="module-grid two-col">
-      <section class="panel module-panel"><div class="eyebrow">ALERT ROUTING</div><h3 class="panel-title">Delivery categories</h3>${toggleList(NOTIFY_OPTIONS)}<p class="muted-note">Saved on this device. Delivery begins once the bot and feed integrations exist.</p></section>
-      <section class="panel module-panel"><div class="eyebrow">RELAY HISTORY</div><h3 class="panel-title">Recent notifications</h3><div class="activity-list">${HISTORY.map(h => `<div class="activity-item"><span class="activity-mark ${h.tone}">${uiIcon(h.icon, "activity-image")}</span><div><strong>${h.title}</strong><p>${h.detail}</p><small>${h.time}</small></div></div>`).join("")}</div><p class="muted-note">Sample history for interface preview only.</p></section>
-    </div>`
-  },
-  "Discord": {
-    defaults: {},
-    markup: () => `<div class="module-grid two-col">
-      <section class="panel module-panel"><div class="eyebrow">ORDIS COMMUNITY</div><h3 class="panel-title">Development relay</h3>
-        <p class="muted-note">Join the ORDIS development community for project updates, testing and support.</p>
-        <a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a>
-      </section>
-      <section class="panel module-panel"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
-        ${emptyState("NOT CONNECTED", "The ORDIS bot is not configured yet. No server, channel or permission data is available, and nothing has been connected.")}
-      </section>
-      <section class="panel module-panel"><div class="eyebrow">ROUTING</div><h3 class="panel-title">Notification settings</h3>${toggleList(NOTIFY_OPTIONS)}<p class="muted-note">Saved on this device. Delivery begins once the bot integration exists.</p></section>
-    </div>`
-  },
-  "Settings": {
-    defaults: {},
-    markup: () => `<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
-      <p class="muted-note">Connect with the ORDIS community for development updates, testing and support.</p>
-      <a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a>
-    </section>
-    <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3>
-      <div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are intentionally on hold until DE confirms an approved integration path and project continuity. ORDIS will never ask for or store your Warframe password.</p></div></div>
-      <button class="secondary-button" type="button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button>
-      <p class="muted-note">The Progress Log is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p>
-    </section>
-    <section class="panel module-panel"><div class="eyebrow">ARTWORK CREDITS</div><h3 class="panel-title">Warframe item icons</h3>
-      <p class="muted-note">Item images are from Warframe’s Public Export. Warframe and its game assets are owned by Digital Extremes. ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.</p>
-      <div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div>
-    </section>
-    <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>
-      ${toggleList(PREF_OPTIONS)}
-      <label class="select-field wide-field"><span>DEFAULT VIEW ON LAUNCH</span><select data-pref="prefs.defaultView">${Object.keys(viewCopy).map(v => `<option value="${v}"${v === state.prefs.defaultView ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-      <p class="muted-note">Used when "Remember last view" is off.</p></section>
-      <section class="panel module-panel"><div class="eyebrow">DATA</div><h3 class="panel-title">Reset</h3><p class="muted-note">Clears preferences, the watchlist and notification routing saved on this device.</p><div class="module-actions"><button class="secondary-button" type="button" data-action="reset">RESET TO DEFAULTS</button></div></section>`
-  }
+  "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current Riven offers. Open current individual auctions on Warframe.market.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">BROWSE LIVE AUCTIONS ↗</a></div>`, `WARFRAME.MARKET REFERENCE · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return emptyState("No matching Riven weapons","Try a different weapon name."); return table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","AUCTIONS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;return `<tr><td>${marketItemIcon(r)}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">VIEW AUCTIONS ↗</a></td></tr>`;})); } },
+  "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Current Kuva Lich and Sister contracts</strong><span>Browse active player listings directly at Warframe.market. This view does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>`,"LIVE PLAYER CONTRACTS · WARFRAME.MARKET"), results: () => emptyState("Lich and Sister auctions","Use the live Warframe.market board to review current weapons, progenitors, ephemeras and seller terms.") },
+  "Relic Tracker": { defaults: { q:"", refinement:"Intact" }, markup: f => listModule(searchField("Search relic or reward",f.q)+selectField("refinement","REFINEMENT",REFINEMENTS,f.refinement,false),`WARFRAME STATUS RELIC CATALOGUE · DROP TABLE REWARD CHANCES · <a href="https://github.com/WFCD/warframe-drop-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(relicDataUnavailable&&!relicData.length)return emptyState("Relic data unavailable","The current catalogue could not be loaded. Try again later or consult official drop tables."); const rows=relicData.filter(r=>!q||`${r.name} ${Object.values(r.rewardsByRefinement).flat().map(x=>x.name).join(" ")}`.toLowerCase().includes(q)).slice(0,relicVisibleLimit); if(!rows.length)return emptyState(q?"No matching relics or rewards":"Relic data is loading",q?"Try another relic or reward name.":"Please wait while the current catalogue loads."); return rows.map(r=>{const rewards=r.rewardsByRefinement[f.refinement]||[],v=r.vaulted===true?"VAULTED":r.vaulted===false?"AVAILABLE":"VAULT STATUS UNKNOWN";return `<div class="relic-block"><div class="relic-head"><strong>${warframeItemIcon(r.tier)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted===true?" tag-red":""}">${v}</span></div>${rewards.length?table(["REWARD","RARITY",f.refinement.toUpperCase()+" CHANCE"],rewards.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.rarity)}</td><td>${Number.isFinite(x.chance)?x.chance+"%":"—"}</td></tr>`)):emptyState("No refinement data","The source record has no rewards for this refinement.")}</div>`;}).join("")+(relicData.length>rows.length?`<div class="module-actions"><button class="secondary-button" type="button" data-action="relic-more">LOAD MORE RELICS</button><span class="muted-note">Showing ${rows.length} of ${relicData.length}</span></div>`:""); } },
+  "Notifications": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">LIVE ACTIVITY</div><h3 class="panel-title">Origin System updates</h3><p class="muted-note">World State displays current activities and rotation timers. Market and relic views refresh from their listed sources.</p><a class="external-link" href="#" data-view="World State">OPEN WORLD STATE ↗</a></section><section class="panel module-panel"><div class="eyebrow">COMMUNITY DELIVERY</div><h3 class="panel-title">ORDIS on Discord</h3><p class="muted-note">Join the community server to view bot commands and channel updates. Channel configuration is managed in Discord.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section></div>` },
+  "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ORDIS COMMUNITY</div><h3 class="panel-title">Development relay</h3><p class="muted-note">Join the ORDIS community for project updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section><section class="panel module-panel"><div class="eyebrow">BOT ACCESS</div><h3 class="panel-title">Use ORDIS in Discord</h3><p class="muted-note">Join the test server to use available bot commands. This site cannot verify server channel configuration.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">OPEN DISCORD INVITE ↗</a></section></div>` },
+  "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3><p class="muted-note">Connect with the ORDIS community for development updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section>
+    <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3><div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are on hold until DE confirms an approved integration path. ORDIS will never ask for or store your Warframe password.</p></div></div><button class="secondary-button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button><p class="muted-note">Progress tracking is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p></section>
+    <section class="panel module-panel"><div class="eyebrow">ARTWORK CREDITS</div><h3 class="panel-title">Warframe item icons</h3><p class="muted-note">Item images are from Warframe’s Public Export. Warframe assets are owned by Digital Extremes. ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>
+    <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>${toggleList(PREF_OPTIONS)}<label class="select-field wide-field"><span>DEFAULT VIEW ON LAUNCH</span><select data-pref="prefs.defaultView">${Object.keys(viewCopy).map(v=>`<option value="${v}"${v===state.prefs.defaultView?" selected":""}>${v}</option>`).join("")}</select></label><p class="muted-note">Used when \"Remember last view\" is off.</p></section>
+    <section class="panel module-panel"><div class="eyebrow">DATA</div><h3 class="panel-title">Reset</h3><p class="muted-note">Clears preferences, your local watchlist and manual progress log.</p><div class="module-actions"><button class="secondary-button" type="button" data-action="reset">RESET TO DEFAULTS</button></div></section>` }
 };
 
 function moduleShell(view) {
@@ -549,8 +574,10 @@ function updateOverviewWorldState() {
   const rows = preferred.map(category => SAMPLE.worldState.find(event => event.category === category)).filter(Boolean).slice(0, 6);
   list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${categoryIcon(event.category, "event-icon")}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
   note.innerHTML = `<span class="pulse-dot"></span> ${worldStateNote()}`;
-  const count = document.querySelector(".metric-grid .metric-card:first-child .metric-value");
+  const count = document.getElementById("worldEventCount");
   if (count) count.textContent = String(SAMPLE.worldState.length).padStart(2, "0");
+  const watchCount = document.getElementById("watchlistCount");
+  if (watchCount) watchCount.textContent = String(state.watchlist.length).padStart(2, "0");
 }
 
 async function refreshWorldState() {
@@ -601,6 +628,7 @@ function setView(view) {
     filters[view] = filters[view] || { ...modules[view].defaults };
     content.innerHTML = moduleShell(view);
     refreshResults();
+    loadViewData(view);
   }
   updateClock();
   if (view === "Overview") updateOverviewWorldState();
@@ -637,6 +665,7 @@ function onControl(event) {
   }
   if (el.dataset.filter) {
     filters[currentView][el.dataset.filter] = el.value;
+    if (currentView === "Relic Tracker") relicVisibleLimit = RELIC_PAGE_SIZE;
     refreshResults();
     return;
   }
@@ -662,6 +691,23 @@ function onAction(event) {
     refreshResults();
   } else if (action === "watch") {
     toggleWatch(id);
+  } else if (action === "market-price") {
+    if (marketQuoteLoading.has(id)) return;
+    marketQuoteLoading.add(id);
+    marketQuoteError.delete(id);
+    refreshResults();
+    getJson(`/api/market/top?slug=${encodeURIComponent(id)}`).then(payload => {
+      marketQuotes.set(id, payload);
+    }).catch(() => {
+      marketQuoteError.add(id);
+      showToast("Warframe.market orders could not be loaded. Please try again shortly.");
+    }).finally(() => {
+      marketQuoteLoading.delete(id);
+      refreshResults();
+    });
+  } else if (action === "relic-more") {
+    relicVisibleLimit += RELIC_PAGE_SIZE;
+    refreshResults();
   } else if (action === "add-progress-goal") {
     const nameInput = content.querySelector("[data-goal-name]");
     const name = nameInput?.value.trim();
@@ -724,14 +770,6 @@ document.addEventListener("click", event => {
   if (sidebar.classList.contains("open") && !sidebar.contains(event.target) && event.target.id !== "menuToggle") {
     sidebar.classList.remove("open");
   }
-});
-
-// Demo-only interactions for remaining static controls: no external API calls.
-document.addEventListener("click", event => {
-  const button = event.target.closest("button");
-  if (!button || button.dataset.view || button.dataset.action || button.id === "menuToggle" || button.id === "globalNotifications") return;
-  if (button.classList.contains("primary-button") || button.classList.contains("secondary-button") || button.classList.contains("text-button")) return;
-  showToast("ORDIS interface preview — service integration is not configured yet.");
 });
 
 applyPrefs();
