@@ -8,6 +8,8 @@ const SAMPLE_NOTE = "SAMPLE DATA // THIS FEED IS NOT CONNECTED";
 const defaults = {
   lastView: "Overview",
   watchlist: ["Arcane Energize", "Wisp Prime Set", "Galvanized Diffusion"],
+  progress: { masteryRank: "", masteryXp: "", goals: [] },
+  discordInvite: "",
   notify: { worldState: true, market: true, riven: false, lich: true },
   prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true }
 };
@@ -50,7 +52,7 @@ const RARITY_CHANCE = {
 const REFINEMENTS = Object.keys(RARITY_CHANCE.Common);
 const RIVEN_STATS = [...new Set(SAMPLE.riven.flatMap(r => r.positive))];
 const LICH_ELEMENTS = [...new Set(SAMPLE.lich.map(l => l.element))];
-const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧" };
+const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧", "Steel Path": "⬟", Archimedea: "◈", Syndicate: "⌬", "Void Trader": "◇", "Prime Resurgence": "◉", "Daily Deals": "◍", Duviri: "⌂", "Kuva Fortress": "⚒", "Sentient Outpost": "◈", Synthesis: "⌖" };
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
 
 const NOTIFY_OPTIONS = [
@@ -75,6 +77,7 @@ const HISTORY = [
 const viewCopy = {
   "Overview": ["Welcome back, <em>Operator.</em>", "Your systems are ready. Here's what's happening across the Origin System."],
   "World State": ["Origin System <em>Intel.</em>", "Review current activities, rotations and event intelligence."],
+  "Progress Tracker": ["Operator <em>Progress.</em>", "Keep a private, manual record of mastery and collection goals on this device."],
   "Market": ["Market <em>Intelligence.</em>", "Search listings, compare prices and keep an eye on your saved items."],
   "Riven Watch": ["Riven <em>Surveillance.</em>", "Monitor saved weapon and stat combinations for new listings."],
   "Lich Intel": ["Lich <em>Intelligence.</em>", "Keep track of Kuva Lich and Sister listings and their attributes."],
@@ -95,6 +98,8 @@ let currentView = "Overview";
 const filters = {};
 let worldStateFetchedAt = null;
 let worldStateLive = false;
+let worldStateStale = false;
+let worldStateRefreshing = false;
 
 function loadState() {
   try {
@@ -103,6 +108,8 @@ function loadState() {
       ...clone(defaults),
       ...saved,
       watchlist: Array.isArray(saved.watchlist) ? saved.watchlist : clone(defaults.watchlist),
+      progress: { ...clone(defaults.progress), ...(saved.progress || {}), goals: Array.isArray(saved.progress?.goals) ? saved.progress.goals : [] },
+      discordInvite: typeof saved.discordInvite === "string" ? saved.discordInvite : "",
       notify: { ...defaults.notify, ...(saved.notify || {}) },
       prefs: { ...defaults.prefs, ...(saved.prefs || {}) }
     };
@@ -180,8 +187,36 @@ function toggleList(options) {
   }).join("")}</div>`;
 }
 
+function discordInviteHref(value = state.discordInvite) {
+  try {
+    const url = new URL(value);
+    const supportedHost = ["discord.gg", "www.discord.gg", "discord.com", "www.discord.com"].includes(url.hostname);
+    return url.protocol === "https:" && supportedHost && /\/(invite\/)?[A-Za-z0-9-]+\/?$/.test(url.pathname) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 function listModule(toolbar, note = SAMPLE_NOTE) {
   return `<section class="module-toolbar">${toolbar}</section><section class="panel module-panel"><div data-results></div><div class="panel-footnote"><span class="pulse-dot"></span> ${note}</div></section>`;
+}
+
+function progressModuleMarkup() {
+  const goals = state.progress.goals;
+  const mastered = goals.filter(goal => goal.mastered).length;
+  const percent = goals.length ? Math.round(mastered / goals.length * 100) : 0;
+  return `<div class="module-grid two-col progress-layout">
+    <section class="panel module-panel progress-panel"><div class="eyebrow">OPERATOR PROFILE</div><h3 class="panel-title">Progress log <span class="local-stamp">LOCAL ONLY</span></h3>
+      <p class="muted-note">Record your own mastery details. ORDIS does not read your Warframe account.</p>
+      <div class="progress-inputs"><label class="search-field"><span>MASTERY RANK</span><input type="number" min="0" max="34" step="1" data-progress-field="masteryRank" value="${escapeHtml(state.progress.masteryRank)}" placeholder="e.g. 18"></label><label class="search-field"><span>MASTERY XP (OPTIONAL)</span><input type="number" min="0" step="1" data-progress-field="masteryXp" value="${escapeHtml(state.progress.masteryXp)}" placeholder="Enter from in-game profile"></label></div>
+      <div class="progress-meter"><div><strong>${mastered} / ${goals.length}</strong><span>TRACKED ITEMS MASTERED</span></div><div class="meter-track"><span style="width:${percent}%"></span></div><small>${percent}% of your manually tracked list complete</small></div>
+    </section>
+    <section class="panel module-panel"><div class="eyebrow">COLLECTION INTEL</div><h3 class="panel-title">Add a goal</h3><label class="search-field"><span>ITEM OR MILESTONE</span><input type="text" data-goal-name maxlength="80" placeholder="e.g. Fulmin Prime"></label><label class="select-field wide-field"><span>CATEGORY</span><select data-goal-category><option>Warframe</option><option>Primary</option><option>Secondary</option><option>Melee</option><option>Companion</option><option>Archwing</option><option>Necramech</option><option>Mod</option><option>Quest</option><option>Other</option></select></label><div class="module-actions"><button class="secondary-button" type="button" data-action="add-progress-goal">ADD TO PROGRESS LOG</button></div>
+    </section>
+  </div>
+  <section class="panel module-panel progress-goals"><div class="panel-heading"><div><div class="eyebrow">PERSONAL TRACKING</div><h3>Collection goals</h3></div><span class="local-stamp">SAVED ON THIS DEVICE</span></div>
+    ${goals.length ? `<div class="goal-list">${goals.map(goal => `<article class="goal-row${goal.mastered ? " mastered" : ""}"><button class="goal-toggle" type="button" data-action="toggle-progress-goal" data-id="${escapeHtml(goal.id)}" aria-pressed="${Boolean(goal.mastered)}"><span>${goal.mastered ? "✓" : ""}</span><div><strong>${escapeHtml(goal.name)}</strong><small>${escapeHtml(goal.category)} · ${goal.mastered ? "MASTERED" : "IN PROGRESS"}</small></div></button><button class="goal-remove" type="button" data-action="remove-progress-goal" data-id="${escapeHtml(goal.id)}" aria-label="Remove ${escapeHtml(goal.name)}">×</button></article>`).join("")}</div>` : emptyState("No goals tracked yet", "Add items or milestones above. Your progress log stays in this browser.")}
+  </section>`;
 }
 
 const modules = {
@@ -193,6 +228,10 @@ const modules = {
       if (!rows.length) return emptyState("No events in this category", "Choose another category to review current activity.");
       return `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>`;
     }
+  },
+  "Progress Tracker": {
+    defaults: {},
+    markup: progressModuleMarkup
   },
   "Market": {
     defaults: { q: "", scope: "All" },
@@ -285,10 +324,10 @@ const modules = {
   "Discord": {
     defaults: {},
     markup: () => `<div class="module-grid two-col">
-      <section class="panel module-panel"><div class="eyebrow">OFFICIAL SERVER</div><h3 class="panel-title">Play Warframe</h3>
-        <p class="muted-note">The official Warframe Discord server, linked from warframe.com/community.</p>
-        <a class="external-link" href="https://discord.com/invite/playwarframe" target="_blank" rel="noopener noreferrer">discord.com/invite/playwarframe ↗</a>
-        <div class="module-actions"><button class="secondary-button" type="button" data-action="discord-connect">CONNECT ORDIS BOT</button></div>
+      <section class="panel module-panel"><div class="eyebrow">ORDIS COMMUNITY</div><h3 class="panel-title">Development relay</h3>
+        <p class="muted-note">Use the ORDIS development and test server while integrations are being prepared.</p>
+        ${discordInviteHref() ? `<a class="external-link" href="${escapeHtml(discordInviteHref())}" target="_blank" rel="noopener noreferrer">OPEN ORDIS DEVELOPMENT SERVER ↗</a>` : `<div class="invite-placeholder">SERVER INVITE NOT CONFIGURED · ADD IT IN SETTINGS</div>`}
+        <div class="module-actions"><button class="secondary-button" type="button" data-action="discord-connect">CHECK BOT RELAY</button></div>
       </section>
       <section class="panel module-panel"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
         ${emptyState("NOT CONNECTED", "The ORDIS bot is not configured yet. No server, channel or permission data is available, and nothing has been connected.")}
@@ -298,7 +337,18 @@ const modules = {
   },
   "Settings": {
     defaults: {},
-    markup: () => `<section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>
+    markup: () => `<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3>
+      <p class="muted-note">Link this panel to the ORDIS development and test Discord server. Its invite is not in the repository, so it remains unset until a server invite is supplied.</p>
+      <label class="search-field wide-field"><span>DISCORD SERVER INVITE</span><input type="url" data-discord-invite value="${escapeHtml(state.discordInvite)}" placeholder="https://discord.gg/your-server-invite" autocomplete="off"></label>
+      <div class="module-actions"><button class="secondary-button" type="button" data-action="save-discord-invite">SAVE RELAY LINK</button></div>
+      ${discordInviteHref() ? `<a class="external-link" href="${escapeHtml(discordInviteHref())}" target="_blank" rel="noopener noreferrer">OPEN ORDIS DEVELOPMENT SERVER ↗</a>` : `<p class="muted-note invite-placeholder">ORDIS RELAY · INVITE LINK NOT CONFIGURED</p>`}
+    </section>
+    <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3>
+      <div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are intentionally on hold until DE confirms an approved integration path and project continuity. ORDIS will never ask for or store your Warframe password.</p></div></div>
+      <button class="secondary-button" type="button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button>
+      <p class="muted-note">The Progress Log is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p>
+    </section>
+    <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>
       ${toggleList(PREF_OPTIONS)}
       <label class="select-field wide-field"><span>DEFAULT VIEW ON LAUNCH</span><select data-pref="prefs.defaultView">${Object.keys(viewCopy).map(v => `<option value="${v}"${v === state.prefs.defaultView ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <p class="muted-note">Used when "Remember last view" is off.</p></section>
@@ -324,9 +374,8 @@ function liveExpiry(value) {
 }
 
 function worldStateNote() {
-  return worldStateLive
-    ? `LIVE WARFRAME STATUS API · UPDATED ${new Date(worldStateFetchedAt).toLocaleTimeString()}`
-    : "CONNECTING TO WARFRAME STATUS API";
+  if (!worldStateLive) return SAMPLE.worldState.length ? "WORLD STATE OFFLINE · NO LIVE DATA YET" : "CONNECTING TO WARFRAME STATUS API";
+  return `${worldStateStale ? "STALE COPY · LAST GOOD UPDATE" : "LIVE WARFRAME STATUS API"} · ${new Date(worldStateFetchedAt).toLocaleTimeString()}`;
 }
 
 function renderWorldEvent(e) {
@@ -338,11 +387,13 @@ function renderWorldEvent(e) {
       : `<strong>ACTIVE</strong><small>STATUS</small>`;
   const facts = [e.missionType && ["MISSION", e.missionType], e.node && ["STAR CHART", e.node], e.modifier && ["MODIFIER", e.modifier], e.faction && ["FACTION", e.faction], e.boss && ["TARGET", e.boss], e.level && ["LEVEL", e.level], e.mapType && ["MAP TYPE", e.mapType], e.hazards && ["HAZARDS", e.hazards], e.boon && ["BOON", e.boon]]
     .filter(Boolean);
+  const footerLabel = { "Global Boosts": "SYSTEM BOOST", "Daily Deals": "MARKET PRICE", "Void Trader": "TRADER STOCK", Syndicate: "BOUNTY BOARD", "Steel Path": "TESHIN ROTATION", Nightwave: "NIGHTWAVE REPUTATION", Archimedea: "MISSION INTEL", Duviri: "CIRCUIT CHOICES", Synthesis: "SIMARIS TARGET" }[e.category] || "REWARD / INTEL";
+  const timing = e.activation && e.activation > Date.now() ? `<small class="starts-at">OPENS IN ${formatRemaining(e.activation - Date.now())}</small>` : "";
   return `<article class="world-event-card">
     <header class="world-event-head"><div class="event-symbol ${e.category.toLowerCase().replace(/\s+/g, "-")}">${icon}</div><div class="world-event-title"><strong>${escapeHtml(e.label)}</strong><small>${escapeHtml(e.location)}</small></div><span class="tag">${escapeHtml(e.tag)}</span></header>
     ${e.description ? `<p class="world-event-description">${escapeHtml(e.description)}</p>` : ""}
     ${facts.length ? `<div class="world-event-facts">${facts.map(([label, value]) => `<div><small>${escapeHtml(label)}</small><span>${escapeHtml(value)}</span></div>`).join("")}</div>` : ""}
-    <footer class="world-event-foot"><div><small>${e.category === "Global Boosts" ? "SYSTEM BOOST" : "REWARD / INTEL"}</small><span>${escapeHtml(e.reward || "No reward details supplied")}</span></div><div class="event-timer">${timer}</div></footer>
+    <footer class="world-event-foot"><div><small>${footerLabel}</small><span>${escapeHtml(e.reward || "No reward details supplied")}</span></div><div class="event-timer">${timing}${timer}</div></footer>
   </article>`;
 }
 
@@ -362,7 +413,8 @@ function liveWorldState(data) {
   if (data.arbitration) {
     const arbitrationNode = String(data.arbitration.node || "");
     const readableNode = arbitrationNode.startsWith("SolNode") ? "Node details unavailable" : arbitrationNode;
-    add("Arbitrations", "Arbitration", data.arbitration.missionType, readableNode, data.arbitration.rewardPool || "Arbitration rotation", liveExpiry(data.arbitration.expiry), null, { missionType: data.arbitration.missionType, node: readableNode, faction: data.arbitration.enemy });
+    const missionType = data.arbitration.missionType || data.arbitration.type;
+    add("Arbitrations", "Arbitration", missionType, readableNode, data.arbitration.rewardPool || "Arbitration rotation", liveExpiry(data.arbitration.expiry), null, { missionType, node: readableNode, faction: data.arbitration.enemy });
   }
   if (data.sortie) remaining(data.sortie.variants).forEach((mission, index) => add("Sorties", `Sortie · ${data.sortie.boss || "Active"}${data.sortie.variants.length > 1 ? ` · ${index + 1}/3` : ""}`, mission.missionType, mission.node, data.sortie.rewardPool || "Sortie reward pool", liveExpiry(data.sortie.expiry), null, { missionType: mission.missionType, node: mission.node, faction: data.sortie.faction, boss: data.sortie.boss, modifier: mission.modifier, description: mission.modifierDescription }));
   if (data.archonHunt) {
@@ -371,11 +423,60 @@ function liveWorldState(data) {
   }
   remaining(data.globalUpgrades).forEach(boost => add("Global Boosts", boost.upgrade || "System Boost", `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim(), "Origin System", boost.upgrade || "Global upgrade", liveExpiry(boost.expiry), null, { description: "Active system-wide booster", boon: `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim() }));
   remaining(data.events).forEach(event => add("Events", event.name || "System Event", event.tooltip || "EVENT", event.node || event.victimNode || "Origin System", rewardText(event.reward) !== "—" ? rewardText(event.reward) : event.description, liveExpiry(event.expiry), null, { node: event.node || event.victimNode, faction: event.faction, description: event.description || event.tooltip }));
+  const now = Date.now();
+  const nightwave = data.nightwave;
+  remaining(nightwave?.activeChallenges).filter(challenge => challenge.isPermanent || !challenge.expiry || liveExpiry(challenge.expiry)).forEach(challenge => add("Nightwave", challenge.title || "Nightwave Challenge", [challenge.isElite ? "ELITE" : "", challenge.isDaily ? "DAILY" : "WEEKLY"].filter(Boolean).join(" · "), "Nightwave", `${challenge.reputation ?? 0} Standing`, liveExpiry(challenge.expiry), null, { description: challenge.desc, faction: challenge.isPermanent ? "Permanent" : "Limited time" }));
+  if (data.steelPath) {
+    const currentReward = data.steelPath.currentReward;
+    if (currentReward) add("Steel Path", "Steel Path · Teshin's Offering", `${currentReward.cost ?? "—"} STEEL ESSENCE`, "Teshin · weekly rotation", currentReward.name || "Current Steel Path offering", liveExpiry(data.steelPath.expiry), null, { boon: currentReward.cost != null ? `${currentReward.cost} Steel Essence` : "Current weekly reward", description: `Rotation refreshes in ${data.steelPath.remaining || "the listed rotation window"}.` });
+    if (data.steelPath.incursions?.expiry) add("Steel Path", "Steel Path Incursions", "DAILY ROTATION", "Steel Path Star Chart", "Daily Incursion rotation window", liveExpiry(data.steelPath.incursions.expiry), null, { description: "The feed supplies the daily rotation window but not mission names." });
+  }
+  remaining(data.archimedeas).filter(missionSet => liveExpiry(missionSet.expiry)).forEach(missionSet => {
+    const missionNames = remaining(missionSet.missions).map(mission => mission.missionType).filter(Boolean);
+    const personal = remaining(missionSet.personalModifiers).map(modifier => modifier.name).filter(Boolean);
+    remaining(missionSet.missions).forEach((mission, index) => add("Archimedea", `Archimedea · ${mission.missionType || "Mission"}`, mission.deviation?.name || "MISSION DEVIATION", "Whispers in the Walls", mission.faction || "Archimedea mission", liveExpiry(missionSet.expiry), null, { missionType: mission.missionType, faction: mission.faction, modifier: mission.deviation?.name, description: mission.deviation?.description, hazards: remaining(mission.risks).map(risk => `${risk.isHard ? "Elite" : "Standard"}: ${risk.name}${risk.description ? ` — ${risk.description}` : ""}`).join(" · "), boon: index === 0 && personal.length ? `Personal modifiers: ${personal.join(", ")}` : "" }));
+  });
+  const syndicateGroups = new Map();
+  remaining(data.syndicateMissions).filter(mission => !mission.expiry || liveExpiry(mission.expiry)).forEach(mission => {
+    const key = mission.syndicate || "Syndicate";
+    if (!syndicateGroups.has(key)) syndicateGroups.set(key, { jobs: new Map(), nodes: new Set(), expiries: [] });
+    const group = syndicateGroups.get(key);
+    remaining(mission.nodes).forEach(node => group.nodes.add(node));
+    if (liveExpiry(mission.expiry)) group.expiries.push(liveExpiry(mission.expiry));
+    remaining(mission.jobs).forEach(job => {
+      const label = `${job.type || "Assignment"}${job.enemyLevels?.length ? ` · Lv ${job.enemyLevels[0]}–${job.enemyLevels[job.enemyLevels.length - 1]}` : ""}`;
+      group.jobs.set(label, job);
+    });
+  });
+  syndicateGroups.forEach((group, syndicate) => {
+    const jobs = [...group.jobs.keys()];
+    add("Syndicate", `${syndicate} Assignments`, `${jobs.length} JOB TYPES`, [...group.nodes].join(", ") || "Syndicate mission board", jobs.join(" · ") || "Available syndicate missions", group.expiries.length ? Math.min(...group.expiries) : null, null, { faction: syndicate, description: "Daily syndicate missions. Bounty reward pools vary by mission stage." });
+  });
+  remaining(data.dailyDeals).filter(deal => liveExpiry(deal.expiry)).forEach(deal => add("Daily Deals", `Daily Deal · ${deal.item || "Item"}`, `${deal.discount ?? ""}% OFF`, "Market daily rotation", `${deal.salePrice ?? "—"} Platinum · was ${deal.originalPrice ?? "—"} Platinum · ${deal.sold ?? 0}/${deal.total ?? "—"} sold`, liveExpiry(deal.expiry), null, { description: "Time-limited in-game Market discount." }));
+  const trader = data.voidTrader;
+  if (trader && liveExpiry(trader.expiry)) {
+    const active = Date.parse(trader.activation || "") <= now;
+    const inventory = remaining(trader.inventory).map(item => item.item).filter(Boolean);
+    add("Void Trader", `${trader.character || "Void Trader"} ${active ? "in Relay" : "Visit"}`, active ? "IN RELAY" : "UPCOMING", trader.location, inventory.length ? inventory.slice(0, 5).join(", ") : active ? "No inventory items supplied" : `Visit begins ${new Date(trader.activation).toLocaleString()}`, liveExpiry(trader.expiry), null, { activation: active ? null : Date.parse(trader.activation), description: active ? `${inventory.length} item(s) in current inventory.` : "Next scheduled visit from the live feed." });
+  }
+  if (data.duviriCycle?.expiry && liveExpiry(data.duviriCycle.expiry)) {
+    const choices = remaining(data.duviriCycle.choices).map(choice => `${choice.category}: ${remaining(choice.choices).join(", ")}`).join(" · ");
+    add("Duviri", "Duviri Cycle", data.duviriCycle.state || "ACTIVE", "The Duviri Experience", choices || "Current mood", liveExpiry(data.duviriCycle.expiry), null, { mapType: "Duviri", boon: choices, description: "Current Duviri mood and Circuit choices." });
+  }
+  const vaultTrader = data.vaultTrader;
+  if (vaultTrader && liveExpiry(vaultTrader.expiry)) {
+    const inventory = remaining(vaultTrader.inventory).map(item => item.item).filter(Boolean);
+    const active = Date.parse(vaultTrader.activation || "") <= now;
+    add("Prime Resurgence", `${vaultTrader.character || "Varzia"} · Prime Resurgence`, active ? "OFFERINGS ACTIVE" : "ROTATION", vaultTrader.location || "Maroo's Bazaar", inventory.slice(0, 5).join(", ") || "Prime Resurgence offerings", liveExpiry(vaultTrader.expiry), null, { activation: active ? null : Date.parse(vaultTrader.activation), description: inventory.length ? `${inventory.length} current offering(s) in the rotation.` : "Time window and offerings supplied by the current world-state feed." });
+  }
+  if (data.sentientOutposts?.active && liveExpiry(data.sentientOutposts.expiry)) add("Sentient Outpost", "Murex · Sentient Anomaly", data.sentientOutposts.mission?.type || "ACTIVE", data.sentientOutposts.mission?.node || "Veil Proxima", data.sentientOutposts.mission?.faction || "Sentient Outpost", liveExpiry(data.sentientOutposts.expiry), null, { missionType: data.sentientOutposts.mission?.type, node: data.sentientOutposts.mission?.node, faction: data.sentientOutposts.mission?.faction });
+  remaining(data.kuva).filter(mission => liveExpiry(mission.expiry)).forEach(mission => add("Kuva Fortress", "Kuva Fortress Mission", mission.type || mission.missionType, mission.node, mission.enemy || "Kuva mission", liveExpiry(mission.expiry), null, { missionType: mission.type || mission.missionType, node: mission.node, faction: mission.enemy }));
+  if (data.simaris?.target) add("Synthesis", `Synthesis Target · ${data.simaris.target}`, data.simaris.isTargetActive ? "ACTIVE" : "NOT ACTIVE", "Cephalon Simaris", data.simaris.isTargetActive ? "Target available for synthesis" : "Target not currently active", null, null, { description: "Target and activity status from the current world-state feed." });
   [["Cetus", data.cetusCycle], ["Orb Vallis", data.vallisCycle], ["Cambion Drift", data.cambionCycle], ["Earth", data.earthCycle], ["Zariman", data.zarimanCycle]].forEach(([region, cycle]) => {
     if (cycle?.expiry) add("Open World", `${region} Cycle`, cycle.state || cycle.shortString || "Cycle", region, cycle.state || cycle.shortString || "Open-world cycle", liveExpiry(cycle.expiry), null, { mapType: region, description: "Current open-world environmental cycle" });
   });
 
-  const priority = { Sorties: 0, "Archon Hunts": 1, Arbitrations: 2, "Global Boosts": 3, Alerts: 4, Events: 5, Invasions: 6, Fissures: 7 };
+  const priority = { Sorties: 0, "Archon Hunts": 1, Archimedea: 2, Arbitrations: 3, "Steel Path": 4, Nightwave: 5, Syndicate: 6, "Void Trader": 7, "Prime Resurgence": 8, "Daily Deals": 9, Duviri: 10, "Global Boosts": 11, Alerts: 12, Events: 13, Invasions: 14, Fissures: 15, "Open World": 16 };
   return rows.sort((a, b) => (priority[a.category] ?? 99) - (priority[b.category] ?? 99) || (a.endsAt || Infinity) - (b.endsAt || Infinity));
 }
 
@@ -385,26 +486,34 @@ function updateOverviewWorldState() {
   if (!list || !note) return;
 
   const icons = { Fissures: "✧", Alerts: "◉", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳" };
-  const preferred = ["Sorties", "Archon Hunts", "Arbitrations", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures"];
+  const preferred = ["Sorties", "Archon Hunts", "Archimedea", "Arbitrations", "Steel Path", "Nightwave", "Syndicate", "Void Trader", "Prime Resurgence", "Daily Deals", "Duviri", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures"];
   const rows = preferred.map(category => SAMPLE.worldState.find(event => event.category === category)).filter(Boolean).slice(0, 6);
   list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${icons[event.category] || TIMER_ICONS[event.category] || "◉"}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
-  note.innerHTML = `<span class="pulse-dot"></span> ${worldStateLive ? `LIVE WARFRAME STATUS FEED · UPDATED ${new Date(worldStateFetchedAt).toLocaleTimeString()}` : "LIVE WARFRAME STATUS FEED · SOURCE UNAVAILABLE"}`;
+  note.innerHTML = `<span class="pulse-dot"></span> ${worldStateNote()}`;
   const count = document.querySelector(".metric-grid .metric-card:first-child .metric-value");
   if (count) count.textContent = String(SAMPLE.worldState.length).padStart(2, "0");
 }
 
 async function refreshWorldState() {
+  if (worldStateRefreshing) return;
+  worldStateRefreshing = true;
   try {
     const response = await fetch("/api/worldstate", { headers: { Accept: "application/json" }, cache: "no-store" });
     if (!response.ok) throw new Error(`World-state request failed (${response.status})`);
-    SAMPLE.worldState = liveWorldState(await response.json());
-    worldStateFetchedAt = Date.now();
+    const data = await response.json();
+    SAMPLE.worldState = liveWorldState(data);
+    worldStateFetchedAt = Date.parse(data.timestamp) || Date.now();
     worldStateLive = true;
+    worldStateStale = false;
     updateOverviewWorldState();
     if (currentView === "World State") refreshResults();
   } catch {
-    worldStateLive = false;
+    worldStateStale = worldStateLive || SAMPLE.worldState.length > 0;
+    worldStateLive = worldStateStale;
     updateOverviewWorldState();
+    if (currentView === "World State") refreshResults();
+  } finally {
+    worldStateRefreshing = false;
   }
 }
 
@@ -460,6 +569,13 @@ function resetState() {
 
 function onControl(event) {
   const el = event.target;
+  if (el.dataset.progressField && event.type === "change") {
+    state.progress[el.dataset.progressField] = el.value;
+    persist();
+    if (currentView === "Progress Tracker") setView("Progress Tracker");
+    showToast("Local progress saved on this device.");
+    return;
+  }
   if (el.dataset.filter) {
     filters[currentView][el.dataset.filter] = el.value;
     refreshResults();
@@ -487,6 +603,31 @@ function onAction(event) {
     refreshResults();
   } else if (action === "watch") {
     toggleWatch(id);
+  } else if (action === "add-progress-goal") {
+    const nameInput = content.querySelector("[data-goal-name]");
+    const name = nameInput?.value.trim();
+    if (!name) return showToast("Enter an item or milestone first.");
+    state.progress.goals.push({ id: crypto.randomUUID(), name, category: content.querySelector("[data-goal-category]")?.value || "Other", mastered: false });
+    persist();
+    setView("Progress Tracker");
+    showToast(`${name} added to your local progress log.`);
+  } else if (action === "toggle-progress-goal") {
+    const goal = state.progress.goals.find(item => item.id === id);
+    if (goal) goal.mastered = !goal.mastered;
+    persist();
+    setView("Progress Tracker");
+  } else if (action === "remove-progress-goal") {
+    state.progress.goals = state.progress.goals.filter(item => item.id !== id);
+    persist();
+    setView("Progress Tracker");
+    showToast("Goal removed from your local progress log.");
+  } else if (action === "save-discord-invite") {
+    const invite = content.querySelector("[data-discord-invite]")?.value.trim() || "";
+    if (invite && !discordInviteHref(invite)) return showToast("Enter a valid Discord invite URL.");
+    state.discordInvite = invite;
+    persist();
+    setView("Settings");
+    showToast(invite ? "ORDIS relay link saved in this browser." : "ORDIS relay link cleared.");
   } else if (action === "discord-connect") {
     showToast("Discord bot integration is not configured yet. Nothing was connected.");
   } else if (action === "reset") {
@@ -514,7 +655,8 @@ content.addEventListener("click", onAction);
 
 updateOverviewWorldState();
 refreshWorldState();
-setInterval(refreshWorldState, 60 * 1000);
+setInterval(refreshWorldState, 30 * 1000);
+setInterval(updateTimers, 1000);
 
 document.addEventListener("click", event => {
   const navigation = event.target.closest("[data-view]");

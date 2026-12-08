@@ -62,7 +62,7 @@ function renderSorties(data, snapshot, now) {
   const sortie = sortieView(data, now);
   if (!sortie) return present(snapshot, "WORLD STATE // SORTIE", "No sortie is active right now.");
   return present(snapshot, "WORLD STATE // SORTIE", `Boss: **${sortie.boss}** · ${sortie.faction} · ends ${discordTimestamp(new Date(sortie.expiry), "R")}`, [
-    { name: "MISSIONS", value: truncate(sortie.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n"), inline: false) }
+    { name: "MISSIONS", value: truncate(sortie.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n")), inline: false }
   ]);
 }
 
@@ -70,7 +70,7 @@ function renderArchonHunt(data, snapshot, now) {
   const hunt = archonHuntView(data, now);
   if (!hunt) return present(snapshot, "WORLD STATE // ARCHON HUNT", "No Archon Hunt is active right now.");
   return present(snapshot, "WORLD STATE // ARCHON HUNT", `Boss: **${hunt.boss}** · ${hunt.faction} · ends ${discordTimestamp(new Date(hunt.expiry), "R")}`, [
-    { name: "MISSIONS", value: truncate(hunt.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n"), inline: false) }
+    { name: "MISSIONS", value: truncate(hunt.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}${m.hazards?.length ? `\nHazards: ${m.hazards.join(", ")}` : ""}`).join("\n\n")), inline: false }
   ]);
 }
 
@@ -94,7 +94,7 @@ function renderOverframeSortie(data, snapshot, now) {
   const sortie = overframeSortieView(snapshot.data, now);
   if (!sortie) return present(snapshot, "WORLD STATE // SORTIE · OVERFRAME", "No sortie is active right now.");
   return present(snapshot, "WORLD STATE // SORTIE · OVERFRAME", `Boss: **${sortie.boss}** · ${sortie.faction} · ends ${discordTimestamp(new Date(sortie.expiry), "R")}`, [
-    { name: "MISSIONS", value: truncate(sortie.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n"), inline: false) }
+    { name: "MISSIONS", value: truncate(sortie.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n")), inline: false }
   ]);
 }
 
@@ -103,7 +103,7 @@ function renderOverframeArchonHunt(data, snapshot, now) {
   const hunt = overframeArchonHuntView(snapshot.data, now);
   if (!hunt) return present(snapshot, "WORLD STATE // ARCHON HUNT · OVERFRAME", "No Archon Hunt is active right now.");
   return present(snapshot, "WORLD STATE // ARCHON HUNT · OVERFRAME", `Boss: **${hunt.boss}** · ${hunt.faction} · ends ${discordTimestamp(new Date(hunt.expiry), "R")}`, [
-    { name: "MISSIONS", value: truncate(hunt.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}`).join("\n\n"), inline: false) }
+    { name: "MISSIONS", value: truncate(hunt.missions.map(m => `${m.missionType} · ${m.node}\n${m.modifier}${m.hazards?.length ? `\nHazards: ${m.hazards.join(", ")}` : ""}`).join("\n\n")), inline: false }
   ]);
 }
 

@@ -79,14 +79,19 @@ export function overframeInvasionViews(data, now) {
 /** Warframe-style hunt view (Sortie / Archon Hunt) */
 function huntView(hunt, now) {
   if (!hunt || !isActive(hunt, now)) return null;
+  const missions = Array.isArray(hunt.missions) && hunt.missions.length ? hunt.missions : hunt.variants ?? [];
   return {
     boss: hunt.boss,
     faction: hunt.faction,
     expiry: hunt.expiry,
-    missions: (hunt.variants ?? []).map(v => ({
-      missionType: v.missionType,
+    missions: missions.map(v => ({
+      missionType: v.missionType ?? v.type,
       modifier: v.modifier ?? v.modifierDescription ?? "None",
-      node: v.node
+      node: v.node,
+      hazards: (v.levelAuras ?? []).map(aura => typeof aura === "string" ? aura : aura.name ?? aura.description ?? "").filter(Boolean),
+      deviation: v.deviation?.name,
+      deviationDescription: v.deviation?.description,
+      risks: (v.risks ?? []).map(risk => `${risk.isHard ? "Elite" : "Standard"}: ${risk.name}${risk.description ? ` — ${risk.description}` : ""}`)
     }))
   };
 }
@@ -119,13 +124,16 @@ export function overframeSortieView(data, now) {
 export function overframeArchonHuntView(data, now) {
   const hunt = data?.archonHunt;
   if (!hunt) return null;
+  const missions = Array.isArray(hunt.missions) && hunt.missions.length ? hunt.missions : hunt.variants ?? [];
   return {
     boss: hunt.boss,
     faction: hunt.faction,
     expiry: hunt.expiry,
-    missions: (hunt.variants ?? []).map(v => ({
-      missionType: v.missionType,
-      node: v.node
+    missions: missions.map(v => ({
+      missionType: v.missionType ?? v.type,
+      modifier: v.modifier ?? v.modifierDescription ?? "None",
+      node: v.node,
+      hazards: (v.levelAuras ?? []).map(aura => typeof aura === "string" ? aura : aura.name ?? aura.description ?? "").filter(Boolean)
     })) || []
   };
 }
