@@ -23,11 +23,23 @@ export function loadConfig(env = process.env) {
     throw new Error(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(", ")}`);
   }
 
+  const marketRelayPort = Number.parseInt(env.MARKET_RELAY_PORT || "8788", 10);
+  if (!Number.isInteger(marketRelayPort) || marketRelayPort < 1 || marketRelayPort > 65535) {
+    throw new Error("MARKET_RELAY_PORT must be a valid TCP port");
+  }
+  const marketRelayToken = env.MARKET_RELAY_TOKEN?.trim() || "";
+  if (marketRelayToken && marketRelayToken.length < 32) {
+    throw new Error("MARKET_RELAY_TOKEN must be at least 32 characters when set");
+  }
+
   return Object.freeze({
     token: env.DISCORD_TOKEN.trim(),
     clientId,
     guildId,
     databasePath: env.DATABASE_PATH?.trim() || "data/ordis.sqlite",
+    marketRelayToken,
+    marketRelayHost: env.MARKET_RELAY_HOST?.trim() || "127.0.0.1",
+    marketRelayPort,
     logLevel
   });
 }

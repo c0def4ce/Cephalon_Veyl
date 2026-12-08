@@ -1,6 +1,5 @@
 const WORLDSTATE_URL = "https://api.warframestat.us/pc";
 const WORLDSTATE_CACHE_SECONDS = 30;
-const MARKET_API = "https://api.warframe.market/v2";
 const WFM_USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const RELICS_URL = "https://drops.warframestat.us/data/relics.json";
 const RIVEN_STATS_URL = "https://api.warframestat.us/pc/rivens";
@@ -81,8 +80,31 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/market/items") {
+      try {
+        if (env.MARKET_RELAY_URL && env.MARKET_RELAY_TOKEN) {
+          const relayUrl = `${env.MARKET_RELAY_URL.replace(/\/+$/, "")}/items`;
+          return await proxyJson(relayUrl, { cacheSeconds: 21600, headers: { Authorization: `Bearer ${env.MARKET_RELAY_TOKEN}` } });
+        }
+        return await env.ASSETS.fetch(new Request(new URL("/assets/market/catalog.json", url)));
+      } catch {
+        return json({ error: "Warframe.market catalogue is temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/market/top") {
+      const slug = url.searchParams.get("slug") || "";
+      if (!/^[a-z0-9_-]{1,120}$/i.test(slug)) return json({ error: "A valid market item slug is required" }, 400);
+      if (!env.MARKET_RELAY_URL || !env.MARKET_RELAY_TOKEN) return json({ error: "Market relay is not connected yet" }, 503);
+      try {
+        const relayUrl = `${env.MARKET_RELAY_URL.replace(/\/+$/, "")}/top?slug=${encodeURIComponent(slug)}`;
+        return await proxyJson(relayUrl, { cacheSeconds: 30, headers: { Authorization: `Bearer ${env.MARKET_RELAY_TOKEN}` } });
+      } catch {
+        return json({ error: "Live market orders are temporarily unavailable" }, 502);
+      }
+    }
+
     const marketRoutes = {
-      "/api/market/items": ["/items", 21600],
       "/api/market/riven-weapons": ["/riven/weapons", 21600],
       "/api/market/riven-attributes": ["/riven/attributes", 21600]
     };
@@ -95,19 +117,6 @@ export default {
         });
       } catch {
         return json({ error: "Warframe.market reference data is temporarily unavailable" }, 502);
-      }
-    }
-
-    if (url.pathname === "/api/market/top") {
-      const slug = url.searchParams.get("slug") || "";
-      if (!/^[a-z0-9_-]{1,120}$/i.test(slug)) return json({ error: "A valid market item slug is required" }, 400);
-      try {
-        return await proxyJson(`${MARKET_API}/orders/item/${encodeURIComponent(slug)}/top`, {
-          cacheSeconds: 30,
-          headers: { "User-Agent": WFM_USER_AGENT, Language: "en", Platform: "pc" }
-        });
-      } catch {
-        return json({ error: "Warframe.market orders are temporarily unavailable" }, 502);
       }
     }
 

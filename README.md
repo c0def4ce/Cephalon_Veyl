@@ -14,6 +14,17 @@ wrangler deploy
 
 The static page and world-state endpoint do not require a Discord token or KV namespace. Market listings, Riven and Lich listings, Overframe builds, Discord channel posting, and the `/pc` command still require their respective integrations and Discord application configuration; they are not enabled by the world-state endpoint.
 
+### Website Market feed
+
+The website uses the Warframe.market item catalogue saved at `assets/market/catalog.json` for reliable item search. Live order prices are served through the Node Discord bot's existing Warframe.market client. This relay is opt-in and remains loopback-only by default:
+
+- Set `MARKET_RELAY_TOKEN` on the bot host to a random secret of at least 32 characters.
+- Keep `MARKET_RELAY_HOST=127.0.0.1` and `MARKET_RELAY_PORT=8788` on the bot host.
+- Publish that local service to a hostname such as `market-api.aether-app.online` using a Cloudflare Tunnel or an HTTPS reverse proxy. Do not expose port 8788 directly to the public internet.
+- Set the Worker variable `MARKET_RELAY_URL` to `https://market-api.aether-app.online/api/market` (or the chosen relay base URL), then set the Worker secret `MARKET_RELAY_TOKEN` to the same secret used by the bot.
+
+The relay exposes only read-only item and top-order routes. Until its public HTTPS URL and shared secret are configured, item search works but live prices remain unavailable in the website. The bot's `/pc` command continues to use its own market client.
+
 ### Warframe image assets
 
 The local item icons in `assets/warframe/` come from Warframe's Public Export, with item/image filename mappings sourced through WarframeStatus. See [asset attribution](assets/warframe/ATTRIBUTION.md) for source links and the applicable [Warframe Content Policy](https://www.warframe.com/en/contentpolicy). Digital Extremes owns Warframe and its game artwork; ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.
