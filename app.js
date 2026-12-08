@@ -52,7 +52,7 @@ const RARITY_CHANCE = {
 const REFINEMENTS = Object.keys(RARITY_CHANCE.Common);
 const RIVEN_STATS = [...new Set(SAMPLE.riven.flatMap(r => r.positive))];
 const LICH_ELEMENTS = [...new Set(SAMPLE.lich.map(l => l.element))];
-const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧", "Steel Path": "⬟", Archimedea: "◈", Syndicate: "⌬", "Void Trader": "◇", "Prime Resurgence": "◉", "Daily Deals": "◍", Duviri: "⌂", "Kuva Fortress": "⚒", "Sentient Outpost": "◈", Synthesis: "⌖" };
+const TIMER_ICONS = { Alerts: "◉", Fissures: "✧", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳", "Global Boosts": "✦", Events: "◆", "Open World": "⌂", Nightwave: "♧", "Steel Path": "⬟", Archimedea: "◈", Syndicate: "⌬", "Void Trader": "◇", "Prime Resurgence": "◉", "Daily Deals": "◍", Duviri: "⌂", "Kuva Fortress": "⚒", "Sentient Outpost": "◈", Synthesis: "⌖", Descendia: "⬡", Conclave: "⚔", "Clan Initiative": "⌘", News: "▤" };
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
 
 const NOTIFY_OPTIONS = [
@@ -389,9 +389,11 @@ function renderWorldEvent(e) {
     .filter(Boolean);
   const footerLabel = { "Global Boosts": "SYSTEM BOOST", "Daily Deals": "MARKET PRICE", "Void Trader": "TRADER STOCK", Syndicate: "BOUNTY BOARD", "Steel Path": "TESHIN ROTATION", Nightwave: "NIGHTWAVE REPUTATION", Archimedea: "MISSION INTEL", Duviri: "CIRCUIT CHOICES", Synthesis: "SIMARIS TARGET" }[e.category] || "REWARD / INTEL";
   const timing = e.activation && e.activation > Date.now() ? `<small class="starts-at">OPENS IN ${formatRemaining(e.activation - Date.now())}</small>` : "";
+  const sourceLink = e.sourceUrl && /^https:\/\//i.test(e.sourceUrl) ? `<a class="external-link event-source" href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener noreferrer">OPEN SOURCE ↗</a>` : "";
   return `<article class="world-event-card">
     <header class="world-event-head"><div class="event-symbol ${e.category.toLowerCase().replace(/\s+/g, "-")}">${icon}</div><div class="world-event-title"><strong>${escapeHtml(e.label)}</strong><small>${escapeHtml(e.location)}</small></div><span class="tag">${escapeHtml(e.tag)}</span></header>
     ${e.description ? `<p class="world-event-description">${escapeHtml(e.description)}</p>` : ""}
+    ${sourceLink}
     ${facts.length ? `<div class="world-event-facts">${facts.map(([label, value]) => `<div><small>${escapeHtml(label)}</small><span>${escapeHtml(value)}</span></div>`).join("")}</div>` : ""}
     <footer class="world-event-foot"><div><small>${footerLabel}</small><span>${escapeHtml(e.reward || "No reward details supplied")}</span></div><div class="event-timer">${timing}${timer}</div></footer>
   </article>`;
@@ -410,7 +412,7 @@ function liveWorldState(data) {
   remaining(data.alerts).forEach(item => add("Alerts", "Alert", item.mission?.type, item.mission?.node, rewardText(item.mission?.reward), liveExpiry(item.expiry), null, { missionType: item.mission?.type, node: item.mission?.node, faction: item.mission?.faction, level: item.mission?.minEnemyLevel && `${item.mission.minEnemyLevel}–${item.mission.maxEnemyLevel}` }));
   remaining(data.invasions).filter(item => !item.completed).forEach(item => add("Invasions", "Invasion", `${item.attacker?.faction || "Attacker"} vs ${item.defender?.faction || "Defender"}`, item.node, `Attacker: ${rewardText(item.attacker?.reward)} · Defender: ${rewardText(item.defender?.reward)}`, liveExpiry(item.expiry), Math.floor(item.completion || 0), { node: item.node, faction: `${item.attacker?.faction || "Unknown"} / ${item.defender?.faction || "Unknown"}` }));
 
-  if (data.arbitration) {
+  if (data.arbitration && !data.arbitration.expired && data.arbitration.type && data.arbitration.type !== "Unknown" && liveExpiry(data.arbitration.expiry)) {
     const arbitrationNode = String(data.arbitration.node || "");
     const readableNode = arbitrationNode.startsWith("SolNode") ? "Node details unavailable" : arbitrationNode;
     const missionType = data.arbitration.missionType || data.arbitration.type;
@@ -425,7 +427,7 @@ function liveWorldState(data) {
   remaining(data.events).forEach(event => add("Events", event.name || "System Event", event.tooltip || "EVENT", event.node || event.victimNode || "Origin System", rewardText(event.reward) !== "—" ? rewardText(event.reward) : event.description, liveExpiry(event.expiry), null, { node: event.node || event.victimNode, faction: event.faction, description: event.description || event.tooltip }));
   const now = Date.now();
   const nightwave = data.nightwave;
-  remaining(nightwave?.activeChallenges).filter(challenge => challenge.isPermanent || !challenge.expiry || liveExpiry(challenge.expiry)).forEach(challenge => add("Nightwave", challenge.title || "Nightwave Challenge", [challenge.isElite ? "ELITE" : "", challenge.isDaily ? "DAILY" : "WEEKLY"].filter(Boolean).join(" · "), "Nightwave", `${challenge.reputation ?? 0} Standing`, liveExpiry(challenge.expiry), null, { description: challenge.desc, faction: challenge.isPermanent ? "Permanent" : "Limited time" }));
+  remaining(nightwave?.activeChallenges).filter(challenge => (challenge.isPermanent || !challenge.expiry || liveExpiry(challenge.expiry)) && !challenge.desc?.includes("[PH]")).forEach(challenge => add("Nightwave", challenge.title || "Nightwave Challenge", [challenge.isElite ? "ELITE" : "", challenge.isDaily ? "DAILY" : "WEEKLY"].filter(Boolean).join(" · "), "Nightwave", `${challenge.reputation ?? 0} Standing`, liveExpiry(challenge.expiry), null, { description: challenge.desc, faction: challenge.isPermanent ? "Permanent" : "Limited time" }));
   if (data.steelPath) {
     const currentReward = data.steelPath.currentReward;
     if (currentReward) add("Steel Path", "Steel Path · Teshin's Offering", `${currentReward.cost ?? "—"} STEEL ESSENCE`, "Teshin · weekly rotation", currentReward.name || "Current Steel Path offering", liveExpiry(data.steelPath.expiry), null, { boon: currentReward.cost != null ? `${currentReward.cost} Steel Essence` : "Current weekly reward", description: `Rotation refreshes in ${data.steelPath.remaining || "the listed rotation window"}.` });
@@ -450,7 +452,8 @@ function liveWorldState(data) {
   });
   syndicateGroups.forEach((group, syndicate) => {
     const jobs = [...group.jobs.keys()];
-    add("Syndicate", `${syndicate} Assignments`, `${jobs.length} JOB TYPES`, [...group.nodes].join(", ") || "Syndicate mission board", jobs.join(" · ") || "Available syndicate missions", group.expiries.length ? Math.min(...group.expiries) : null, null, { faction: syndicate, description: "Daily syndicate missions. Bounty reward pools vary by mission stage." });
+    if (!jobs.length && !group.nodes.size) return;
+    add("Syndicate", `${syndicate} Assignments`, jobs.length ? `${jobs.length} JOB TYPES` : "ACTIVE NODES", [...group.nodes].join(", ") || "Syndicate mission board", jobs.join(" · ") || `${group.nodes.size} syndicate mission nodes`, group.expiries.length ? Math.min(...group.expiries) : null, null, { faction: syndicate, description: jobs.length ? "Current syndicate jobs and level ranges." : "Active syndicate mission nodes from the live feed." });
   });
   remaining(data.dailyDeals).filter(deal => liveExpiry(deal.expiry)).forEach(deal => add("Daily Deals", `Daily Deal · ${deal.item || "Item"}`, `${deal.discount ?? ""}% OFF`, "Market daily rotation", `${deal.salePrice ?? "—"} Platinum · was ${deal.originalPrice ?? "—"} Platinum · ${deal.sold ?? 0}/${deal.total ?? "—"} sold`, liveExpiry(deal.expiry), null, { description: "Time-limited in-game Market discount." }));
   const trader = data.voidTrader;
@@ -472,11 +475,30 @@ function liveWorldState(data) {
   if (data.sentientOutposts?.active && liveExpiry(data.sentientOutposts.expiry)) add("Sentient Outpost", "Murex · Sentient Anomaly", data.sentientOutposts.mission?.type || "ACTIVE", data.sentientOutposts.mission?.node || "Veil Proxima", data.sentientOutposts.mission?.faction || "Sentient Outpost", liveExpiry(data.sentientOutposts.expiry), null, { missionType: data.sentientOutposts.mission?.type, node: data.sentientOutposts.mission?.node, faction: data.sentientOutposts.mission?.faction });
   remaining(data.kuva).filter(mission => liveExpiry(mission.expiry)).forEach(mission => add("Kuva Fortress", "Kuva Fortress Mission", mission.type || mission.missionType, mission.node, mission.enemy || "Kuva mission", liveExpiry(mission.expiry), null, { missionType: mission.type || mission.missionType, node: mission.node, faction: mission.enemy }));
   if (data.simaris?.target) add("Synthesis", `Synthesis Target · ${data.simaris.target}`, data.simaris.isTargetActive ? "ACTIVE" : "NOT ACTIVE", "Cephalon Simaris", data.simaris.isTargetActive ? "Target available for synthesis" : "Target not currently active", null, null, { description: "Target and activity status from the current world-state feed." });
+  remaining(data.descendia?.challenges).forEach((challenge, index) => {
+    const mode = String(challenge.typeKey || challenge.type || "Challenge").replace(/^DT_?/i, "").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
+    const name = String(challenge.challenge || "Weekly challenge").replace(/^N C_\s*/i, "");
+    const auras = remaining(challenge.auras).map(aura => String(aura.name || "").replace(/^Co H\s*/i, "").replace(/\s*Aura$/i, "")).filter(Boolean);
+    add("Descendia", `Descendia · ${mode} · ${name}`, auras.length ? auras.join(" · ") : "WEEKLY CHALLENGE", "Tower Challenge", challenge.specs?.map(spec => spec.name?.replace(/^Co H\s*/i, "")).filter(Boolean).join(", ") || `Challenge ${index + 1}`, liveExpiry(data.descendia?.expiry), null, { missionType: mode, mapType: challenge.level?.replace(/\.level$/i, "") || "Descendia", hazards: auras.join(" · "), boon: auras.length ? "Active challenge modifiers" : "Weekly rotation" });
+  });
+  remaining(data.conclaveChallenges).filter(challenge => liveExpiry(challenge.expiry) && !challenge.rootChallenge).forEach(challenge => add("Conclave", `Conclave · ${challenge.title || "Challenge"}`, challenge.daily ? "DAILY" : "WEEKLY", challenge.mode || "Conclave", challenge.description || "Conclave standing challenge", liveExpiry(challenge.expiry), null, { missionType: challenge.mode, description: `${challenge.amount ?? ""} ${challenge.category || "challenge"}`.trim(), faction: `${challenge.standing ?? 0} Standing` }));
+  const news = remaining(data.news).filter(item => {
+    const date = Date.parse(item.date || "");
+    const expiry = item.expiry ? Date.parse(item.expiry) : null;
+    return Number.isFinite(date) && date > now - 14 * DAY && (!expiry || expiry > now) && Boolean(item.message);
+  }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 12);
+  news.forEach(item => add("News", item.message, item.update ? "UPDATE" : item.primeAccess ? "PRIME ACCESS" : item.stream ? "COMMUNITY" : "TRANSMISSION", "Official Warframe news", "Official Warframe announcement", liveExpiry(item.expiry), null, { description: item.date ? `Posted ${new Date(item.date).toLocaleDateString()}.` : "Current Warframe announcement.", sourceUrl: item.link }));
+  if (data.faceoffBonus && liveExpiry(data.faceoffBonus.expiry)) add("Global Boosts", "Faceoff Bonus", "ACTIVE BONUS", "Faceoff", "Current Faceoff bonus window", liveExpiry(data.faceoffBonus.expiry), null, { description: data.faceoffBonus.next ? `Next window ${new Date(data.faceoffBonus.next).toLocaleString()}.` : "Current bonus window from the live feed." });
+  if (data.clanWeeklyInitiative && liveExpiry(data.clanWeeklyInitiative.expiry)) {
+    const initiative = data.clanWeeklyInitiative;
+    const thresholds = remaining(initiative.rewwards).map(reward => reward.PointThreshold).filter(Number.isFinite);
+    add("Clan Initiative", `Clan Weekly Initiative · Week ${initiative.week ?? "current"}`, "WEEKLY", initiative.bonusRegion || "Origin System", thresholds.length ? `Reward thresholds: ${thresholds.join(" · ")} points` : "Weekly clan initiative", liveExpiry(initiative.expiry), null, { mapType: initiative.bonusRegion, description: "Weekly initiative and bonus region from the live feed." });
+  }
   [["Cetus", data.cetusCycle], ["Orb Vallis", data.vallisCycle], ["Cambion Drift", data.cambionCycle], ["Earth", data.earthCycle], ["Zariman", data.zarimanCycle]].forEach(([region, cycle]) => {
     if (cycle?.expiry) add("Open World", `${region} Cycle`, cycle.state || cycle.shortString || "Cycle", region, cycle.state || cycle.shortString || "Open-world cycle", liveExpiry(cycle.expiry), null, { mapType: region, description: "Current open-world environmental cycle" });
   });
 
-  const priority = { Sorties: 0, "Archon Hunts": 1, Archimedea: 2, Arbitrations: 3, "Steel Path": 4, Nightwave: 5, Syndicate: 6, "Void Trader": 7, "Prime Resurgence": 8, "Daily Deals": 9, Duviri: 10, "Global Boosts": 11, Alerts: 12, Events: 13, Invasions: 14, Fissures: 15, "Open World": 16 };
+  const priority = { Sorties: 0, "Archon Hunts": 1, Archimedea: 2, Arbitrations: 3, Descendia: 4, "Steel Path": 5, Nightwave: 6, "Clan Initiative": 7, Syndicate: 8, Conclave: 9, "Void Trader": 10, "Prime Resurgence": 11, "Daily Deals": 12, Duviri: 13, "Global Boosts": 14, Alerts: 15, Events: 16, Invasions: 17, Fissures: 18, "Open World": 19, News: 20 };
   return rows.sort((a, b) => (priority[a.category] ?? 99) - (priority[b.category] ?? 99) || (a.endsAt || Infinity) - (b.endsAt || Infinity));
 }
 
@@ -486,7 +508,7 @@ function updateOverviewWorldState() {
   if (!list || !note) return;
 
   const icons = { Fissures: "✧", Alerts: "◉", Invasions: "⚔", Sorties: "⌖", Arbitrations: "⬡", "Archon Hunts": "✳" };
-  const preferred = ["Sorties", "Archon Hunts", "Archimedea", "Arbitrations", "Steel Path", "Nightwave", "Syndicate", "Void Trader", "Prime Resurgence", "Daily Deals", "Duviri", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures"];
+  const preferred = ["Sorties", "Archon Hunts", "Archimedea", "Descendia", "Arbitrations", "Steel Path", "Nightwave", "Clan Initiative", "Syndicate", "Conclave", "Void Trader", "Prime Resurgence", "Daily Deals", "Duviri", "Global Boosts", "Open World", "Alerts", "Events", "Invasions", "Fissures", "News"];
   const rows = preferred.map(category => SAMPLE.worldState.find(event => event.category === category)).filter(Boolean).slice(0, 6);
   list.innerHTML = rows.length ? rows.map(event => `<div class="event-row"><div class="event-symbol ${event.category.toLowerCase().replaceAll(" ", "-")}">${icons[event.category] || TIMER_ICONS[event.category] || "◉"}</div><div class="event-info"><strong>${escapeHtml(event.label)} <span class="tag">${escapeHtml(event.tag)}</span></strong><small>${escapeHtml(event.location)} · ${escapeHtml(event.reward)}</small></div><div class="event-timer">${event.endsAt ? `<strong data-ends="${event.endsAt}">${formatRemaining(event.endsAt - Date.now())}</strong><small>REMAINING</small>` : event.progress != null ? `<strong>${event.progress}%</strong><small>PROGRESS</small>` : `<strong>ACTIVE</strong><small>STATUS</small>`}</div></div>`).join("") : `<div class="state-box"><strong>${worldStateLive ? "No active world events" : "Connecting to live world state"}</strong><span>${worldStateLive ? "The current feed has no active events." : "Waiting for the Warframe Status API."}</span></div>`;
   note.innerHTML = `<span class="pulse-dot"></span> ${worldStateNote()}`;
