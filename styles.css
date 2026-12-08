@@ -440,6 +440,13 @@ body{background:radial-gradient(ellipse at 82% 0%,rgba(140,232,239,.10),transpar
 .event-symbol{background:linear-gradient(145deg,rgba(140,232,239,.1),rgba(236,209,140,.035))}
 .hero-kicker{color:#e4d9ba}.hero-content h2 span{color:var(--cyan)}
 .welcome-artwork,.date-block{flex-shrink:0}
+.hero-index{display:none}
+.metric-icon{width:26px;height:26px;font-size:0;background-position:center;background-repeat:no-repeat;background-size:contain}
+.metric-card:nth-child(1) .metric-icon{background-image:url('assets/warframe/ui/star-chart-node-container.png')}
+.metric-card:nth-child(2) .metric-icon{background-image:url('assets/warframe/ComponentCatalyst.png')}
+.metric-card:nth-child(3) .metric-icon{background-image:url('assets/warframe/ui/riven-splicer.png')}
+.metric-card:nth-child(4) .metric-icon{background-image:url('assets/warframe/ui/star-chart-alert-node.png')}
+.metric-icon img{opacity:0}
 @media(max-width:780px){.hero-image{right:31%;height:145px;opacity:.45}.deimos-window{right:4%;width:31%;min-width:145px}.hero-content{max-width:58%}.welcome-side{gap:10px}}
 @media(max-width:560px){.hero-panel{min-height:300px}.hero-content{max-width:100%;padding:22px 18px}.hero-image{right:8%;height:105px;top:auto;bottom:7px;opacity:.38}.deimos-window{right:13px;top:auto;bottom:13px;width:37%;height:92px;min-width:120px}.hero-index{display:none}.welcome-side{align-items:flex-start;flex-direction:column;gap:8px}.welcome-artwork{padding:4px 7px}.welcome-icon{width:27px;height:27px}}
 .connection-settings,.account-sync-panel{margin-bottom:15px}
