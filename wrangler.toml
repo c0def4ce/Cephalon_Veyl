@@ -1,0 +1,12 @@
+name = "ordis-bot"
+compatibility_date = "2026-12-08"
+
+main = "bot/src-workers/index.js"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/health"]
+
+[vars]
+LOG_LEVEL = "info"

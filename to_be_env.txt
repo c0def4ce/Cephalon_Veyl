@@ -1,0 +1,20 @@
+Client ID
+1579898887999725610
+
+Client Secret
+AuWgvsum4BjaGO6DOcTuXTu0Aau53Ady
+
+Generated URL
+https://discord.com/oauth2/authorize?client_id=1579898887999725610&permissions=1099780156438&integration_type=0&scope=bot+applications.commands
+
+Permissions Integer
+1376805579894
+
+Install Link
+https://discord.com/oauth2/authorize?client_id=1579898887999725610
+
+MY Discord ID
+144270278275366914
+
+Bot Token
+MTU3OTg5ODg4Nzk5OTcyNTYxMA.G73RP7._mEtOf_861qH98sZ9j2iPhCFcFluEAvzA_VyF8

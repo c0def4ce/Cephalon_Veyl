@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11171d">
+  <meta name="description" content="ORDIS — a Warframe companion dashboard for world state, markets and community activity.">
+  <title>ORDIS — Operator Companion</title>
+  <link rel="icon" href="ordis-cursor.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="ORDIS home" data-view="Overview">
+        <img class="brand-image" src="ordis_main.png" alt="ORDIS system unit" width="34" height="34">
+        <span class="brand-copy"><strong>ORDIS</strong><small>OPERATOR COMPANION</small></span>
+      </a>
+
+      <div class="sidebar-label">OPERATIONS</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="Overview"><span class="nav-icon">⌂</span><span>Overview</span><kbd>01</kbd></button>
+        <button class="nav-item" data-view="World State"><span class="nav-icon">◉</span><span>World State</span><kbd>02</kbd></button>
+        <button class="nav-item" data-view="Market"><span class="nav-icon">◇</span><span>Market</span><kbd>03</kbd></button>
+        <button class="nav-item" data-view="Riven Watch"><span class="nav-icon">⌁</span><span>Riven Watch</span><kbd>04</kbd></button>
+        <button class="nav-item" data-view="Lich Intel"><span class="nav-icon">✳</span><span>Lich Intel</span><kbd>05</kbd></button>
+        <button class="nav-item" data-view="Relic Tracker"><span class="nav-icon">⬡</span><span>Relic Tracker</span><kbd>06</kbd></button>
+      </nav>
+
+      <div class="sidebar-label secondary-label">PERSONAL</div>
+      <nav class="nav-list" aria-label="Personal navigation">
+        <button class="nav-item" data-view="Notifications"><span class="nav-icon">♧</span><span>Notifications</span><span class="nav-count">4</span></button>
+        <button class="nav-item" data-view="Discord"><span class="nav-icon">▤</span><span>Discord</span></button>
+        <button class="nav-item" data-view="Settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="connection"><span class="pulse-dot"></span><span>ALL SYSTEMS NOMINAL</span></div>
+        <div class="sidebar-version">ORDIS INTERFACE <span>0.1.0 // CONCEPT</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button>
+        <div class="breadcrumb"><span>ORDIS</span><i>/</i><strong id="breadcrumbCurrent">OVERVIEW</strong></div>
+        <div class="topbar-actions">
+          <div class="system-status"><span class="pulse-dot"></span> SYSTEM ONLINE</div>
+          <button class="icon-button" id="globalNotifications" aria-label="Open notifications" title="Notifications">♧<b></b></button>
+          <div class="operator-chip"><div class="operator-avatar">C</div><div><strong>OPERATOR</strong><small>CONNECTED LOCALLY</small></div><span class="chevron">⌄</span></div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="welcome-row">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL RELAY // 01</div>
+            <h1 id="pageTitle">Welcome back, <em>Operator.</em></h1>
+            <p class="subheading" id="pageSubtitle">Your systems are ready. Here's what's happening across the Origin System.</p>
+          </div>
+          <div class="date-block"><span>LOCAL SYSTEM TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOADING DATE</small></div>
+        </section>
+
+        <section class="hero-panel">
+          <div class="hero-grid"></div>
+          <div class="hero-content">
+            <div class="hero-kicker"><span class="tiny-diamond"></span> ORDIS // STATUS REPORT</div>
+            <h2>“Operator, <span>all systems</span><br>are functioning.”</h2>
+            <p>Your companion relay is standing by. Review current activity, track valuable listings, and keep your notifications close.</p>
+            <button class="primary-button" data-view="World State">VIEW WORLD STATE <span>↗</span></button>
+          </div>
+          <img class="hero-image" src="ordis_main.png" alt="ORDIS system unit" width="1024" height="1024">
+          <div class="hero-index">RELAY STATUS <strong>ACTIVE</strong><span>TRANSMISSION SECURE</span></div>
+        </section>
+
+        <section class="metric-grid" aria-label="System summary">
+          <article class="metric-card"><div class="metric-top"><span>ACTIVE WORLD EVENTS</span><span class="metric-icon">◉</span></div><div class="metric-value">08</div><div class="metric-foot"><span class="status-text">● LIVE DATA FEED</span><span>Origin System</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>WATCHLIST ITEMS</span><span class="metric-icon">◇</span></div><div class="metric-value">03</div><div class="metric-foot"><span class="accent-text">Saved on this device</span><span>Market feed pending</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>RIVEN ALERTS</span><span class="metric-icon">⌁</span></div><div class="metric-value">00</div><div class="metric-foot"><span class="accent-text">Feed not connected</span><span>warframe.market</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>NOTIFICATIONS</span><span class="metric-icon">♧</span></div><div class="metric-value">00</div><div class="metric-foot"><span class="accent-text">● DISCORD NOT CONNECTED</span><span>Relay setup required</span></div></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel world-panel">
+            <div class="panel-heading"><div><div class="eyebrow">ORIGIN SYSTEM</div><h3>World State</h3></div><button class="text-button" data-view="World State">VIEW ALL <span>↗</span></button></div>
+            <div class="event-list"></div>
+            <div class="panel-footnote"><span class="pulse-dot"></span> LIVE WARFRAME STATUS FEED · CONNECTING</div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

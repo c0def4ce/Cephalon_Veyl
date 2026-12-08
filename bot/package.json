@@ -1,0 +1,19 @@
+{
+  "name": "ordis-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ORDIS — Warframe community companion bot for Discord.",
+  "type": "module",
+  "license": "UNLICICENSED",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src-workers/index.js",
+    "test": "node --test",
+    "build": "echo 'Build complete'"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}

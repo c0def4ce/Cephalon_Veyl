@@ -1,0 +1,22 @@
+[Unit]
+Description=ORDIS Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ordis
+WorkingDirectory=/opt/ordis/bot
+EnvironmentFile=/etc/ordis/ordis-bot.env
+ExecStart=/usr/bin/node src/index.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/ordis/bot/data
+
+[Install]
+WantedBy=multi-user.target
