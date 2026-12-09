@@ -87,8 +87,17 @@ async function handleCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
+
   if (!code || !state || state !== cookieValue(request, STATE_COOKIE)) {
-    return new Response("Login could not be verified. Start again from /auth/login.", { status: 400 });
+    if (url.searchParams.has("guild_id") || url.searchParams.has("permissions")) {
+      return new Response(BOT_ADDED_HTML, {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+      });
+    }
+    return new Response("Login could not be verified. Start again from /auth/login.", {
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8" }
+    });
   }
 
   const tokenResponse = await fetch(OAUTH_TOKEN, {
@@ -356,6 +365,28 @@ export async function handleDashboard(request, env) {
 
   return json({ error: "Not found" }, 404);
 }
+
+const BOT_ADDED_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORDIS // Added</title>
+<style>
+body{margin:0;background:#11171d;color:#e6edf0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{max-width:520px;margin:20px;padding:28px;border:1px solid rgba(177,198,210,.18);border-radius:10px;background:#182129}
+h1{color:#69d4dc;font-size:20px;letter-spacing:.06em;margin:0 0 12px}
+p{color:#8798a3;line-height:1.5}a{color:#69d4dc}
+</style>
+</head>
+<body>
+<main>
+<h1>ORDIS IS READY</h1>
+<p>The bot was added to your server. Sign in to the dashboard to configure reaction roles, logging and auto-moderation.</p>
+<p><a href="/dashboard">Open the dashboard</a></p>
+</main>
+</body>
+</html>`;
 
 const DASHBOARD_HTML = `<!doctype html>
 <html lang="en">
