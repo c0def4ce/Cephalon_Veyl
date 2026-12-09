@@ -21,6 +21,13 @@ export async function setLogChannel(kv, guildId, channelId) {
   await writeJson(kv, `settings:${guildId}`, settings);
 }
 
+export async function setGuildSetting(kv, guildId, key, value) {
+  const settings = await getGuildSettings(kv, guildId);
+  if (value === null || value === undefined) delete settings[key];
+  else settings[key] = value;
+  await writeJson(kv, `settings:${guildId}`, settings);
+}
+
 export async function nextCaseNumber(kv, guildId) {
   const key = `case-seq:${guildId}`;
   const current = Number(await kv.get(key)) || 0;

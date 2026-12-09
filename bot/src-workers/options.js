@@ -6,6 +6,7 @@ export const MEMBER_PERMS = Object.freeze({
   ADMIN: String(1n << 3n),
   MANAGE_CHANNELS: String(1n << 4n),
   MANAGE_GUILD: String(1n << 5n),
+  MANAGE_ROLES: String(1n << 28n),
   MANAGE_MESSAGES: String(1n << 13n),
   MUTE: String(1n << 22n),
   MODERATE: String(1n << 40n)

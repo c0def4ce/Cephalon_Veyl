@@ -6,6 +6,7 @@ import { marketCommands } from "./market.js";
 import { rivenCommands } from "./riven.js";
 import { adminCommands } from "./admin.js";
 import { moderationCommands } from "./moderation.js";
+import { roleCommands } from "./roles.js";
 
 const helpCommand = {
   definition: command("help", "List ORDIS commands."),
@@ -37,7 +38,8 @@ const allCommands = [
   ...marketCommands,
   ...rivenCommands,
   ...adminCommands,
-  ...moderationCommands
+  ...moderationCommands,
+  ...roleCommands
 ];
 
 const commands = new Map(allCommands.map(entry => [entry.definition.name, entry]));

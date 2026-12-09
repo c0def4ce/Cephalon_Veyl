@@ -179,5 +179,15 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(gatewayStub(env).fetch("https://gateway.internal/status"));
   }
 };
+
+export { GatewayBot } from "./gateway.js";
+
+function gatewayStub(env) {
+  return env.GATEWAY.get(env.GATEWAY.idFromName("main"));
+}

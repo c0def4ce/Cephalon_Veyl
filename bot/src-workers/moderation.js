@@ -9,6 +9,7 @@ export const PERMS = Object.freeze({
   Administrator: 1n << 3n,
   ManageChannels: 1n << 4n,
   ManageGuild: 1n << 5n,
+  ManageRoles: 1n << 28n,
   ViewChannel: 1n << 10n,
   SendMessages: 1n << 11n,
   ManageMessages: 1n << 13n,

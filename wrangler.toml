@@ -16,3 +16,14 @@ id = "ec7461f78fd049f0a1cbefd82ed00aab"
 LOG_LEVEL = "info"
 DISCORD_PUBLIC_KEY = "fcd5d406a2fcf0e7b2f4a7c8a0f1cd72efffab40dd31945050afa2ab01f5ec42"
 DISCORD_CLIENT_ID = "1579898887999725610"
+
+[[durable_objects.bindings]]
+name = "GATEWAY"
+class_name = "GatewayBot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GatewayBot"]
+
+[triggers]
+crons = ["*/5 * * * *"]
