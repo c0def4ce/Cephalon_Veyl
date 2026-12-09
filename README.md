@@ -34,3 +34,10 @@ The local item icons in `assets/warframe/` come from Warframe's Public Export, w
 The `bot/src` directory contains the Node.js Discord bot and its slash commands. It is a separate runtime from the Cloudflare Worker website entry point in `bot/src-workers/index.js`.
 
 Install the bot dependencies from `bot/` and use its `start` script to run the gateway bot. Configure the Discord application credentials and any channel routing in the runtime environment; never commit bot tokens.
+
+## Discord Rich Presence
+
+`presence/` contains a small local Node client that shows the "Listening to Ordis" card
+on the Discord desktop app. It uses Discord's local RPC, needs no bot token and no C++
+toolchain, and runs only on the computer where Discord is signed in. See
+[presence/README.md](presence/README.md) for setup, artwork and autostart.

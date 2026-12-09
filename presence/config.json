@@ -1,0 +1,13 @@
+{
+  "clientId": "1579898887999725610",
+  "type": 2,
+  "details": "Monitoring the Origin System",
+  "state": "Please disregard the screaming. Everything is fine.",
+  "largeImage": "ordis",
+  "largeText": "Ordis",
+  "buttonLabel": "Access Orbiter",
+  "buttonUrl": "https://ordis.c0def4ce.workers.dev/",
+  "showElapsed": true,
+  "refreshSeconds": 60,
+  "reconnectSeconds": 15
+}

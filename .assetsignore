@@ -8,7 +8,10 @@ discord_banner.jpeg
 .env
 .env.*
 .do-not-commit.txt
+c++_for_rich_presence.txt
+Screenshot*.png
 bot/
+presence/
 deploy/
 .git/
 .wrangler/

@@ -1,0 +1,21 @@
+#include "discordpp.h"
+#include <iostream>
+
+void UpdatePresence(discordpp::Client* client)
+{
+    discordpp::Activity activity;
+    activity.SetType(discordpp::ActivityTypes::Listening);
+    activity.SetDetails("Monitoring the Origin System");
+    activity.SetState("Please disregard the screaming. Everything is fine.");
+
+    discordpp::ActivityButton button1;
+    button1.SetLabel("Access Orbiter");
+    button1.SetUrl("https://ordis.c0def4ce.workers.dev/");
+    activity.AddButton(button1);
+
+    client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {
+        if (!result.Successful()) {
+            std::cerr << "Failed to update Rich Presence\n";
+        }
+    });
+}
