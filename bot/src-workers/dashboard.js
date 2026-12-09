@@ -1,6 +1,7 @@
 import { discord, discordOrNull } from "./discord.js";
 import { getGuildSettings, setGuildSetting } from "./storage.js";
 import { loadRoles } from "./moderation.js";
+import { parseEmoji, emojiKey, emojiPathSegment, setReactionRole, removeReactionRole } from "./roles.js";
 
 const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
@@ -226,6 +227,79 @@ async function botPermissionsIn(env, guildId, channel, me, roles) {
   return bits;
 }
 
+async function listReactionRoles(env, guildId) {
+  const prefix = `rr:${guildId}:`;
+  const messages = [];
+  let cursor;
+  do {
+    const page = await env.ORDIS_KV.list({ prefix, cursor });
+    for (const key of page.keys) {
+      const messageId = key.name.slice(prefix.length);
+      const map = (await env.ORDIS_KV.get(key.name, { type: "json" })) ?? {};
+      for (const [emoji, entry] of Object.entries(map)) {
+        messages.push({ messageId, channelId: entry.channelId, emoji, roleId: entry.roleId });
+      }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return messages;
+}
+
+async function apiReactionRolesGet(request, env, guildId) {
+  const session = await currentSession(request, env);
+  if (!session) return json({ error: "Not signed in" }, 401);
+  if (!canManage(session, guildId)) return json({ error: "You need Manage Server in that server." }, 403);
+  return json({ reactionRoles: await listReactionRoles(env, guildId) });
+}
+
+async function apiReactionRolesWrite(request, env, guildId) {
+  const session = await currentSession(request, env);
+  if (!session) return json({ error: "Not signed in" }, 401);
+  if (!canManage(session, guildId)) return json({ error: "You need Manage Server in that server." }, 403);
+  if (!(request.headers.get("Content-Type") ?? "").includes("application/json")) return json({ error: "JSON required" }, 415);
+
+  const body = await request.json();
+
+  if (request.method === "DELETE") {
+    const removed = await removeReactionRole(env.ORDIS_KV, guildId, String(body.messageId), String(body.emoji));
+    return removed ? json({ ok: true }) : json({ error: "That reaction role no longer exists." }, 404);
+  }
+
+  const messageId = String(body.messageId ?? "");
+  const channelId = String(body.channelId ?? "");
+  const roleId = String(body.roleId ?? "");
+  if (!/^\d{17,20}$/.test(messageId) || !/^\d{17,20}$/.test(channelId) || !/^\d{17,20}$/.test(roleId)) {
+    return json({ error: "Choose a channel, enter a message ID, and choose a role." }, 400);
+  }
+  const emoji = parseEmoji(body.emoji ?? "");
+  if (!emoji.name) return json({ error: "Enter an emoji." }, 400);
+
+  const [roles, me, channel] = await Promise.all([
+    loadRoles(env, guildId),
+    discordOrNull(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`),
+    discordOrNull(env, "GET", `/channels/${channelId}`)
+  ]);
+  if (!me || !channel || channel.guild_id !== guildId || channel.type !== TEXT_CHANNEL) {
+    return json({ error: "Choose a text channel in this server." }, 400);
+  }
+  const role = roles.get(roleId);
+  const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
+  if (!role || role.managed || roleId === guildId || role.position >= botTop) {
+    return json({ error: "ORDIS cannot give that role." }, 400);
+  }
+  const message = await discordOrNull(env, "GET", `/channels/${channelId}/messages/${messageId}`);
+  if (!message) return json({ error: "That message was not found in the chosen channel." }, 400);
+
+  try {
+    await discord(env, "PUT", `/channels/${channelId}/messages/${messageId}/reactions/${emojiPathSegment(emoji)}/@me`);
+  } catch {
+    return json({ error: "ORDIS could not add that emoji. Check it is a standard emoji or one from this server, and that ORDIS can add reactions." }, 400);
+  }
+
+  await setReactionRole(env.ORDIS_KV, guildId, messageId, emojiKey(emoji), { roleId, channelId });
+  return json({ ok: true });
+}
+
 export async function handleDashboard(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -235,6 +309,10 @@ export async function handleDashboard(request, env) {
   if (path === "/auth/logout") return handleLogout(request, env);
 
   if (path === "/api/dashboard/session" && request.method === "GET") return apiSession(request, env);
+
+  const reactionMatch = /^\/api\/dashboard\/guilds\/(\d{17,20})\/reaction-roles$/.exec(path);
+  if (reactionMatch && request.method === "GET") return apiReactionRolesGet(request, env, reactionMatch[1]);
+  if (reactionMatch && (request.method === "POST" || request.method === "DELETE")) return apiReactionRolesWrite(request, env, reactionMatch[1]);
 
   const guildMatch = /^\/api\/dashboard\/guilds\/(\d{17,20})$/.exec(path);
   if (guildMatch && request.method === "GET") return apiGuild(request, env, guildMatch[1]);
@@ -364,6 +442,89 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     panel.appendChild(actions);
     panel.appendChild(status);
     app.appendChild(panel);
+    reactionPanel(id, data);
+  }
+
+  function reactionPanel(id, data) {
+    var roleNames = {};
+    data.roles.forEach(function (r) { roleNames[r.id] = r.name; });
+    var channelNames = {};
+    data.textChannels.forEach(function (c) { channelNames[c.id] = c.name; });
+
+    var panel = el("div", undefined, "panel");
+    panel.appendChild(el("h3", "Reaction roles"));
+    panel.appendChild(el("p", "Members who react with the emoji on the message are given the role. Removing the reaction takes it away.", "muted"));
+
+    var list = el("div");
+    panel.appendChild(list);
+
+    function loadList() {
+      api("/api/dashboard/guilds/" + id + "/reaction-roles").then(function (res) {
+        list.replaceChildren();
+        if (res.status !== 200) {
+          list.appendChild(el("p", res.body.error || "Could not load reaction roles.", "error"));
+          return;
+        }
+        if (res.body.reactionRoles.length === 0) {
+          list.appendChild(el("p", "No reaction roles yet.", "muted"));
+        }
+        res.body.reactionRoles.forEach(function (rr) {
+          var row = el("div", undefined, "row");
+          var label = el("span", rr.emoji + " on message " + rr.messageId + " (#" + (channelNames[rr.channelId] || "unknown") + ") gives " + (roleNames[rr.roleId] || "a deleted role"));
+          row.appendChild(label);
+          var remove = el("button", "Remove", "secondary");
+          remove.addEventListener("click", function () {
+            api("/api/dashboard/guilds/" + id + "/reaction-roles", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ messageId: rr.messageId, emoji: rr.emoji })
+            }).then(loadList);
+          });
+          row.appendChild(remove);
+          list.appendChild(row);
+        });
+      });
+    }
+
+    var form = el("div");
+    form.style.marginTop = "18px";
+    var channelSelect = makeSelect(data.textChannels.map(function (c) { return { id: c.id, name: "#" + c.name }; }), null, "Choose channel");
+    var messageInput = document.createElement("input");
+    messageInput.placeholder = "Message ID";
+    messageInput.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
+    var emojiInput = document.createElement("input");
+    emojiInput.placeholder = "Emoji, such as a standard emoji";
+    emojiInput.style.cssText = messageInput.style.cssText;
+    var roleSelect = makeSelect(data.roles, null, "Choose role");
+    var status = el("p", "", "muted");
+    var add = el("button", "Add reaction role");
+    add.addEventListener("click", function () {
+      status.className = "muted";
+      status.textContent = "Saving…";
+      api("/api/dashboard/guilds/" + id + "/reaction-roles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId: channelSelect.value, messageId: messageInput.value.trim(), emoji: emojiInput.value.trim(), roleId: roleSelect.value })
+      }).then(function (res) {
+        status.className = res.status === 200 ? "ok" : "error";
+        status.textContent = res.status === 200 ? "Added. ORDIS has reacted to the message." : res.body.error;
+        if (res.status === 200) {
+          messageInput.value = "";
+          emojiInput.value = "";
+          loadList();
+        }
+      });
+    });
+    [channelSelect, messageInput, emojiInput, roleSelect].forEach(function (node) {
+      node.style.marginTop = "10px";
+      form.appendChild(node);
+    });
+    form.appendChild(add);
+    form.lastChild.style.marginTop = "12px";
+    form.appendChild(status);
+    panel.appendChild(form);
+    app.appendChild(panel);
+    loadList();
   }
 
   function makeSelect(options, selected, emptyLabel) {
