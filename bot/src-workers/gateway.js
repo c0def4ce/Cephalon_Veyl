@@ -1,11 +1,22 @@
 import { handleMemberJoin, handleReaction } from "./roles.js";
 import { logMessageDelete, logMessageEdit, logMemberJoin, logMemberLeave, logBan } from "./logging.js";
+import { handleAutomod } from "./automod.js";
+import { discord } from "./discord.js";
+import { getGuildSettings } from "./storage.js";
 
 const GATEWAY_URL = "https://gateway.discord.gg/?v=10&encoding=json";
-const INTENTS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9) | (1 << 10) | (1 << 15);
+const BASE_INTENTS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9) | (1 << 10);
+const MESSAGE_CONTENT_INTENT = 1 << 15;
+const FULL_INTENTS = BASE_INTENTS | MESSAGE_CONTENT_INTENT;
+const APP_MESSAGE_CONTENT = (1 << 18) | (1 << 19);
+const INTENT_CACHE_MS = 5 * 60 * 1000;
 const RECONNECT_MS = 2000;
 const ALARM_MS = 60_000;
 const MESSAGE_CACHE_LIMIT = 2000;
+const GUILD_CACHE_LIMIT = 200;
+const GUILD_CACHE_MS = 10 * 60 * 1000;
+const SETTINGS_CACHE_MS = 30 * 1000;
+const AUTOMOD_DELETE_LIMIT = 500;
 
 export class GatewayBot {
   constructor(state, env) {
@@ -21,6 +32,64 @@ export class GatewayBot {
     this.awaitingAck = false;
     this.lastEvent = null;
     this.messages = new Map();
+    this.guilds = new Map();
+    this.settings = new Map();
+    this.spam = new Map();
+    this.automodDeleted = new Set();
+    this.intents = FULL_INTENTS;
+    this.messageContent = true;
+    this.intentCheckedAt = 0;
+    this.intentRetryAt = 0;
+  }
+
+  async pickIntents() {
+    if (this.intentRetryAt > Date.now()) {
+      this.intents = BASE_INTENTS;
+      this.messageContent = false;
+      return;
+    }
+    if (Date.now() - this.intentCheckedAt < INTENT_CACHE_MS) return;
+    this.intentCheckedAt = Date.now();
+    try {
+      const application = await discord(this.env, "GET", "/applications/@me");
+      this.messageContent = (Number(application.flags ?? 0) & APP_MESSAGE_CONTENT) !== 0;
+    } catch {
+      this.messageContent = true;
+    }
+    this.intents = this.messageContent ? FULL_INTENTS : BASE_INTENTS;
+    console.log(`gateway intents: ${this.messageContent ? "message content enabled" : "message content unavailable, logging and auto-moderation limited"}`);
+  }
+
+  async guildSettings(guildId) {
+    const cached = this.settings.get(guildId);
+    if (cached && Date.now() - cached.at < SETTINGS_CACHE_MS) return cached.value;
+    const value = await getGuildSettings(this.env.ORDIS_KV, guildId);
+    this.settings.delete(guildId);
+    this.settings.set(guildId, { value, at: Date.now() });
+    if (this.settings.size > GUILD_CACHE_LIMIT) this.settings.delete(this.settings.keys().next().value);
+    return value;
+  }
+
+  async guildMeta(guildId) {
+    const cached = this.guilds.get(guildId);
+    if (cached && Date.now() - cached.at < GUILD_CACHE_MS) return cached;
+
+    const [guild, roleList] = await Promise.all([
+      discord(this.env, "GET", `/guilds/${guildId}`),
+      discord(this.env, "GET", `/guilds/${guildId}/roles`)
+    ]);
+    const meta = { ownerId: guild.owner_id, roles: new Map(roleList.map(role => [role.id, role])), at: Date.now() };
+    this.guilds.delete(guildId);
+    this.guilds.set(guildId, meta);
+    if (this.guilds.size > GUILD_CACHE_LIMIT) this.guilds.delete(this.guilds.keys().next().value);
+    return meta;
+  }
+
+  markAutomodDeleted(messageId) {
+    this.automodDeleted.add(messageId);
+    if (this.automodDeleted.size > AUTOMOD_DELETE_LIMIT) {
+      this.automodDeleted.delete(this.automodDeleted.values().next().value);
+    }
   }
 
   get messageCache() {
@@ -63,6 +132,7 @@ export class GatewayBot {
   async connect() {
     this.connecting = true;
     try {
+      if (!this.sessionId) await this.pickIntents();
       const base = this.resumeUrl ? `${this.resumeUrl.replace(/^wss:/, "https:")}/?v=10&encoding=json` : GATEWAY_URL;
       const response = await fetch(base, { headers: { Upgrade: "websocket" } });
       const ws = response.webSocket;
@@ -73,7 +143,7 @@ export class GatewayBot {
       ws.addEventListener("message", event => {
         this.handle(JSON.parse(event.data)).catch(error => console.error("gateway handler failed", error));
       });
-      ws.addEventListener("close", () => this.disconnected());
+      ws.addEventListener("close", event => this.disconnected(event));
       ws.addEventListener("error", () => this.disconnected());
     } catch (error) {
       console.error("gateway connect failed", error);
@@ -83,10 +153,17 @@ export class GatewayBot {
     }
   }
 
-  disconnected() {
+  disconnected(event) {
     this.connected = false;
     this.ws = null;
     this.stopHeartbeat();
+    if (event?.code === 4014 && this.messageContent) {
+      console.error("Gateway rejected a privileged intent. Retrying without Message Content.");
+      this.messageContent = false;
+      this.intents = BASE_INTENTS;
+      this.intentCheckedAt = Date.now();
+      this.intentRetryAt = Date.now() + INTENT_CACHE_MS;
+    }
     setTimeout(() => this.ensureConnected(), RECONNECT_MS);
   }
 
@@ -124,7 +201,7 @@ export class GatewayBot {
   identify() {
     this.send(2, {
       token: this.env.DISCORD_TOKEN,
-      intents: INTENTS,
+      intents: this.intents,
       properties: { os: "cloudflare", browser: "ordis", device: "ordis" }
     });
   }
@@ -185,11 +262,24 @@ export class GatewayBot {
     if (type === "GUILD_BAN_ADD") return logBan(this.env, d, true);
     if (type === "GUILD_BAN_REMOVE") return logBan(this.env, d, false);
     if (type === "MESSAGE_CREATE") {
-      if (d.author && !d.author.bot) this.remember(d.id, { authorId: d.author.id, content: d.content, channelId: d.channel_id });
-      return;
+      if (!d.author || d.author.bot) return;
+      this.remember(d.id, { authorId: d.author.id, content: d.content, channelId: d.channel_id });
+      if (!this.messageContent) return;
+      return handleAutomod(this.env, d, {
+        guildMeta: () => this.guildMeta(d.guild_id),
+        getSettings: () => this.guildSettings(d.guild_id),
+        spam: this.spam,
+        onDelete: id => this.markAutomodDeleted(id)
+      });
     }
     if (type === "MESSAGE_UPDATE") return logMessageEdit(this.env, this.messageCache, d);
-    if (type === "MESSAGE_DELETE") return logMessageDelete(this.env, this.messageCache, d);
+    if (type === "MESSAGE_DELETE") {
+      if (this.automodDeleted.delete(d.id)) {
+        this.messages.delete(d.id);
+        return;
+      }
+      return logMessageDelete(this.env, this.messageCache, d);
+    }
     if (type === "MESSAGE_REACTION_ADD") return handleReaction(this.env, d, true);
     if (type === "MESSAGE_REACTION_REMOVE") return handleReaction(this.env, d, false);
   }

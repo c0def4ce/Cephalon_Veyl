@@ -3,6 +3,7 @@ import { getGuildSettings, setGuildSetting } from "./storage.js";
 import { loadRoles } from "./moderation.js";
 import { parseEmoji, emojiKey, emojiPathSegment, setReactionRole, removeReactionRole } from "./roles.js";
 import { LOG_EVENTS } from "./logging.js";
+import { getAutomod, normalizeAutomod } from "./automod.js";
 
 const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
@@ -168,7 +169,8 @@ async function apiGuild(request, env, guildId) {
     settings: {
       joinRoleId: settings.joinRoleId ?? null,
       logChannelId: settings.logChannelId ?? null,
-      logEvents: Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, settings.logEvents?.[key] !== false]))
+      logEvents: Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, settings.logEvents?.[key] !== false])),
+      automod: getAutomod(settings)
     },
     textChannels: (channels ?? []).filter(c => c.type === TEXT_CHANNEL).map(c => ({ id: c.id, name: c.name })),
     roles: [...roles.values()]
@@ -207,11 +209,18 @@ async function apiSaveSettings(request, env, guildId) {
     }
   }
 
-  await setGuildSetting(env.ORDIS_KV, guildId, "joinRoleId", body.joinRoleId || null);
-  await setGuildSetting(env.ORDIS_KV, guildId, "logChannelId", body.logChannelId || null);
+  if ("joinRoleId" in body) {
+    await setGuildSetting(env.ORDIS_KV, guildId, "joinRoleId", body.joinRoleId || null);
+  }
+  if ("logChannelId" in body) {
+    await setGuildSetting(env.ORDIS_KV, guildId, "logChannelId", body.logChannelId || null);
+  }
   if (body.logEvents && typeof body.logEvents === "object") {
     const logEvents = Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, body.logEvents[key] !== false]));
     await setGuildSetting(env.ORDIS_KV, guildId, "logEvents", logEvents);
+  }
+  if ("automod" in body) {
+    await setGuildSetting(env.ORDIS_KV, guildId, "automod", normalizeAutomod(body.automod));
   }
   return json({ ok: true });
 }
@@ -481,6 +490,178 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     panel.appendChild(status);
     app.appendChild(panel);
     reactionPanel(id, data);
+    automodPanel(id, data);
+  }
+
+  function automodPanel(id, data) {
+    var config = data.settings.automod;
+    var panel = el("div", undefined, "panel");
+    panel.appendChild(el("h3", "Auto-moderation"));
+    panel.appendChild(el("p", "Off by default. The server owner and members with Administrator, Manage Server or Manage Messages are never auto-moderated. Every action is recorded as a case and posted to the log channel when one is set.", "muted"));
+
+    var masterLine = el("label", undefined);
+    masterLine.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:0";
+    var master = document.createElement("input");
+    master.type = "checkbox";
+    master.checked = config.enabled;
+    masterLine.appendChild(master);
+    masterLine.appendChild(document.createTextNode("Enable auto-moderation"));
+    panel.appendChild(masterLine);
+
+    var specs = [
+      { key: "blockedWords", label: "Blocked words", hint: "One word or phrase per line. Matching is case-insensitive and whole-word.", extra: "words" },
+      { key: "invites", label: "Discord invites", hint: "Blocks discord.gg, discord.me and discord.com/invite links." },
+      { key: "links", label: "Links", hint: "Blocks links unless the domain is in the allowed list below.", extra: "allow" },
+      { key: "mentions", label: "Mention spam", hint: "Acts on a message that mentions at least this many people.", extra: "threshold" },
+      { key: "spam", label: "Message spam", hint: "Acts when the same member repeats the same message inside the window.", extra: "spam" }
+    ];
+
+    var controls = {};
+    specs.forEach(function (spec) {
+      var rule = config.rules[spec.key];
+      var card = el("div");
+      card.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px";
+
+      var head = el("label", undefined);
+      head.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:0";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = rule.enabled;
+      head.appendChild(box);
+      head.appendChild(document.createTextNode(spec.label));
+      card.appendChild(head);
+      card.appendChild(el("p", spec.hint, "muted"));
+
+      var actionLabel = el("label", "When matched");
+      actionLabel.style.marginTop = "8px";
+      var action = document.createElement("select");
+      [["delete", "Delete message"], ["warn", "Delete and warn"], ["timeout", "Delete and timeout"]].forEach(function (pair) {
+        var opt = new Option(pair[1], pair[0]);
+        if (rule.action === pair[0]) opt.selected = true;
+        action.appendChild(opt);
+      });
+      card.appendChild(actionLabel);
+      card.appendChild(action);
+
+      var timeoutLabel = el("label", "Timeout length in minutes (used by Delete and timeout)");
+      var timeout = document.createElement("input");
+      timeout.type = "number";
+      timeout.min = "1";
+      timeout.max = "40320";
+      timeout.value = String(Math.round(rule.timeoutSeconds / 60));
+      timeout.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
+      card.appendChild(timeoutLabel);
+      card.appendChild(timeout);
+
+      var extra = {};
+      if (spec.extra === "words" || spec.extra === "allow") {
+        var isWords = spec.extra === "words";
+        card.appendChild(el("label", isWords ? "Blocked words and phrases" : "Allowed domains"));
+        var area = document.createElement("textarea");
+        area.rows = isWords ? 4 : 2;
+        area.value = (isWords ? rule.words : rule.allow).join("\\n");
+        area.placeholder = isWords ? "One word or phrase per line" : "example.com, wiki.warframe.com";
+        area.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px;font-family:inherit";
+        card.appendChild(area);
+        extra.value = area;
+      }
+      if (spec.extra === "threshold") {
+        card.appendChild(el("label", "Mentions needed"));
+        var threshold = document.createElement("input");
+        threshold.type = "number";
+        threshold.min = "1";
+        threshold.max = "100";
+        threshold.value = String(rule.threshold);
+        threshold.style.cssText = timeout.style.cssText;
+        card.appendChild(threshold);
+        extra.value = threshold;
+      }
+      if (spec.extra === "spam") {
+        card.appendChild(el("label", "Identical messages needed"));
+        var count = document.createElement("input");
+        count.type = "number";
+        count.min = "2";
+        count.max = "50";
+        count.value = String(rule.threshold);
+        count.style.cssText = timeout.style.cssText;
+        card.appendChild(count);
+        card.appendChild(el("label", "Window in seconds"));
+        var windowInput = document.createElement("input");
+        windowInput.type = "number";
+        windowInput.min = "2";
+        windowInput.max = "300";
+        windowInput.value = String(rule.windowSeconds);
+        windowInput.style.cssText = timeout.style.cssText;
+        card.appendChild(windowInput);
+        extra.value = count;
+        extra.window = windowInput;
+      }
+
+      controls[spec.key] = { box: box, action: action, timeout: timeout, extra: extra };
+      panel.appendChild(card);
+    });
+
+    panel.appendChild(el("label", "Channels exempt from auto-moderation"));
+    var exemptWrap = el("div");
+    exemptWrap.style.cssText = "max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px";
+    var exemptBoxes = {};
+    data.textChannels.forEach(function (channel) {
+      var line = el("label", undefined);
+      line.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:4px 0";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = config.exemptChannels.indexOf(channel.id) !== -1;
+      exemptBoxes[channel.id] = box;
+      line.appendChild(box);
+      line.appendChild(document.createTextNode("#" + channel.name));
+      exemptWrap.appendChild(line);
+    });
+    if (data.textChannels.length === 0) exemptWrap.appendChild(el("p", "No text channels.", "muted"));
+    panel.appendChild(exemptWrap);
+
+    function collect() {
+      var rules = {};
+      specs.forEach(function (spec) {
+        var control = controls[spec.key];
+        rules[spec.key] = {
+          enabled: control.box.checked,
+          action: control.action.value,
+          timeoutSeconds: Math.max(60, Math.round((Number(control.timeout.value) || 10) * 60))
+        };
+        if (spec.extra === "words" || spec.extra === "allow") {
+          rules[spec.key][spec.extra] = control.extra.value.split(/\\r?\\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+        }
+        if (spec.extra === "threshold") rules[spec.key].threshold = Number(control.extra.value) || 5;
+        if (spec.extra === "spam") {
+          rules[spec.key].threshold = Number(control.extra.value) || 5;
+          rules[spec.key].windowSeconds = Number(control.extra.window.value) || 10;
+        }
+      });
+      return {
+        enabled: master.checked,
+        exemptChannels: data.textChannels.filter(function (channel) { return exemptBoxes[channel.id].checked; }).map(function (channel) { return channel.id; }),
+        rules: rules
+      };
+    }
+
+    var status = el("p", "", "muted");
+    var save = el("button", "Save auto-moderation");
+    save.style.marginTop = "16px";
+    save.addEventListener("click", function () {
+      status.className = "muted";
+      status.textContent = "Saving…";
+      api("/api/dashboard/guilds/" + id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ automod: collect() })
+      }).then(function (res) {
+        status.className = res.status === 200 ? "ok" : "error";
+        status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");
+      });
+    });
+    panel.appendChild(save);
+    panel.appendChild(status);
+    app.appendChild(panel);
   }
 
   function reactionPanel(id, data) {
