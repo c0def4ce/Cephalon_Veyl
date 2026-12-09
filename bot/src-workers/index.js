@@ -1,3 +1,36 @@
+import { readVerifiedBody } from "./discord-verify.js";
+import { findCommand } from "./commands/index.js";
+import { interactionFollowUp } from "./discord.js";
+
+const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+
+function interactionJson(data) {
+  return new Response(JSON.stringify(data), { headers: NO_STORE });
+}
+
+function isEphemeral(command, interaction) {
+  return typeof command.ephemeral === "function" ? command.ephemeral(interaction) : Boolean(command.ephemeral);
+}
+
+async function runCommand(command, interaction, env) {
+  let data;
+  try {
+    data = await command.execute(interaction, env);
+  } catch {
+    data = { content: "ORDIS could not complete that request." };
+  }
+  await interactionFollowUp(interaction, data);
+}
+
+async function runAutocomplete(command, interaction, env) {
+  try {
+    const choices = await command.autocomplete(interaction, env);
+    return interactionJson({ type: 8, data: { choices: choices.slice(0, 25) } });
+  } catch {
+    return interactionJson({ type: 8, data: { choices: [] } });
+  }
+}
+
 const WORLDSTATE_URL = "https://api.warframestat.us/pc";
 const WORLDSTATE_CACHE_SECONDS = 30;
 const WFM_USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
@@ -33,6 +66,31 @@ async function proxyJson(url, { cacheSeconds, headers = {} }) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/interactions") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+
+      const body = await readVerifiedBody(request, env.DISCORD_PUBLIC_KEY);
+      if (body === null) return new Response("Invalid request signature", { status: 401 });
+
+      const interaction = JSON.parse(body);
+      if (interaction.type === 1) return interactionJson({ type: 1 });
+
+      if (interaction.type === 4) {
+        const command = findCommand(interaction.data?.name);
+        if (!command?.autocomplete) return interactionJson({ type: 8, data: { choices: [] } });
+        return runAutocomplete(command, interaction, env);
+      }
+
+      if (interaction.type === 2) {
+        const command = findCommand(interaction.data?.name);
+        if (!command) return interactionJson({ type: 4, data: { content: "This command is not available yet.", flags: 64 } });
+        ctx.waitUntil(runCommand(command, interaction, env));
+        return interactionJson({ type: 5, data: isEphemeral(command, interaction) ? { flags: 64 } : {} });
+      }
+
+      return interactionJson({ type: 4, data: { content: "Unsupported interaction.", flags: 64 } });
+    }
 
     if (url.pathname === "/health") {
       return json({ status: "ok", service: "ORDIS", worldStateSource: WORLDSTATE_URL });

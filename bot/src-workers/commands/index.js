@@ -1,0 +1,51 @@
+import { ordisEmbed } from "./embeds.js";
+import { command } from "../options.js";
+import { utilityCommands } from "./utility.js";
+import { warframeCommand } from "./warframe.js";
+import { marketCommands } from "./market.js";
+import { rivenCommands } from "./riven.js";
+import { adminCommands } from "./admin.js";
+import { moderationCommands } from "./moderation.js";
+
+const helpCommand = {
+  definition: command("help", "List ORDIS commands."),
+  module: "utility",
+  async execute() {
+    const groups = new Map();
+    for (const { definition, module } of allCommands) {
+      if (!groups.has(module)) groups.set(module, []);
+      groups.get(module).push(`\`/${definition.name}\` — ${definition.description}`);
+    }
+    return {
+      embeds: [ordisEmbed({
+        title: "ORDIS // COMMAND INDEX",
+        description: "Available commands, grouped by module.",
+        fields: [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([moduleName, lines]) => ({
+          name: moduleName.toUpperCase(),
+          value: lines.join("\n").slice(0, 1024),
+          inline: false
+        }))
+      })]
+    };
+  }
+};
+
+const allCommands = [
+  ...utilityCommands,
+  helpCommand,
+  warframeCommand,
+  ...marketCommands,
+  ...rivenCommands,
+  ...adminCommands,
+  ...moderationCommands
+];
+
+const commands = new Map(allCommands.map(entry => [entry.definition.name, entry]));
+
+export function commandDefinitions() {
+  return allCommands.map(entry => entry.definition);
+}
+
+export function findCommand(name) {
+  return commands.get(name) ?? null;
+}
