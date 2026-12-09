@@ -35,6 +35,21 @@ The `bot/src` directory contains the Node.js Discord bot and its slash commands.
 
 Install the bot dependencies from `bot/` and use its `start` script to run the gateway bot. Configure the Discord application credentials and any channel routing in the runtime environment; never commit bot tokens.
 
+### Registering slash commands
+
+Command definitions live in the code but must also be published to Discord:
+
+```powershell
+$env:DISCORD_TOKEN = (Get-Content .do-not-commit.txt -Raw).Trim()
+$env:DISCORD_CLIENT_ID = "1579898887999725610"
+node bot/src-workers/register-commands.mjs
+```
+
+Without `DISCORD_GUILD_ID`, the commands are registered globally and appear in every
+server (Discord can take up to an hour to propagate them). Setting `DISCORD_GUILD_ID`
+registers them only in that single server for instant testing; commands registered
+that way are invisible everywhere else.
+
 ## Discord Rich Presence
 
 `presence/` contains a small local Node client that shows the "Listening to Ordis" card
