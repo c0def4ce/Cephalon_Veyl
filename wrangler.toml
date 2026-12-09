@@ -6,7 +6,7 @@ main = "bot/src-workers/index.js"
 [assets]
 directory = "."
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/health", "/interactions"]
+run_worker_first = ["/api/*", "/health", "/interactions", "/auth/*", "/dashboard", "/dashboard/*"]
 
 [[kv_namespaces]]
 binding = "ORDIS_KV"

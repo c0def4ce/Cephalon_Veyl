@@ -1,6 +1,7 @@
 import { readVerifiedBody } from "./discord-verify.js";
 import { findCommand } from "./commands/index.js";
 import { interactionFollowUp } from "./discord.js";
+import { handleDashboard } from "./dashboard.js";
 
 const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
@@ -66,6 +67,10 @@ async function proxyJson(url, { cacheSeconds, headers = {} }) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/dashboard") || url.pathname.startsWith("/api/dashboard")) {
+      return handleDashboard(request, env);
+    }
 
     if (url.pathname === "/interactions") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });

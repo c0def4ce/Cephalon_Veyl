@@ -1,0 +1,397 @@
+import { discord, discordOrNull } from "./discord.js";
+import { getGuildSettings, setGuildSetting } from "./storage.js";
+import { loadRoles } from "./moderation.js";
+
+const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
+const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
+const API = "https://discord.com/api/v10";
+const SESSION_TTL_S = 12 * 60 * 60;
+const STATE_COOKIE = "ordis_oauth_state";
+const SESSION_COOKIE = "ordis_session";
+const MANAGE_GUILD = 1n << 5n;
+const ADMINISTRATOR = 1n << 3n;
+const TEXT_CHANNEL = 0;
+const SEND_MESSAGES = 1n << 11n;
+const VIEW_CHANNEL = 1n << 10n;
+
+function redirectUri(url) {
+  return `${url.origin}/auth/callback`;
+}
+
+function randomId(bytes = 32) {
+  const buffer = new Uint8Array(bytes);
+  crypto.getRandomValues(buffer);
+  return Array.from(buffer, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function cookieValue(request, name) {
+  const header = request.headers.get("Cookie") ?? "";
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return null;
+}
+
+function setCookie(name, value, { maxAge }) {
+  return `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+function clearCookie(name) {
+  return `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }
+  });
+}
+
+function redirect(location, cookies = []) {
+  const response = new Response(null, { status: 302, headers: { Location: location } });
+  for (const cookie of cookies) response.headers.append("Set-Cookie", cookie);
+  return response;
+}
+
+async function currentSession(request, env) {
+  const id = cookieValue(request, SESSION_COOKIE);
+  if (!id || !/^[0-9a-f]{64}$/.test(id)) return null;
+  return env.ORDIS_KV.get(`session:${id}`, { type: "json" });
+}
+
+function canManage(session, guildId) {
+  const guild = session.guilds.find(g => g.id === guildId);
+  if (!guild) return false;
+  const bits = BigInt(guild.permissions || 0);
+  return (bits & ADMINISTRATOR) === ADMINISTRATOR || (bits & MANAGE_GUILD) === MANAGE_GUILD;
+}
+
+async function handleLogin(request, env) {
+  const url = new URL(request.url);
+  const state = randomId(16);
+  const params = new URLSearchParams({
+    client_id: env.DISCORD_CLIENT_ID,
+    redirect_uri: redirectUri(url),
+    response_type: "code",
+    scope: "identify guilds",
+    state
+  });
+  return redirect(`${OAUTH_AUTHORIZE}?${params}`, [setCookie(STATE_COOKIE, state, { maxAge: 600 })]);
+}
+
+async function handleCallback(request, env) {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !state || state !== cookieValue(request, STATE_COOKIE)) {
+    return new Response("Login could not be verified. Start again from /auth/login.", { status: 400 });
+  }
+
+  const tokenResponse = await fetch(OAUTH_TOKEN, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      client_secret: env.DISCORD_CLIENT_SECRET,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri(url)
+    })
+  });
+  if (!tokenResponse.ok) return new Response("Discord rejected the login. Try again.", { status: 502 });
+  const { access_token: accessToken } = await tokenResponse.json();
+
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const [userResponse, guildsResponse] = await Promise.all([
+    fetch(`${API}/users/@me`, { headers }),
+    fetch(`${API}/users/@me/guilds`, { headers })
+  ]);
+  if (!userResponse.ok || !guildsResponse.ok) return new Response("Could not read your Discord profile.", { status: 502 });
+  const user = await userResponse.json();
+  const guilds = (await guildsResponse.json()).map(g => ({ id: g.id, name: g.name, icon: g.icon, owner: g.owner, permissions: g.permissions }));
+
+  const sessionId = randomId(32);
+  await env.ORDIS_KV.put(`session:${sessionId}`, JSON.stringify({
+    user: { id: user.id, username: user.global_name ?? user.username, avatar: user.avatar },
+    guilds,
+    createdAt: new Date().toISOString()
+  }), { expirationTtl: SESSION_TTL_S });
+
+  return redirect("/dashboard", [
+    setCookie(SESSION_COOKIE, sessionId, { maxAge: SESSION_TTL_S }),
+    clearCookie(STATE_COOKIE)
+  ]);
+}
+
+async function handleLogout(request, env) {
+  const id = cookieValue(request, SESSION_COOKIE);
+  if (id) await env.ORDIS_KV.delete(`session:${id}`);
+  return redirect("/dashboard", [clearCookie(SESSION_COOKIE)]);
+}
+
+async function botGuildIds(env, guildIds) {
+  const checks = await Promise.all(guildIds.map(id => discordOrNull(env, "GET", `/guilds/${id}`).then(g => (g ? id : null))));
+  return new Set(checks.filter(Boolean));
+}
+
+async function apiSession(request, env) {
+  const session = await currentSession(request, env);
+  if (!session) return json({ error: "Not signed in" }, 401);
+  const manageable = session.guilds.filter(g => canManage(session, g.id));
+  const present = await botGuildIds(env, manageable.map(g => g.id));
+  return json({
+    user: session.user,
+    guilds: manageable.map(g => ({ id: g.id, name: g.name, icon: g.icon, botPresent: present.has(g.id) }))
+  });
+}
+
+async function apiGuild(request, env, guildId) {
+  const session = await currentSession(request, env);
+  if (!session) return json({ error: "Not signed in" }, 401);
+  if (!canManage(session, guildId)) return json({ error: "You need Manage Server in that server." }, 403);
+
+  const [guild, channels, roles, me] = await Promise.all([
+    discordOrNull(env, "GET", `/guilds/${guildId}`),
+    discordOrNull(env, "GET", `/guilds/${guildId}/channels`),
+    loadRoles(env, guildId),
+    discordOrNull(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`)
+  ]);
+  if (!guild || !me) return json({ error: "ORDIS is not in that server." }, 404);
+
+  const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
+  const settings = await getGuildSettings(env.ORDIS_KV, guildId);
+  return json({
+    guild: { id: guild.id, name: guild.name, icon: guild.icon },
+    settings: { joinRoleId: settings.joinRoleId ?? null, logChannelId: settings.logChannelId ?? null },
+    textChannels: (channels ?? []).filter(c => c.type === TEXT_CHANNEL).map(c => ({ id: c.id, name: c.name })),
+    roles: [...roles.values()]
+      .filter(r => r.id !== guildId && !r.managed && r.position < botTop)
+      .sort((a, b) => b.position - a.position)
+      .map(r => ({ id: r.id, name: r.name }))
+  });
+}
+
+async function apiSaveSettings(request, env, guildId) {
+  const session = await currentSession(request, env);
+  if (!session) return json({ error: "Not signed in" }, 401);
+  if (!canManage(session, guildId)) return json({ error: "You need Manage Server in that server." }, 403);
+  if (!(request.headers.get("Content-Type") ?? "").includes("application/json")) return json({ error: "JSON required" }, 415);
+
+  const body = await request.json();
+  const roles = await loadRoles(env, guildId);
+  const me = await discord(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`);
+  const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
+
+  if (body.joinRoleId) {
+    const role = roles.get(body.joinRoleId);
+    if (!role || role.managed || body.joinRoleId === guildId || role.position >= botTop) {
+      return json({ error: "That role cannot be given by ORDIS." }, 400);
+    }
+  }
+
+  if (body.logChannelId) {
+    const channel = await discordOrNull(env, "GET", `/channels/${body.logChannelId}`);
+    if (!channel || channel.guild_id !== guildId || channel.type !== TEXT_CHANNEL) {
+      return json({ error: "Choose a text channel in this server." }, 400);
+    }
+    const botBits = await botPermissionsIn(env, guildId, channel, me, roles);
+    if ((botBits & VIEW_CHANNEL) !== VIEW_CHANNEL || (botBits & SEND_MESSAGES) !== SEND_MESSAGES) {
+      return json({ error: "ORDIS needs View Channel and Send Messages in that channel." }, 400);
+    }
+  }
+
+  await setGuildSetting(env.ORDIS_KV, guildId, "joinRoleId", body.joinRoleId || null);
+  await setGuildSetting(env.ORDIS_KV, guildId, "logChannelId", body.logChannelId || null);
+  return json({ ok: true });
+}
+
+async function botPermissionsIn(env, guildId, channel, me, roles) {
+  let bits = BigInt(roles.get(guildId)?.permissions ?? 0);
+  for (const id of me.roles) bits |= BigInt(roles.get(id)?.permissions ?? 0);
+  if ((bits & ADMINISTRATOR) === ADMINISTRATOR) return ~0n;
+  const everyone = (channel.permission_overwrites ?? []).find(o => o.id === guildId);
+  if (everyone) bits = (bits & ~BigInt(everyone.deny)) | BigInt(everyone.allow);
+  let allow = 0n;
+  let deny = 0n;
+  for (const o of channel.permission_overwrites ?? []) {
+    if (o.type === 0 && me.roles.includes(o.id)) {
+      allow |= BigInt(o.allow);
+      deny |= BigInt(o.deny);
+    }
+  }
+  bits = (bits & ~deny) | allow;
+  const member = (channel.permission_overwrites ?? []).find(o => o.type === 1 && o.id === me.user.id);
+  if (member) bits = (bits & ~BigInt(member.deny)) | BigInt(member.allow);
+  return bits;
+}
+
+export async function handleDashboard(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (path === "/auth/login") return handleLogin(request, env);
+  if (path === "/auth/callback") return handleCallback(request, env);
+  if (path === "/auth/logout") return handleLogout(request, env);
+
+  if (path === "/api/dashboard/session" && request.method === "GET") return apiSession(request, env);
+
+  const guildMatch = /^\/api\/dashboard\/guilds\/(\d{17,20})$/.exec(path);
+  if (guildMatch && request.method === "GET") return apiGuild(request, env, guildMatch[1]);
+  if (guildMatch && request.method === "PUT") return apiSaveSettings(request, env, guildMatch[1]);
+
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) {
+    return new Response(DASHBOARD_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
+const DASHBOARD_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORDIS // Server Settings</title>
+<style>
+:root{--bg:#11171d;--panel:#182129;--line:rgba(177,198,210,.18);--text:#e6edf0;--muted:#8798a3;--cyan:#69d4dc;--gold:#d8b77c;--red:#d47d78}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid var(--line)}
+header strong{color:var(--cyan);letter-spacing:.08em}
+main{max-width:880px;margin:28px auto;padding:0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:18px}
+a{color:var(--cyan)}button{background:var(--cyan);color:#0b1015;border:0;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer}
+button.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+label{display:block;margin:14px 0 6px;color:var(--muted);font-size:14px}
+select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.muted{color:var(--muted);font-size:14px}.error{color:var(--red)}.ok{color:var(--gold)}
+</style>
+</head>
+<body>
+<header><strong>ORDIS // SERVER SETTINGS</strong><span id="who"></span></header>
+<main id="app"><p class="muted">Loading…</p></main>
+<script>
+(function () {
+  var app = document.getElementById("app");
+  var who = document.getElementById("who");
+
+  function el(tag, text, cls) {
+    var node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+
+  function api(path, options) {
+    return fetch(path, options).then(function (r) {
+      return r.json().then(function (body) { return { status: r.status, body: body }; });
+    });
+  }
+
+  function showLogin() {
+    app.replaceChildren();
+    var panel = el("div", undefined, "panel");
+    panel.appendChild(el("p", "Sign in with Discord to manage ORDIS in servers where you have Manage Server."));
+    var link = el("a", "Sign in with Discord");
+    link.href = "/auth/login";
+    panel.appendChild(link);
+    app.appendChild(panel);
+  }
+
+  function showServers(data) {
+    who.textContent = data.user.username + " · ";
+    var logout = el("a", "Sign out");
+    logout.href = "/auth/logout";
+    who.appendChild(logout);
+    app.replaceChildren();
+    app.appendChild(el("h2", "Your servers"));
+    if (data.guilds.length === 0) {
+      app.appendChild(el("p", "No servers where you have Manage Server.", "muted"));
+      return;
+    }
+    var panel = el("div", undefined, "panel");
+    data.guilds.forEach(function (g) {
+      var row = el("div", undefined, "row");
+      row.appendChild(el("span", g.name));
+      if (g.botPresent) {
+        var open = el("a", "Settings");
+        open.href = "/dashboard/guilds/" + g.id;
+        row.appendChild(open);
+      } else {
+        row.appendChild(el("span", "ORDIS not added", "muted"));
+      }
+      panel.appendChild(row);
+    });
+    app.appendChild(panel);
+  }
+
+  function showGuild(id, data) {
+    app.replaceChildren();
+    var back = el("a", "← All servers");
+    back.href = "/dashboard";
+    app.appendChild(back);
+    app.appendChild(el("h2", data.guild.name));
+
+    var panel = el("div", undefined, "panel");
+    var joinLabel = el("label", "Role given to new members");
+    joinLabel.style.marginTop = "0";
+    var joinSelect = makeSelect(data.roles, data.settings.joinRoleId, "No join role");
+    panel.appendChild(joinLabel);
+    panel.appendChild(joinSelect);
+
+    var logLabel = el("label", "Moderation log channel");
+    var logSelect = makeSelect(data.textChannels.map(function (c) { return { id: c.id, name: "#" + c.name }; }), data.settings.logChannelId, "No log channel");
+    panel.appendChild(logLabel);
+    panel.appendChild(logSelect);
+
+    var status = el("p", "", "muted");
+    var save = el("button", "Save settings");
+    save.addEventListener("click", function () {
+      status.textContent = "Saving…";
+      api("/api/dashboard/guilds/" + id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joinRoleId: joinSelect.value || null, logChannelId: logSelect.value || null })
+      }).then(function (res) {
+        status.className = res.status === 200 ? "ok" : "error";
+        status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");
+      });
+    });
+    var actions = el("div");
+    actions.style.marginTop = "18px";
+    actions.appendChild(save);
+    panel.appendChild(actions);
+    panel.appendChild(status);
+    app.appendChild(panel);
+  }
+
+  function makeSelect(options, selected, emptyLabel) {
+    var select = document.createElement("select");
+    select.appendChild(new Option(emptyLabel, ""));
+    options.forEach(function (o) {
+      var opt = new Option(o.name, o.id);
+      if (o.id === selected) opt.selected = true;
+      select.appendChild(opt);
+    });
+    return select;
+  }
+
+  var match = /^\\/dashboard\\/guilds\\/(\\d{17,20})$/.exec(location.pathname);
+  api("/api/dashboard/session").then(function (res) {
+    if (res.status !== 200) return showLogin();
+    if (match) {
+      return api("/api/dashboard/guilds/" + match[1]).then(function (g) {
+        if (g.status !== 200) {
+          app.replaceChildren(el("p", g.body.error || "Could not load that server.", "error"));
+          return;
+        }
+        showGuild(match[1], g.body);
+      });
+    }
+    showServers(res.body);
+  });
+})();
+</script>
+</body>
+</html>`;
