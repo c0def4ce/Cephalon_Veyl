@@ -21,7 +21,7 @@ const GUILD_CACHE_MS = 10 * 60 * 1000;
 const SETTINGS_CACHE_MS = 30 * 1000;
 const AUTOMOD_DELETE_LIMIT = 500;
 const BOT_ACTIVITY = {
-  name: "Ordis",
+  name: "Monitoring the Origin System",
   type: 2,
   state: "Please disregard the screaming. Everything is fine."
 };
@@ -140,7 +140,7 @@ export class GatewayBot {
       connected: this.connected,
       session: Boolean(this.sessionId),
       lastEvent: this.lastEvent,
-      activity: "Listening to Ordis",
+      activity: "Listening to Monitoring the Origin System",
       membersIntent: this.members,
       messageContentIntent: this.messageContent
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
