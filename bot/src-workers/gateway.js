@@ -20,6 +20,11 @@ const GUILD_CACHE_LIMIT = 200;
 const GUILD_CACHE_MS = 10 * 60 * 1000;
 const SETTINGS_CACHE_MS = 30 * 1000;
 const AUTOMOD_DELETE_LIMIT = 500;
+const BOT_ACTIVITY = {
+  name: "Ordis",
+  type: 2,
+  state: "Please disregard the screaming. Everything is fine."
+};
 
 export class GatewayBot {
   constructor(state, env) {
@@ -135,6 +140,7 @@ export class GatewayBot {
       connected: this.connected,
       session: Boolean(this.sessionId),
       lastEvent: this.lastEvent,
+      activity: "Listening to Ordis",
       membersIntent: this.members,
       messageContentIntent: this.messageContent
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -227,8 +233,22 @@ export class GatewayBot {
     this.send(2, {
       token: this.env.DISCORD_TOKEN,
       intents: this.intents,
-      properties: { os: "cloudflare", browser: "ordis", device: "ordis" }
+      properties: { os: "cloudflare", browser: "ordis", device: "ordis" },
+      presence: this.presence()
     });
+  }
+
+  presence() {
+    return {
+      since: null,
+      status: "online",
+      afk: false,
+      activities: [{ ...BOT_ACTIVITY }]
+    };
+  }
+
+  updatePresence() {
+    this.send(3, this.presence());
   }
 
   resume() {
@@ -276,9 +296,13 @@ export class GatewayBot {
     if (type === "READY") {
       this.sessionId = d.session_id;
       this.resumeUrl = d.resume_gateway_url;
+      this.updatePresence();
       return;
     }
-    if (type === "RESUMED") return;
+    if (type === "RESUMED") {
+      this.updatePresence();
+      return;
+    }
     if (type === "GUILD_MEMBER_ADD") {
       await Promise.all([handleMemberJoin(this.env, d), logMemberJoin(this.env, d)]);
       return;
