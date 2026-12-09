@@ -2,6 +2,7 @@ import { discord, discordOrNull } from "./discord.js";
 import { getGuildSettings, setGuildSetting } from "./storage.js";
 import { loadRoles } from "./moderation.js";
 import { parseEmoji, emojiKey, emojiPathSegment, setReactionRole, removeReactionRole } from "./roles.js";
+import { LOG_EVENTS } from "./logging.js";
 
 const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
@@ -164,7 +165,11 @@ async function apiGuild(request, env, guildId) {
   const settings = await getGuildSettings(env.ORDIS_KV, guildId);
   return json({
     guild: { id: guild.id, name: guild.name, icon: guild.icon },
-    settings: { joinRoleId: settings.joinRoleId ?? null, logChannelId: settings.logChannelId ?? null },
+    settings: {
+      joinRoleId: settings.joinRoleId ?? null,
+      logChannelId: settings.logChannelId ?? null,
+      logEvents: Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, settings.logEvents?.[key] !== false]))
+    },
     textChannels: (channels ?? []).filter(c => c.type === TEXT_CHANNEL).map(c => ({ id: c.id, name: c.name })),
     roles: [...roles.values()]
       .filter(r => r.id !== guildId && !r.managed && r.position < botTop)
@@ -204,6 +209,10 @@ async function apiSaveSettings(request, env, guildId) {
 
   await setGuildSetting(env.ORDIS_KV, guildId, "joinRoleId", body.joinRoleId || null);
   await setGuildSetting(env.ORDIS_KV, guildId, "logChannelId", body.logChannelId || null);
+  if (body.logEvents && typeof body.logEvents === "object") {
+    const logEvents = Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, body.logEvents[key] !== false]));
+    await setGuildSetting(env.ORDIS_KV, guildId, "logEvents", logEvents);
+  }
   return json({ ok: true });
 }
 
@@ -423,6 +432,25 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     panel.appendChild(logLabel);
     panel.appendChild(logSelect);
 
+    var eventBoxes = {};
+    var eventNames = { messageDelete: "Message deleted", messageEdit: "Message edited", memberJoin: "Member joined", memberLeave: "Member left", bans: "Bans and unbans" };
+    panel.appendChild(el("label", "Events to log (only sent when a log channel is set)"));
+    Object.keys(eventNames).forEach(function (key) {
+      var line = el("label", undefined);
+      line.style.display = "flex";
+      line.style.alignItems = "center";
+      line.style.gap = "8px";
+      line.style.color = "#e6edf0";
+      line.style.margin = "6px 0";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = data.settings.logEvents[key] !== false;
+      eventBoxes[key] = box;
+      line.appendChild(box);
+      line.appendChild(document.createTextNode(eventNames[key]));
+      panel.appendChild(line);
+    });
+
     var status = el("p", "", "muted");
     var save = el("button", "Save settings");
     save.addEventListener("click", function () {
@@ -430,7 +458,17 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
       api("/api/dashboard/guilds/" + id, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ joinRoleId: joinSelect.value || null, logChannelId: logSelect.value || null })
+        body: JSON.stringify({
+          joinRoleId: joinSelect.value || null,
+          logChannelId: logSelect.value || null,
+          logEvents: {
+            messageDelete: eventBoxes.messageDelete.checked,
+            messageEdit: eventBoxes.messageEdit.checked,
+            memberJoin: eventBoxes.memberJoin.checked,
+            memberLeave: eventBoxes.memberLeave.checked,
+            bans: eventBoxes.bans.checked
+          }
+        })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
         status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");

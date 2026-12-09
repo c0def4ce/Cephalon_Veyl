@@ -1,9 +1,11 @@
 import { handleMemberJoin, handleReaction } from "./roles.js";
+import { logMessageDelete, logMessageEdit, logMemberJoin, logMemberLeave, logBan } from "./logging.js";
 
 const GATEWAY_URL = "https://gateway.discord.gg/?v=10&encoding=json";
-const INTENTS = (1 << 0) | (1 << 1) | (1 << 10);
+const INTENTS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9) | (1 << 10) | (1 << 15);
 const RECONNECT_MS = 2000;
 const ALARM_MS = 60_000;
+const MESSAGE_CACHE_LIMIT = 2000;
 
 export class GatewayBot {
   constructor(state, env) {
@@ -18,6 +20,23 @@ export class GatewayBot {
     this.heartbeatTimer = null;
     this.awaitingAck = false;
     this.lastEvent = null;
+    this.messages = new Map();
+  }
+
+  get messageCache() {
+    return {
+      get: id => this.messages.get(id),
+      set: (id, entry) => this.remember(id, entry),
+      delete: id => this.messages.delete(id)
+    };
+  }
+
+  remember(id, entry) {
+    this.messages.delete(id);
+    this.messages.set(id, entry);
+    if (this.messages.size > MESSAGE_CACHE_LIMIT) {
+      this.messages.delete(this.messages.keys().next().value);
+    }
   }
 
   async fetch() {
@@ -158,7 +177,19 @@ export class GatewayBot {
       return;
     }
     if (type === "RESUMED") return;
-    if (type === "GUILD_MEMBER_ADD") return handleMemberJoin(this.env, d);
+    if (type === "GUILD_MEMBER_ADD") {
+      await Promise.all([handleMemberJoin(this.env, d), logMemberJoin(this.env, d)]);
+      return;
+    }
+    if (type === "GUILD_MEMBER_REMOVE") return logMemberLeave(this.env, d);
+    if (type === "GUILD_BAN_ADD") return logBan(this.env, d, true);
+    if (type === "GUILD_BAN_REMOVE") return logBan(this.env, d, false);
+    if (type === "MESSAGE_CREATE") {
+      if (d.author && !d.author.bot) this.remember(d.id, { authorId: d.author.id, content: d.content, channelId: d.channel_id });
+      return;
+    }
+    if (type === "MESSAGE_UPDATE") return logMessageEdit(this.env, this.messageCache, d);
+    if (type === "MESSAGE_DELETE") return logMessageDelete(this.env, this.messageCache, d);
     if (type === "MESSAGE_REACTION_ADD") return handleReaction(this.env, d, true);
     if (type === "MESSAGE_REACTION_REMOVE") return handleReaction(this.env, d, false);
   }
