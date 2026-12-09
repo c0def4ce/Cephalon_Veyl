@@ -163,7 +163,7 @@ export function evaluateAutomod(message, config) {
   }
 
   if (rules.mentions.enabled) {
-    const count = (message.mentions?.length ?? 0) + (message.mention_everyone ? 1 : 0);
+    const count = (message.mentions?.length ?? 0) + (message.mention_roles?.length ?? 0) + (message.mention_everyone ? 1 : 0);
     if (count >= rules.mentions.threshold) {
       found.push({ rule: "mentions", detail: `${count} mentions` });
     }
@@ -276,9 +276,16 @@ export async function handleAutomod(env, message, { guildMeta, spam, onDelete, g
   }).catch(() => null);
 
   if (settings.logChannelId) {
+    const actionText = action === "timeout"
+      ? `Timeout for ${Math.round(timeoutSeconds / 60)} min`
+      : action === "warn"
+        ? "Warning recorded"
+        : deleted
+          ? "Message deleted"
+          : "Delete failed, check ORDIS permissions";
     const fields = [
       { name: "MEMBER", value: `<@${message.author.id}>`, inline: true },
-      { name: "ACTION", value: action === "timeout" ? `Timeout for ${Math.round(timeoutSeconds / 60)} min` : action === "warn" ? "Warning recorded" : "Message deleted", inline: true },
+      { name: "ACTION", value: actionText, inline: true },
       { name: "RULE", value: rulesText.slice(0, 1024), inline: false },
       { name: "CHANNEL", value: `<#${message.channel_id}>`, inline: true }
     ];

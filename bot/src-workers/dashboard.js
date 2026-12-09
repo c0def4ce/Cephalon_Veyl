@@ -133,6 +133,16 @@ async function handleLogout(request, env) {
   return redirect("/dashboard", [clearCookie(SESSION_COOKIE)]);
 }
 
+async function gatewayStatus(env) {
+  if (!env.GATEWAY) return null;
+  try {
+    const response = await env.GATEWAY.get(env.GATEWAY.idFromName("main")).fetch("https://gateway.internal/status");
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 async function botGuildIds(env, guildIds) {
   const checks = await Promise.all(guildIds.map(id => discordOrNull(env, "GET", `/guilds/${id}`).then(g => (g ? id : null))));
   return new Set(checks.filter(Boolean));
@@ -154,11 +164,12 @@ async function apiGuild(request, env, guildId) {
   if (!session) return json({ error: "Not signed in" }, 401);
   if (!canManage(session, guildId)) return json({ error: "You need Manage Server in that server." }, 403);
 
-  const [guild, channels, roles, me] = await Promise.all([
+  const [guild, channels, roles, me, gateway] = await Promise.all([
     discordOrNull(env, "GET", `/guilds/${guildId}`),
     discordOrNull(env, "GET", `/guilds/${guildId}/channels`),
     loadRoles(env, guildId),
-    discordOrNull(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`)
+    discordOrNull(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`),
+    gatewayStatus(env)
   ]);
   if (!guild || !me) return json({ error: "ORDIS is not in that server." }, 404);
 
@@ -172,6 +183,9 @@ async function apiGuild(request, env, guildId) {
       logEvents: Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, settings.logEvents?.[key] !== false])),
       automod: getAutomod(settings)
     },
+    capabilities: gateway
+      ? { members: gateway.membersIntent !== false, messageContent: gateway.messageContentIntent !== false }
+      : null,
     textChannels: (channels ?? []).filter(c => c.type === TEXT_CHANNEL).map(c => ({ id: c.id, name: c.name })),
     roles: [...roles.values()]
       .filter(r => r.id !== guildId && !r.managed && r.position < botTop)
@@ -430,6 +444,9 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     app.appendChild(el("h2", data.guild.name));
 
     var panel = el("div", undefined, "panel");
+    if (data.capabilities && !data.capabilities.members) {
+      panel.appendChild(el("p", "Server Members Intent is disabled, so join roles and member join or leave logs will not work. Enable it on the Bot page of the Discord Developer Portal.", "error"));
+    }
     var joinLabel = el("label", "Role given to new members");
     joinLabel.style.marginTop = "0";
     var joinSelect = makeSelect(data.roles, data.settings.joinRoleId, "No join role");
@@ -497,6 +514,9 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var config = data.settings.automod;
     var panel = el("div", undefined, "panel");
     panel.appendChild(el("h3", "Auto-moderation"));
+    if (data.capabilities && !data.capabilities.messageContent) {
+      panel.appendChild(el("p", "Message Content Intent is disabled, so auto-moderation cannot read messages and will not act. Enable it on the Bot page of the Discord Developer Portal.", "error"));
+    }
     panel.appendChild(el("p", "Off by default. The server owner and members with Administrator, Manage Server or Manage Messages are never auto-moderated. Every action is recorded as a case and posted to the log channel when one is set.", "muted"));
 
     var masterLine = el("label", undefined);
