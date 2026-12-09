@@ -5,11 +5,14 @@ import { discord } from "./discord.js";
 import { getGuildSettings } from "./storage.js";
 
 const GATEWAY_URL = "https://gateway.discord.gg/?v=10&encoding=json";
-const BASE_INTENTS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9) | (1 << 10);
+const NON_PRIVILEGED_INTENTS = (1 << 0) | (1 << 2) | (1 << 9) | (1 << 10);
+const GUILD_MEMBERS_INTENT = 1 << 1;
 const MESSAGE_CONTENT_INTENT = 1 << 15;
-const FULL_INTENTS = BASE_INTENTS | MESSAGE_CONTENT_INTENT;
+const FULL_INTENTS = NON_PRIVILEGED_INTENTS | GUILD_MEMBERS_INTENT | MESSAGE_CONTENT_INTENT;
+const APP_GUILD_MEMBERS = (1 << 14) | (1 << 15);
 const APP_MESSAGE_CONTENT = (1 << 18) | (1 << 19);
 const INTENT_CACHE_MS = 5 * 60 * 1000;
+const BASE_INTENTS = NON_PRIVILEGED_INTENTS;
 const RECONNECT_MS = 2000;
 const ALARM_MS = 60_000;
 const MESSAGE_CACHE_LIMIT = 2000;
@@ -38,6 +41,7 @@ export class GatewayBot {
     this.automodDeleted = new Set();
     this.intents = FULL_INTENTS;
     this.messageContent = true;
+    this.members = true;
     this.intentCheckedAt = 0;
     this.intentRetryAt = 0;
   }
@@ -46,18 +50,35 @@ export class GatewayBot {
     if (this.intentRetryAt > Date.now()) {
       this.intents = BASE_INTENTS;
       this.messageContent = false;
+      this.members = false;
       return;
     }
     if (Date.now() - this.intentCheckedAt < INTENT_CACHE_MS) return;
     this.intentCheckedAt = Date.now();
+    let flags;
     try {
       const application = await discord(this.env, "GET", "/applications/@me");
-      this.messageContent = (Number(application.flags ?? 0) & APP_MESSAGE_CONTENT) !== 0;
+      flags = Number(application.flags ?? 0);
     } catch {
-      this.messageContent = true;
+      return;
     }
-    this.intents = this.messageContent ? FULL_INTENTS : BASE_INTENTS;
-    console.log(`gateway intents: ${this.messageContent ? "message content enabled" : "message content unavailable, logging and auto-moderation limited"}`);
+    this.messageContent = (flags & APP_MESSAGE_CONTENT) !== 0;
+    this.members = (flags & APP_GUILD_MEMBERS) !== 0;
+    this.intents = NON_PRIVILEGED_INTENTS
+      | (this.members ? GUILD_MEMBERS_INTENT : 0)
+      | (this.messageContent ? MESSAGE_CONTENT_INTENT : 0);
+    console.log(`gateway intents: members ${this.members ? "on" : "off"}, message content ${this.messageContent ? "on" : "off"}`);
+  }
+
+  async refreshIntents() {
+    if (this.members && this.messageContent) return;
+    const previous = this.intents;
+    await this.pickIntents();
+    if (this.intents === previous) return;
+    this.sessionId = null;
+    this.resumeUrl = null;
+    this.seq = null;
+    this.reconnect();
   }
 
   async guildSettings(guildId) {
@@ -113,11 +134,14 @@ export class GatewayBot {
     return new Response(JSON.stringify({
       connected: this.connected,
       session: Boolean(this.sessionId),
-      lastEvent: this.lastEvent
+      lastEvent: this.lastEvent,
+      membersIntent: this.members,
+      messageContentIntent: this.messageContent
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
 
   async alarm() {
+    await this.refreshIntents();
     await this.ensureConnected();
     await this.state.storage.setAlarm(Date.now() + ALARM_MS);
   }
@@ -157,9 +181,10 @@ export class GatewayBot {
     this.connected = false;
     this.ws = null;
     this.stopHeartbeat();
-    if (event?.code === 4014 && this.messageContent) {
-      console.error("Gateway rejected a privileged intent. Retrying without Message Content.");
+    if (event?.code === 4014 && this.intents !== BASE_INTENTS) {
+      console.error("Gateway rejected a privileged intent. Retrying without privileged intents.");
       this.messageContent = false;
+      this.members = false;
       this.intents = BASE_INTENTS;
       this.intentCheckedAt = Date.now();
       this.intentRetryAt = Date.now() + INTENT_CACHE_MS;

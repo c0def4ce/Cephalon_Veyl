@@ -98,7 +98,11 @@ export default {
     }
 
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "ORDIS", worldStateSource: WORLDSTATE_URL });
+      const gateway = await gatewayStub(env)
+        .fetch("https://gateway.internal/status")
+        .then(response => response.json())
+        .catch(() => null);
+      return json({ status: "ok", service: "ORDIS", worldStateSource: WORLDSTATE_URL, gateway }, 200, { "Cache-Control": "no-store" });
     }
 
     if (url.pathname === "/api/worldstate") {
