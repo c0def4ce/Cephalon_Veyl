@@ -83,6 +83,31 @@ async function handleLogin(request, env) {
   return redirect(`${OAUTH_AUTHORIZE}?${params}`, [setCookie(STATE_COOKIE, state, { maxAge: 600 })]);
 }
 
+async function completeBotInstall(code, url, env) {
+  if (!code) return false;
+  try {
+    const response = await fetch(OAUTH_TOKEN, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.DISCORD_CLIENT_ID,
+        client_secret: env.DISCORD_CLIENT_SECRET,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri(url)
+      })
+    });
+    if (!response.ok) return false;
+    const data = await response.json().catch(() => ({}));
+    if (data.guild || data.guild_id) return true;
+    const guildId = url.searchParams.get("guild_id");
+    if (!guildId) return false;
+    return Boolean(await discordOrNull(env, "GET", `/guilds/${guildId}`));
+  } catch {
+    return false;
+  }
+}
+
 async function handleCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -90,7 +115,8 @@ async function handleCallback(request, env) {
 
   if (!code || !state || state !== cookieValue(request, STATE_COOKIE)) {
     if (url.searchParams.has("guild_id") || url.searchParams.has("permissions")) {
-      return new Response(BOT_ADDED_HTML, {
+      const installed = await completeBotInstall(code, url, env);
+      return new Response(installed ? BOT_ADDED_HTML : BOT_ADD_FAILED_HTML, {
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
       });
     }
@@ -383,6 +409,29 @@ p{color:#8798a3;line-height:1.5}a{color:#69d4dc}
 <main>
 <h1>ORDIS IS READY</h1>
 <p>The bot was added to your server. Sign in to the dashboard to configure reaction roles, logging and auto-moderation.</p>
+<p><a href="/dashboard">Open the dashboard</a></p>
+</main>
+</body>
+</html>`;
+
+const BOT_ADD_FAILED_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORDIS // Install not finished</title>
+<style>
+body{margin:0;background:#11171d;color:#e6edf0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{max-width:560px;margin:20px;padding:28px;border:1px solid rgba(177,198,210,.18);border-radius:10px;background:#182129}
+h1{color:#d47d78;font-size:20px;letter-spacing:.06em;margin:0 0 12px}
+p{color:#8798a3;line-height:1.5}a{color:#69d4dc}
+</style>
+</head>
+<body>
+<main>
+<h1>INSTALL NOT FINISHED</h1>
+<p>Discord did not complete the bot install. The authorization code may have expired, or the install was cancelled.</p>
+<p>Try the invite again. If it keeps failing, open the Discord Developer Portal, go to Bot, turn off <strong>Requires OAuth2 Code Grant</strong>, save, and use the invite link again.</p>
 <p><a href="/dashboard">Open the dashboard</a></p>
 </main>
 </body>
