@@ -180,7 +180,7 @@ export function checkSpam(message, config, history, now = Date.now()) {
 
   const key = `${message.guild_id}:${message.author.id}`;
   const windowMs = rule.windowSeconds * 1000;
-  const recent = (history.get(key) ?? []).filter(entry => now - entry.at <= windowMs);
+  const recent = (history.get(key) ?? []).filter(entry => now - entry.at <= windowMs).slice(-50);
   recent.push({ content, at: now });
   history.delete(key);
   history.set(key, recent);
