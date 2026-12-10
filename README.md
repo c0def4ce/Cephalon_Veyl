@@ -29,3 +29,13 @@ It is currently equipped with the following:
 - Reaction roles
 - Auto-moderation
 - Notifications and world-state routing
+
+## Screenshots
+
+Below are some screenshots of the ORDIS dashboard and Discord bot integration:
+
+![](ordis screenshots/landing.png)
+![](ordis screenshots/market-intel.png)
+![](ordis screenshots/relic-intel.png)
+![](ordis screenshots/lich-intel.png)
+![](ordis screenshots/discordbotdashboard.png)
