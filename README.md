@@ -28,15 +28,21 @@ Live data comes from several read-only sources:
 
 The market-stream sidecar must stay running to maintain the WebSocket connection. It does not log in to Discord and needs no public tunnel or paid proxy; it pushes outbound to the existing Worker.
 
-- Generate one random secret of at least 32 characters. Set it as `MARKET_RELAY_TOKEN` in the market-stream sidecar's runtime environment and configure the same value as a Worker secret:
+- Generate and store one random secret locally (the file is ignored by Git and excluded from Worker assets), then configure the same value as a Worker secret:
 
-  ```sh
-  npx wrangler secret put MARKET_RELAY_TOKEN
+  ```powershell
+  $bytes = [byte[]]::new(32)
+  [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+  [IO.File]::WriteAllText(".do-not-commit-market.txt", [Convert]::ToBase64String($bytes))
+  $token = (Get-Content .do-not-commit-market.txt -Raw).Trim()
+  $env:MARKET_RELAY_TOKEN = $token
+  $token | npx wrangler secret put MARKET_RELAY_TOKEN
   ```
 
 - From the repository root, start the sidecar on an always-on Node.js 22.13+ host after setting `MARKET_RELAY_TOKEN` in that process's environment:
 
-  ```sh
+  ```powershell
+  $env:MARKET_RELAY_TOKEN = (Get-Content .do-not-commit-market.txt -Raw).Trim()
   npm run market:stream --prefix bot
   ```
 

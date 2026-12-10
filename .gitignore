@@ -3,4 +3,5 @@
 !/.env.example
 /.do-not-commit.txt
 /.do-not-commit-2.txt
+/.do-not-commit-market.txt
 /Screenshot*.png

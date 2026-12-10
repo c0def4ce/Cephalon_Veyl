@@ -8,6 +8,7 @@ discord_banner.jpeg
 .env
 .env.*
 .do-not-commit.txt
+.do-not-commit-market.txt
 c++_for_rich_presence.txt
 Screenshot*.png
 bot/
