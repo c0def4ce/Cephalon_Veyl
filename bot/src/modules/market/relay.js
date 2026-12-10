@@ -43,7 +43,12 @@ export function startMarketRelay({ market, token, host = "127.0.0.1", port = 878
       }
       if (url.pathname === "/api/market/recent") {
         const snapshot = await market.recentOrders();
-        return sendJson(response, 200, { source: "warframe.market", data: snapshot }, 60);
+        return sendJson(response, 200, {
+          source: "warframe.market",
+          data: snapshot.data,
+          fetchedAt: snapshot.fetchedAt,
+          stale: snapshot.stale
+        }, 5);
       }
       return sendJson(response, 404, { error: "Not found" });
     } catch (error) {

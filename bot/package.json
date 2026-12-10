@@ -10,10 +10,12 @@
   },
   "scripts": {
     "start": "node src-workers/index.js",
+    "market:stream": "node src/scripts/market-stream-relay.js",
     "test": "node --test",
     "build": "echo 'Build complete'"
   },
   "dependencies": {
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.28.1",
+    "ws": "^8.23.2"
   }
 }

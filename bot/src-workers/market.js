@@ -336,6 +336,41 @@ async function rivenAttributesGet(env) {
 }
 
 async function recentOrdersGet(env) {
+  if (env.GATEWAY) {
+    try {
+      const response = await env.GATEWAY
+        .get(env.GATEWAY.idFromName("main"))
+        .fetch("https://gateway.internal/market-feed");
+      if (response.ok) {
+        const feed = await response.json();
+        if (Array.isArray(feed?.data) && feed.data.length) {
+          const feedAge = Date.now() - new Date(feed.updatedAt || 0).getTime();
+          return {
+            source: "warframe.market",
+            data: feed.data,
+            updatedAt: feed.updatedAt ?? null,
+            lastOrderAt: feed.lastOrderAt ?? null,
+            streaming: Boolean(feed.connected) && feedAge < 90_000
+          };
+        }
+      }
+    } catch {
+      // Continue with the cached snapshot or the public fallbacks below.
+    }
+  }
+
+  const liveFeed = await env.ORDIS_KV.get("market:relay:recent", "json").catch(() => null);
+  const liveFeedAge = Date.now() - new Date(liveFeed?.updatedAt || 0).getTime();
+  if (Array.isArray(liveFeed?.data) && liveFeed.data.length && liveFeedAge < 2 * 60_000) {
+    return {
+      source: "warframe.market",
+      data: liveFeed.data,
+      updatedAt: liveFeed.updatedAt ?? null,
+      lastOrderAt: liveFeed.lastOrderAt ?? null,
+      streaming: Boolean(liveFeed.connected)
+    };
+  }
+
   if (env.MARKET_RELAY_URL && env.MARKET_RELAY_TOKEN) {
     try {
       const response = await fetch(`${env.MARKET_RELAY_URL.replace(/\/+$/, "")}/recent`, {
@@ -404,7 +439,7 @@ export function createMarket(env) {
     },
 
     recentOrders() {
-      return cachedOrLoad(kv, "market:recent-orders", TOP_TTL_S, () => recentOrdersGet(env));
+      return recentOrdersGet(env);
     },
 
     rivenWeapons() {

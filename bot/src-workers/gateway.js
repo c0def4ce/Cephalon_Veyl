@@ -20,6 +20,7 @@ const GUILD_CACHE_LIMIT = 200;
 const GUILD_CACHE_MS = 10 * 60 * 1000;
 const SETTINGS_CACHE_MS = 30 * 1000;
 const AUTOMOD_DELETE_LIMIT = 500;
+const MARKET_ORDER_LIMIT = 500;
 const BOT_ACTIVITY = {
   name: "Monitoring the Origin System",
   type: 2,
@@ -134,7 +135,17 @@ export class GatewayBot {
     }
   }
 
-  async fetch() {
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/market-feed") {
+      if (request.method === "GET") return this.marketFeedResponse();
+      if (request.method === "POST") return this.updateMarketFeed(request);
+      return new Response(JSON.stringify({ error: "Method not allowed" }), {
+        status: 405,
+        headers: { "Content-Type": "application/json", Allow: "GET, POST" }
+      });
+    }
+
     await this.ensureConnected();
     return new Response(JSON.stringify({
       connected: this.connected,
@@ -144,6 +155,82 @@ export class GatewayBot {
       membersIntent: this.members,
       messageContentIntent: this.messageContent
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
+
+  async marketFeedResponse() {
+    const snapshot = await this.state.storage.get("market:recent");
+    return new Response(JSON.stringify(snapshot ?? {
+      source: "warframe.market",
+      data: [],
+      connected: false,
+      updatedAt: null,
+      lastOrderAt: null
+    }), {
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+    });
+  }
+
+  async updateMarketFeed(request) {
+    let payload;
+    try {
+      payload = await request.json();
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON payload" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (!Array.isArray(payload?.orders) || payload.orders.length > MARKET_ORDER_LIMIT) {
+      return new Response(JSON.stringify({ error: "Invalid market order batch" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    const existing = await this.state.storage.get("market:recent");
+    const orders = new Map((existing?.data ?? []).map(order => [order.id, order]));
+    for (const order of payload.orders) {
+      if (!order || typeof order.id !== "string" || !["buy", "sell"].includes(order.type)) continue;
+      if (!Number.isFinite(Number(order.platinum)) || Number(order.platinum) <= 0) continue;
+      if (!Number.isFinite(new Date(order.createdAt).getTime()) || order.visible === false) continue;
+      orders.set(order.id, {
+        id: order.id,
+        type: order.type,
+        platinum: Number(order.platinum),
+        quantity: Math.max(1, Number(order.quantity) || 1),
+        perTrade: order.perTrade ?? null,
+        rank: order.rank ?? null,
+        visible: true,
+        createdAt: order.createdAt,
+        itemId: typeof order.itemId === "string" ? order.itemId : null,
+        user: {
+          ingameName: String(order.user?.ingameName || "Unknown").slice(0, 64),
+          status: String(order.user?.status || "unknown").slice(0, 24),
+          platform: String(order.user?.platform || "pc").slice(0, 16)
+        }
+      });
+    }
+
+    const data = [...orders.values()]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, MARKET_ORDER_LIMIT);
+    const lastOrderAt = data[0]?.createdAt ?? existing?.lastOrderAt ?? null;
+    const snapshot = {
+      source: "warframe.market",
+      data,
+      connected: typeof payload.connected === "boolean" ? payload.connected : Boolean(existing?.connected),
+      updatedAt: new Date().toISOString(),
+      lastOrderAt
+    };
+    await this.state.storage.put("market:recent", snapshot);
+    return new Response(JSON.stringify({
+      accepted: payload.orders.length,
+      total: data.length,
+      connected: snapshot.connected
+    }), {
+      status: 202,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+    });
   }
 
   async alarm() {

@@ -94,6 +94,25 @@ function toOrder(order) {
   };
 }
 
+function toRecentOrder(order) {
+  return {
+    id: String(order.id ?? ""),
+    type: order.type,
+    platinum: Number(order.platinum),
+    quantity: Number(order.quantity) || 1,
+    perTrade: order.perTrade ?? null,
+    rank: order.rank ?? null,
+    visible: order.visible !== false,
+    createdAt: order.createdAt ?? null,
+    itemId: order.itemId ?? null,
+    user: {
+      ingameName: order.user?.ingameName ?? "Unknown",
+      status: order.user?.status ?? "unknown",
+      platform: order.user?.platform ?? null
+    }
+  };
+}
+
 export function createMarketClient({
   fetchImpl = fetch,
   baseUrl = MARKET_API,
@@ -175,6 +194,20 @@ export function createMarketClient({
     }
   }
 
+  function mergeRecentOrders(orders) {
+    const merged = new Map();
+    for (const order of [...(store.get("recent")?.data ?? []), ...(Array.isArray(orders) ? orders : [])]) {
+      const normalized = toRecentOrder(order);
+      if (!normalized.id || !["buy", "sell"].includes(normalized.type) || !Number.isFinite(normalized.platinum)) continue;
+      merged.set(normalized.id, normalized);
+    }
+    const data = [...merged.values()]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 500);
+    store.set("recent", { data, fetchedAt: now() });
+    return data;
+  }
+
   return {
     items() {
       return cached("items", ITEMS_TTL_MS, async () => (await request("/items")).map(toItemSummary));
@@ -214,26 +247,21 @@ export function createMarketClient({
     recentOrders() {
       return cached("recent", RECENT_ORDERS_TTL_MS, async () => {
         const data = await request("/orders/recent");
-        return (Array.isArray(data) ? data : [])
-          .filter(order => order && order.visible !== false)
-          .map(order => ({
-            id: order.id,
-            type: order.type,
-            platinum: order.platinum,
-            quantity: order.quantity,
-            perTrade: order.perTrade ?? null,
-            rank: order.rank ?? null,
-            visible: order.visible,
-            createdAt: order.createdAt,
-            itemId: order.itemId,
-            user: {
-              ingameName: order.user?.ingameName ?? "Unknown",
-              status: order.user?.status ?? "unknown",
-              platform: order.user?.platform ?? null
-            }
-          }))
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return mergeRecentOrders((Array.isArray(data) ? data : []).filter(order => order?.visible !== false));
       });
+    },
+
+    async refreshRecentOrders() {
+      const data = await request("/orders/recent");
+      return {
+        data: mergeRecentOrders((Array.isArray(data) ? data : []).filter(order => order?.visible !== false)),
+        fetchedAt: now(),
+        stale: false
+      };
+    },
+
+    mergeRecentOrders(orders) {
+      return { data: mergeRecentOrders(orders), fetchedAt: now(), stale: false };
     }
   };
 }

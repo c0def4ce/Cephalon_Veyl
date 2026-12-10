@@ -67,6 +67,17 @@ async function proxyJson(url, { cacheSeconds, headers = {} }) {
   });
 }
 
+function matchesBearerToken(request, expected) {
+  const supplied = new TextEncoder().encode(request.headers.get("Authorization") || "");
+  const token = new TextEncoder().encode(`Bearer ${expected}`);
+  const size = Math.max(supplied.length, token.length);
+  let mismatch = supplied.length ^ token.length;
+  for (let index = 0; index < size; index += 1) {
+    mismatch |= (supplied[index] ?? 0) ^ (token[index] ?? 0);
+  }
+  return mismatch === 0;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -101,11 +112,29 @@ export default {
     }
 
     if (url.pathname === "/health") {
-      const gateway = await gatewayStub(env)
-        .fetch("https://gateway.internal/status")
-        .then(response => response.json())
-        .catch(() => null);
-      return json({ status: "ok", service: "ORDIS", worldStateSource: WORLDSTATE_URL, gateway }, 200, { "Cache-Control": "no-store" });
+      const [gateway, marketFeed] = await Promise.all([
+        gatewayStub(env)
+          .fetch("https://gateway.internal/status")
+          .then(response => response.json())
+          .catch(() => null),
+        gatewayStub(env)
+          .fetch("https://gateway.internal/market-feed")
+          .then(response => response.json())
+          .catch(() => null)
+      ]);
+      const marketFeedAge = Date.now() - new Date(marketFeed?.updatedAt || 0).getTime();
+      return json({
+        status: "ok",
+        service: "ORDIS",
+        worldStateSource: WORLDSTATE_URL,
+        gateway,
+        marketFeed: {
+          connected: Boolean(marketFeed?.connected) && marketFeedAge < 90_000,
+          cachedOrders: marketFeed?.data?.length ?? 0,
+          updatedAt: marketFeed?.updatedAt ?? null,
+          lastOrderAt: marketFeed?.lastOrderAt ?? null
+        }
+      }, 200, { "Cache-Control": "no-store" });
     }
 
     if (url.pathname === "/api/worldstate") {
@@ -127,6 +156,59 @@ export default {
         });
       } catch {
         return json({ error: "World-state source unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/market/push") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+      if (!env.MARKET_RELAY_TOKEN) return json({ error: "Market push is not configured" }, 503);
+      if (!matchesBearerToken(request, env.MARKET_RELAY_TOKEN)) return json({ error: "Unauthorized" }, 401);
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      if (contentLength > 512_000) return json({ error: "Payload is too large" }, 413);
+
+      let payload;
+      try {
+        payload = await request.json();
+      } catch {
+        return json({ error: "Invalid JSON payload" }, 400);
+      }
+      if (!Array.isArray(payload?.orders) || payload.orders.length > 500) {
+        return json({ error: "orders must be an array of at most 500 entries" }, 400);
+      }
+
+      const incoming = payload.orders
+        .filter(order => order && typeof order.id === "string" && order.id.length <= 100)
+        .filter(order => ["buy", "sell"].includes(order.type) && Number.isFinite(Number(order.platinum)) && Number(order.platinum) > 0)
+        .filter(order => order.visible !== false && Number.isFinite(new Date(order.createdAt).getTime()))
+        .map(order => ({
+          id: order.id,
+          type: order.type,
+          platinum: Number(order.platinum),
+          quantity: Math.max(1, Number(order.quantity) || 1),
+          perTrade: order.perTrade ?? null,
+          rank: order.rank ?? null,
+          visible: true,
+          createdAt: order.createdAt,
+          itemId: typeof order.itemId === "string" ? order.itemId : null,
+          user: {
+            ingameName: String(order.user?.ingameName || "Unknown").slice(0, 64),
+            status: String(order.user?.status || "unknown").slice(0, 24),
+            platform: String(order.user?.platform || "pc").slice(0, 16)
+          }
+        }));
+
+      try {
+        const response = await gatewayStub(env).fetch(new Request("https://gateway.internal/market-feed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orders: incoming, connected: payload.connected })
+        }));
+        return new Response(response.body, {
+          status: response.status,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      } catch {
+        return json({ error: "Market feed storage is temporarily unavailable" }, 503);
       }
     }
 
@@ -177,7 +259,7 @@ export default {
     if (url.pathname === "/api/market/recent") {
       try {
         const recent = await createMarket(env).recentOrders();
-        return json(recent, 200, { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" });
+        return json(recent, 200, { "Cache-Control": "public, max-age=10, stale-while-revalidate=20" });
       } catch {
         return json({ error: "Recent market listings are temporarily unavailable" }, 502);
       }

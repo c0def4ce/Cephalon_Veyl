@@ -20,24 +20,32 @@ The website uses the Warframe.market item catalogue saved at `assets/market/cata
 
 Live data comes from several read-only sources:
 
-- **Recent direct-sale orders** come from Warframe.market's public `v2/orders/recent` feed. Warframe.market is fronted by a managed challenge that blocks Cloudflare Worker subrequests, so the Worker routes the request through the [Microlink](https://microlink.io/) reader. Set the optional Worker secret `MICROLINK_API_KEY` for a dedicated quota; without it the shared free tier is used and recent listings fall back to the riven feed when the reader is rate-limited.
+- **Recent direct-sale orders** use Warframe.market's documented public WebSocket `newOrders` subscription. A small Node.js sidecar connects directly, seeds one recent-order snapshot on connect, then pushes batched events to the Worker. The website refreshes this feed every 15 seconds. This is free, avoids third-party proxy quotas, and uses the incremental stream Warframe.market recommends.
 - **Live Riven contracts** come from the public [riven.market](https://riven.market/list/ALL) listing board and are cached for five minutes. Weekly completed-trade statistics still come from WarframeStatus.
 - **Lich and Coda** data comes from WarframeStatus. The Coda rotation is computed locally from the current batch.
 
-For high-traffic deployments, use the sanctioned relay instead of the reader. It is opt-in and remains loopback-only by default:
+#### Enable the free live market stream
 
-- Set `MARKET_RELAY_TOKEN` on the bot host to a random secret of at least 32 characters.
-- Keep `MARKET_RELAY_HOST=127.0.0.1` and `MARKET_RELAY_PORT=8788` on the bot host.
-- Publish that local service to a hostname such as `market-api.aether-app.online` using a Cloudflare Tunnel or an HTTPS reverse proxy. Do not expose port 8788 directly to the public internet.
-- Set the Worker variable `MARKET_RELAY_URL` to `https://market-api.aether-app.online/api/market` (or the chosen relay base URL), then set the Worker secret `MARKET_RELAY_TOKEN` to the same secret used by the bot.
+The market-stream sidecar must stay running to maintain the WebSocket connection. It does not log in to Discord and needs no public tunnel or paid proxy; it pushes outbound to the existing Worker.
 
-The relay exposes only read-only item, top-order and recent-order routes. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
+- Generate one random secret of at least 32 characters. Set it as `MARKET_RELAY_TOKEN` in the market-stream sidecar's runtime environment and configure the same value as a Worker secret:
 
-Set optional Worker API keys without adding them to `wrangler.toml`:
+  ```sh
+  npx wrangler secret put MARKET_RELAY_TOKEN
+  ```
 
-```sh
-npx wrangler secret put MICROLINK_API_KEY
-```
+- From the repository root, start the sidecar on an always-on Node.js 22.13+ host after setting `MARKET_RELAY_TOKEN` in that process's environment:
+
+  ```sh
+  npm run market:stream --prefix bot
+  ```
+
+- `MARKET_PUSH_URL` is optional; it defaults to `https://ordis-bot.c0def4ce.workers.dev/api/market/push`.
+- The sidecar batches WebSocket events for up to five seconds, sends a connection heartbeat once a minute, and uses the public HTTP recent-orders endpoint only for initial/reconnect snapshots.
+- The Worker stores a bounded 500-order snapshot in the existing Gateway Durable Object, avoiding a KV write for every update. `/health` reports `marketFeed.connected`, the snapshot time, and the cached order count; the connection is considered stale after 90 seconds without a heartbeat. If the sidecar disconnects, it reconnects with backoff and refreshes the snapshot.
+- `MARKET_RELAY_HOST=127.0.0.1` and `MARKET_RELAY_PORT=8788` keep the optional local read-only relay private. Do not expose that port directly to the public internet.
+
+Microlink and the public Riven feed remain best-effort fallbacks when the Node stream is not connected; they are not the sustainable primary feed. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
 
 ### Warframe image assets
 

@@ -58,6 +58,8 @@ let recentMarketListings = [];
 let recentMarketFetchedAt = null;
 let recentMarketUnavailable = false;
 let recentMarketSource = null;
+let recentMarketStreaming = false;
+let recentMarketLoading = false;
 const marketQuotes = new Map();
 let marketQuoteLoading = new Set();
 let marketQuoteError = new Set();
@@ -310,12 +312,14 @@ function shortDuration(seconds) {
 }
 
 async function loadRecentMarketListings() {
-  if (recentMarketListings.length && recentMarketFetchedAt && Date.now() - recentMarketFetchedAt < MINUTE) return;
+  if (recentMarketLoading || (recentMarketListings.length && recentMarketFetchedAt && Date.now() - recentMarketFetchedAt < 15 * 1000)) return;
+  recentMarketLoading = true;
   try {
     const payload = await getJson("/api/market/recent");
     const orders = Array.isArray(payload?.data) ? payload.data : [];
     const seen = new Set();
     recentMarketSource = payload?.source || "warframe.market";
+    recentMarketStreaming = payload?.streaming === true;
     recentMarketListings = orders
       .filter(order => order && order.type === "sell" && order.visible !== false && Number(order.platinum) > 0)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -330,6 +334,8 @@ async function loadRecentMarketListings() {
     recentMarketUnavailable = false;
   } catch {
     recentMarketUnavailable = true;
+  } finally {
+    recentMarketLoading = false;
   }
 }
 
@@ -359,7 +365,9 @@ function renderRecentMarketListings() {
 
   const note = rivenFallback
     ? `<strong>Recently listed direct sales &middot; riven contracts</strong><span>The live Warframe.market feed could not be reached from this deployment, so the newest BUYOUT riven listings from rivens.wf are shown instead. Select a listing to open it, or search the catalogue above.</span><a href="${RIVENS_WF}" target="_blank" rel="noopener noreferrer">OPEN RIVENS.WF</a>`
-    : `<strong>Recently listed for direct sale</strong><span>Newest PC/crossplay sell orders from warframe.market. This board refreshes about once a minute. Select an item to open its live order book, or search above for prices.</span>`;
+    : recentMarketStreaming
+      ? `<strong>Live PC/crossplay direct-sale orders</strong><span>New Warframe.market listings arrive through the official live order stream. This board refreshes every 15 seconds; select an item to open its live order book, or search above for prices.</span>`
+      : `<strong>Recently listed for direct sale</strong><span>Newest available PC/crossplay sell orders from warframe.market. Select an item to open its live order book, or search above for prices.</span>`;
   return `<div class="source-callout" style="margin-bottom:12px">${note}</div>` + table(["ITEM", "SELLER", "PRICE", "QTY", "LISTED", "OPEN"], rows);
 }
 
@@ -920,6 +928,12 @@ content.addEventListener("click", onAction);
 updateOverviewWorldState();
 refreshWorldState();
 setInterval(refreshWorldState, 30 * 1000);
+setInterval(() => {
+  if (currentView !== "Market") return;
+  loadRecentMarketListings().then(() => {
+    if (currentView === "Market") refreshResults();
+  });
+}, 15 * 1000);
 setInterval(updateTimers, 1000);
 
 document.addEventListener("click", event => {
