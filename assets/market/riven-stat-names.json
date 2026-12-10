@@ -1,0 +1,262 @@
+{
+  "Damage": {
+    "name": "Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Multi": {
+    "name": "Multishot",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Speed": {
+    "name": "Fire Rate / Attack Speed",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Corpus": {
+    "name": "Damage to Corpus",
+    "unit": "x",
+    "pre": ""
+  },
+  "Grineer": {
+    "name": "Damage to Grineer",
+    "unit": "x",
+    "pre": ""
+  },
+  "Infested": {
+    "name": "Damage to Infested",
+    "unit": "x",
+    "pre": ""
+  },
+  "Impact": {
+    "name": "Impact",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Puncture": {
+    "name": "Puncture",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Slash": {
+    "name": "Slash",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Cold": {
+    "name": "Cold",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Electric": {
+    "name": "Electric",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Heat": {
+    "name": "Heat",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Toxin": {
+    "name": "Toxin",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ChannelDmg": {
+    "name": "Legacy, please update Riven",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ChannelEff": {
+    "name": "Legacy, please update Riven",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Combo": {
+    "name": "Combo Duration",
+    "unit": "s",
+    "pre": "+"
+  },
+  "CritChance": {
+    "name": "Critical Chance",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Slide": {
+    "name": "Critical Chance for Slide Attack",
+    "unit": "%",
+    "pre": "Slide Attack has +"
+  },
+  "CritDmg": {
+    "name": "Critical Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Finisher": {
+    "name": "Finisher Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Flight": {
+    "name": "Flight Speed",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Ammo": {
+    "name": "Ammo Max",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Magazine": {
+    "name": "Magazine Capacity",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Punch": {
+    "name": "Punch Through",
+    "unit": "",
+    "pre": "+"
+  },
+  "Reload": {
+    "name": "Reload Speed",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Range": {
+    "name": "Range",
+    "unit": "",
+    "pre": "+"
+  },
+  "StatusC": {
+    "name": "Status Chance",
+    "unit": "%",
+    "pre": "+"
+  },
+  "StatusD": {
+    "name": "Status Duration",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Recoil": {
+    "name": "Weapon Recoil",
+    "unit": "%",
+    "pre": "-"
+  },
+  "Zoom": {
+    "name": "Zoom",
+    "unit": "%",
+    "pre": "+"
+  },
+  "InitC": {
+    "name": "Initial Combo",
+    "unit": "",
+    "pre": "+"
+  },
+  "ComboEfficiency": {
+    "name": "Heavy Attack Efficiency",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ComboGainExtra": {
+    "name": "Additional Combo Count Chance",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ComboGainLost": {
+    "name": "Legacy, please update Riven",
+    "unit": "%",
+    "pre": "-"
+  },
+  "AmmoEfficiency": {
+    "name": "Ammo Efficiency",
+    "unit": "%",
+    "pre": "+"
+  },
+  "BlastDamage": {
+    "name": "Blast Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "CorrosiveDamage": {
+    "name": "Corrosive Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "Orokin": {
+    "name": "Damage vs. Orokin",
+    "unit": "",
+    "pre": "x"
+  },
+  "Scaldra": {
+    "name": "Damage vs. Scaldra",
+    "unit": "",
+    "pre": "x"
+  },
+  "Techrot": {
+    "name": "Damage vs. Techrot",
+    "unit": "",
+    "pre": "x"
+  },
+  "GasDamage": {
+    "name": "Gas Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "HeavyAttackWindUpSpeed": {
+    "name": "Heavy Attack Wind Up Speed",
+    "unit": "%",
+    "pre": "+"
+  },
+  "MagneticDamage": {
+    "name": "Magnetic Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "MeleeDamageOnHeavyAttack": {
+    "name": "Melee Damage On Heavy Attack",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ParryAngle": {
+    "name": "Parry Angle",
+    "unit": "%",
+    "pre": "+"
+  },
+  "RadiationDamage": {
+    "name": "Radiation Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ReloadWhileHolstered": {
+    "name": "Reload While Holstered",
+    "unit": "%",
+    "pre": "+"
+  },
+  "SlamAttackDamage": {
+    "name": "Slam Attack Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "StatusDamage": {
+    "name": "Status Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "ViralDamage": {
+    "name": "Viral Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "WeakpointDamage": {
+    "name": "Weakpoint Damage",
+    "unit": "%",
+    "pre": "+"
+  },
+  "WeakpointCriticalChance": {
+    "name": "Weakpoint Critical Chance",
+    "unit": "%",
+    "pre": "+"
+  }
+}

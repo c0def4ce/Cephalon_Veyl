@@ -11,6 +11,7 @@ import {
   sortieView,
   truncate
 } from "../modules/warframe.js";
+import { codaRotation } from "../coda.js";
 
 const SOURCE_NOTE = "Source: warframestat.us community API · not an official Digital Extremes feed";
 const NONE = "No active";
@@ -130,5 +131,30 @@ export const warframeCommand = {
       return { embeds: [ordisEmbed({ title: "ORDIS // FAULT", description: "The world-state source is unavailable right now. Try again shortly.", colour: WARNING_COLOUR })] };
     }
     return { embeds: [render(data, Date.now())] };
+  }
+};
+
+export const codaCommand = {
+  definition: {
+    name: "coda",
+    description: "Eleanor's active Coda weapons in Höllvania.",
+    type: 1,
+    options: []
+  },
+  module: "warframe",
+
+  async execute() {
+    const rotation = codaRotation();
+    return {
+      embeds: [ordisEmbed({
+        title: `EALANOR // CODA ROTATION ${rotation.batch}`,
+        description: `Eleanor is selling **Batch ${rotation.batch}** at the Höllvania Central Mall. The batch changes to **Batch ${rotation.nextBatch}** ${discordTimestamp(rotation.nextRotation, "R")}.`,
+        fields: [
+          { name: "ACTIVE WEAPONS", value: rotation.weapons.map(name => `• ${name}`).join("\n"), inline: false },
+          { name: "HOW TO BUY", value: "Vanquish a Technocyte Coda for Live Heartcells, then trade 10 at Eleanor. Each weapon rolls its own Valence bonus and one of each can be bought per rotation.", inline: false },
+          { name: "SOURCE", value: "Rotation computed from the Update 42 store reset (2026-03-25, 4-day cycle at 00:00 UTC).", inline: false }
+        ]
+      })]
+    };
   }
 };

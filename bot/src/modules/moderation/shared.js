@@ -28,8 +28,16 @@ export function checkMemberAction(actors, { targetId, member, permission, botPer
   });
 }
 
-export function checkAdminRole(actors) {
-  const adminRole = actors.guild.roles.cache.find(r => r.name.toLowerCase() === "admin");
+export function checkChannelAction(actors, channel, permission) {
+  if (!channel || typeof channel.permissionsFor !== "function") return "That channel is not available.";
+  const moderatorPermissions = channel.permissionsFor(actors.moderator);
+  const botPermissions = channel.permissionsFor(actors.bot);
+  if (!moderatorPermissions?.has(permission)) return "You do not have permission to manage that channel.";
+  if (!botPermissions?.has(permission)) return "ORDIS is missing the required permission in that channel.";
+  return null;
+}
+
+export function checkAdminRole(actors) {  const adminRole = actors.guild.roles.cache.find(r => r.name.toLowerCase() === "admin");
   const founderRole = actors.guild.roles.cache.find(r => r.name.toLowerCase() === "founder");
   const hasAdmin = actors.moderator.roles.cache.has(adminRole?.id ?? "");
   const hasFounder = actors.moderator.roles.cache.has(founderRole?.id ?? "");

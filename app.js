@@ -6,6 +6,8 @@ const DAY = 24 * HOUR;
 const ORDIS_DISCORD_INVITE = "https://discord.gg/4m3Ya3Yqz9";
 const WARFRAME_MARKET = "https://warframe.market";
 const WARFRAME_MARKET_AUCTIONS = "https://warframe.market/auctions";
+const RIVENS_WF = "https://rivens.wf/marketplace";
+const RIVEN_MARKET_LIST = "https://riven.market/list/ALL";
 const WARFRAME_MARKET_DOCS = "https://docs.warframe.market/docs/intro/";
 const MARKET_ATTRIBUTION = "warframe.market API · PC";
 const WARFRAME_ITEM_IMAGES = {
@@ -51,6 +53,11 @@ const REFINEMENTS = ["Intact", "Exceptional", "Flawless", "Radiant"];
 let marketItems = [];
 let marketItemsFetchedAt = null;
 let marketItemsUnavailable = false;
+let marketById = new Map();
+let recentMarketListings = [];
+let recentMarketFetchedAt = null;
+let recentMarketUnavailable = false;
+let recentMarketSource = null;
 const marketQuotes = new Map();
 let marketQuoteLoading = new Set();
 let marketQuoteError = new Set();
@@ -59,6 +66,13 @@ let rivenAttributes = [];
 let rivenStats = [];
 let rivenStatsFetchedAt = null;
 let rivenStatsUnavailable = false;
+let rivenAuctions = [];
+let rivenAuctionsFetchedAt = null;
+let rivenAuctionsUnavailable = false;
+let codaWeapons = [];
+let codaRotationData = null;
+let codaFetchedAt = null;
+let codaUnavailable = false;
 let relicData = [];
 let relicDataFetchedAt = null;
 let relicDataUnavailable = false;
@@ -85,12 +99,12 @@ const viewCopy = {
   "Overview": ["Welcome back, <em>Operator.</em>", "Your systems are ready. Here's what's happening across the Origin System."],
   "World State": ["Origin System <em>Intel.</em>", "Review current activities, rotations and event intelligence."],
   "Progress Tracker": ["Operator <em>Progress.</em>", "Keep a private, manual record of mastery and collection goals on this device."],
-  "Market": ["Market <em>Intelligence.</em>", "Check live PC orders for the items you search or save to your local watchlist."],
-  "Riven Watch": ["Riven <em>Intelligence.</em>", "Compare weekly trade statistics and open current individual contracts on Warframe.market."],
-  "Lich Intel": ["Lich <em>Contracts.</em>", "Open the current Kuva Lich and Sister contracts on Warframe.market."],
+  "Market": ["Market <em>Intelligence.</em>", "See recently listed direct-sale items, then check live PC orders for anything you search or save."],
+  "Riven Watch": ["Riven <em>Intelligence.</em>", "Review live riven auctions next to weekly trade statistics for each weapon."],
+  "Lich Intel": ["Coda <em>Foundry.</em>", "Track Eleanor's active Coda weapon rotation in the Höllvania Central Mall, then browse Lich and Sister contracts."],
   "Relic Tracker": ["Relic <em>Archive.</em>", "Browse current relic contents, refinement chances and vault status."],
   "Notifications": ["Your <em>Relay.</em>", "Open live activity in ORDIS or follow community updates in Discord."],
-  "Discord": ["Community <em>Relay.</em>", "Join the ORDIS Discord community and use the bot there."],
+  "Discord": ["Community <em>Relay.</em>", "Add ORDIS to your server, manage settings, and use the bot commands in Discord."],
   "Settings": ["System <em>Configuration.</em>", "Manage your account, preferences and companion settings."]
 };
 
@@ -265,11 +279,159 @@ async function loadMarketCatalogue() {
       thumb: item.i18n?.en?.thumb || item.i18n?.en?.icon || item.thumb || item.icon || null,
       tags: item.tags || [item.category, item.type].filter(Boolean)
     })).filter(item => item.slug && item.name).sort((a, b) => a.name.localeCompare(b.name));
+    marketById = new Map(marketItems.filter(item => item.id).map(item => [item.id, item]));
     marketItemsFetchedAt = Date.now();
     marketItemsUnavailable = false;
   } catch {
     marketItemsUnavailable = true;
   }
+}
+
+function shortAge(value) {
+  if (!value) return "—";
+  const text = String(value).trim();
+  const time = new Date(text).getTime();
+  if (!Number.isFinite(time)) return text;
+  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
+  if (seconds < 60) return `${Math.max(1, seconds)}s ago`;
+  if (seconds < HOUR) return `${Math.round(seconds / MINUTE)}m ago`;
+  if (seconds < DAY) return `${Math.round(seconds / HOUR)}h ago`;
+  return `${Math.round(seconds / DAY)}d ago`;
+}
+
+function shortDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+async function loadRecentMarketListings() {
+  if (recentMarketListings.length && recentMarketFetchedAt && Date.now() - recentMarketFetchedAt < MINUTE) return;
+  try {
+    const payload = await getJson("/api/market/recent");
+    const orders = Array.isArray(payload?.data) ? payload.data : [];
+    const seen = new Set();
+    recentMarketSource = payload?.source || "warframe.market";
+    recentMarketListings = orders
+      .filter(order => order && order.type === "sell" && order.visible !== false && Number(order.platinum) > 0)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .filter(order => {
+        const key = order.itemId || order.itemName || order.id;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 30);
+    recentMarketFetchedAt = Date.now();
+    recentMarketUnavailable = false;
+  } catch {
+    recentMarketUnavailable = true;
+  }
+}
+
+function renderRecentMarketListings() {
+  if (!marketItems.length) {
+    if (marketItemsUnavailable) return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside ORDIS right now. Open the marketplace to check current listings.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
+    return emptyState("Loading recent listings", "Fetching the newest direct-sale orders.");
+  }
+  if (recentMarketUnavailable && !recentMarketListings.length) return `<div class="source-callout"><strong>Recent listings unavailable</strong><span>The live recent-order feed could not be reached. Search the catalogue instead, or open Warframe.market directly.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
+  if (!recentMarketListings.length) return emptyState("Loading recent listings", "Fetching the newest direct-sale orders.");
+
+  const rivenFallback = recentMarketSource === "rivens.wf";
+  const visibleListings = recentMarketListings
+    .filter(order => marketById.has(order.itemId) || order.itemName)
+    .slice(0, 5);
+  if (!visibleListings.length) return emptyState("Loading recent listings", "Matching recent orders to the item catalogue.");
+  const rows = visibleListings.map(order => {
+    const item = marketById.get(order.itemId);
+    const name = item?.name || order.itemName || "Market item";
+    const href = item?.slug ? `${WARFRAME_MARKET}/items/${encodeURIComponent(item.slug)}` : (order.itemUrl || WARFRAME_MARKET);
+    const seller = order.user?.ingameName || "Unknown";
+    const status = String(order.user?.status || "").toLowerCase();
+    const presence = status === "ingame" ? "IN GAME" : status === "online" ? "ONLINE" : "";
+    const label = order.kind ? `${escapeHtml(name)} <small>${escapeHtml(order.kind)}</small>` : escapeHtml(name);
+    return `<tr><td>${marketItemIcon(item || { name, thumb: null, tags: [] })}${label}</td><td>${escapeHtml(seller)}${presence ? `<br><small>${presence}</small>` : ""}</td><td>${Number(order.platinum) || 0}p</td><td>${escapeHtml(String(order.quantity ?? 1))}</td><td>${escapeHtml(shortAge(order.createdAt))}</td><td><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN &rarr;</a></td></tr>`;
+  });
+
+  const note = rivenFallback
+    ? `<strong>Recently listed direct sales &middot; riven contracts</strong><span>The live Warframe.market feed could not be reached from this deployment, so the newest BUYOUT riven listings from rivens.wf are shown instead. Select a listing to open it, or search the catalogue above.</span><a href="${RIVENS_WF}" target="_blank" rel="noopener noreferrer">OPEN RIVENS.WF</a>`
+    : `<strong>Recently listed for direct sale</strong><span>Newest PC/crossplay sell orders from warframe.market. This board refreshes about once a minute. Select an item to open its live order book, or search above for prices.</span>`;
+  return `<div class="source-callout" style="margin-bottom:12px">${note}</div>` + table(["ITEM", "SELLER", "PRICE", "QTY", "LISTED", "OPEN"], rows);
+}
+
+async function loadRivenAuctions() {
+  if (rivenAuctions.length && rivenAuctionsFetchedAt && Date.now() - rivenAuctionsFetchedAt < MINUTE) return;
+  try {
+    const payload = await getJson("/api/riven-auctions");
+    const list = Array.isArray(payload?.auctions) ? payload.auctions : responseData(payload);
+    rivenAuctions = list
+      .filter(auction => auction && auction.weaponSlug && Number.isFinite(Number(auction.price)))
+      .slice(0, 5);
+    rivenAuctionsFetchedAt = Date.now();
+    rivenAuctionsUnavailable = false;
+  } catch {
+    rivenAuctionsUnavailable = true;
+  }
+}
+
+function renderRivenAuctions() {
+  if (rivenAuctionsUnavailable && !rivenAuctions.length) return `<div class="source-callout"><strong>Live riven contract board unavailable</strong><span>The live riven feed could not be reached right now. Weekly trade statistics below still come from Warframe Status.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">OPEN RIVEN.MARKET</a></div>`;
+  if (!rivenAuctions.length) return emptyState("Loading live riven contracts", "Fetching the newest riven listings from riven.market.");
+
+  const rows = rivenAuctions.map(auction => {
+    const weapon = String(auction.name || auction.weaponSlug || "").replace(/_/g, " ");
+    const stats = (auction.attributes || []).map(attribute => `${attribute.positive ? "+" : "-"}${String(attribute.name || attribute.slug || "").replace(/_/g, " ")} ${attribute.value}${attribute.grade ? ` (${attribute.grade})` : ""}`).join(" · ");
+    const seller = auction.seller?.name || "Unknown";
+    const platform = auction.seller?.platform ? ` (${auction.seller.platform})` : "";
+    const link = auction.url || RIVEN_MARKET_LIST;
+    const age = auction.age || shortAge(auction.created);
+    return `<tr><td>${escapeHtml(weapon)}</td><td>${Number(auction.price) || 0}p</td><td>${escapeHtml(String(auction.rerolls ?? 0))}</td><td>${escapeHtml(stats || "—")}</td><td>${escapeHtml(seller)}${escapeHtml(platform)}</td><td>${escapeHtml(age)}</td><td><a class="text-button" href="${link}" target="_blank" rel="noopener noreferrer">OPEN &rarr;</a></td></tr>`;
+  });
+
+  return `<div class="source-callout" style="margin-bottom:12px"><strong>Live riven contracts</strong><span>Newest direct-sale riven listings from riven.market, with rerolls, rolled stats and seller status. These are live asking prices, not completed-trade averages.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">BROWSE RIVEN.MARKET</a></div>` + table(["WEAPON", "PRICE", "REROLLS", "ROLLED STATS", "SELLER", "LISTED", "CONTRACT"], rows);
+}
+
+async function loadCodaWeapons() {
+  if (codaWeapons.length && codaFetchedAt && Date.now() - codaFetchedAt < 6 * HOUR) return;
+  try {
+    const payload = await getJson("/api/coda");
+    const list = Array.isArray(payload?.weapons) ? payload.weapons : responseData(payload);
+    codaWeapons = list.map(weapon => {
+      const name = String(weapon.name || "");
+      return {
+        name,
+        category: weapon.category || "Weapon",
+        type: weapon.type || "",
+        masteryReq: weapon.masteryReq,
+        image: weapon.wikiaThumbnail || (weapon.imageName ? `https://cdn.warframestat.us/img/${weapon.imageName}` : "assets/warframe/ui/star-chart-node-container.png"),
+        wiki: weapon.wikiaUrl || `https://wiki.warframe.com/w/${encodeURIComponent(name.replace(/ /g, "_"))}`,
+        description: weapon.description || ""
+      };
+    }).filter(weapon => weapon.name);
+    codaRotationData = payload?.rotation ?? null;
+    codaFetchedAt = Date.now();
+    codaUnavailable = Boolean(payload?.degraded);
+  } catch {
+    codaUnavailable = true;
+  }
+}
+
+function renderCodaIntel() {
+  if (codaUnavailable && !codaWeapons.length) return `<div class="source-callout"><strong>Eleanor's Coda stock is unavailable</strong><span>The live Coda weapon catalogue could not be reached. The rotation still changes every 4 days at 00:00 UTC in the Höllvania Central Mall.</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">OPEN THE CODA WEAPONS REFERENCE</a></div>`;
+  if (!codaWeapons.length || !codaRotationData) return emptyState("Loading Eleanor's Coda rotation", "Fetching the active Coda weapon batch from the live catalogue.");
+
+  const activeNames = new Set((codaRotationData.weapons || []).map(name => name.toLowerCase()));
+  const active = codaWeapons.filter(weapon => activeNames.has(weapon.name.toLowerCase()));
+  const shown = active.length ? active : codaWeapons.slice(0, 7);
+  const cards = shown.map(weapon => `<article class="goal-row"><span class="goal-toggle"><img class="item-image" src="${escapeHtml(weapon.image)}" alt="" loading="lazy" decoding="async"><div><strong>${escapeHtml(weapon.name)}</strong><small>${escapeHtml([weapon.category, weapon.type, weapon.masteryReq ? `MR ${weapon.masteryReq}` : ""].filter(Boolean).join(" · "))}</small></div></span><a class="text-button" href="${escapeHtml(weapon.wiki)}" target="_blank" rel="noopener noreferrer">WIKI</a></article>`).join("");
+
+  return `<div class="source-callout"><strong>Eleanor · Batch ${escapeHtml(codaRotationData.batch)} · Höllvania Central Mall</strong><span>Active Coda weapons this rotation. The batch changes to Batch ${escapeHtml(codaRotationData.nextBatch)} in ${escapeHtml(shortDuration(codaRotationData.remainingSeconds))} (${escapeHtml(new Date(codaRotationData.nextRotation).toLocaleString())}). Trade 10 Live Heartcells from a vanquished Technocyte Coda for one weapon.${codaUnavailable ? " Live weapon metadata is temporarily unavailable; showing the built-in Coda rotation reference." : ""}</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">ROTATION REFERENCE</a></div>` +
+    `<div class="goal-list" style="margin-top:14px">${cards}</div>` +
+    `<div class="source-callout" style="margin-top:14px"><strong>Next rotation · Batch ${escapeHtml(codaRotationData.nextBatch)}</strong><span>${escapeHtml((codaRotationData.nextWeapons || []).join(", ") || "Rotation data updates from the live catalogue.")}</span></div>`;
 }
 
 async function loadRivenReference() {
@@ -319,8 +481,9 @@ async function loadRelics() {
 }
 
 async function loadViewData(view) {
-  if (view === "Market") await loadMarketCatalogue();
-  else if (view === "Riven Watch") await loadRivenReference();
+  if (view === "Market") await Promise.all([loadMarketCatalogue(), loadRecentMarketListings()]);
+  else if (view === "Riven Watch") await Promise.all([loadRivenReference(), loadRivenAuctions()]);
+  else if (view === "Lich Intel") await loadCodaWeapons();
   else if (view === "Relic Tracker") await loadRelics();
   if (currentView === view) refreshResults();
 }
@@ -406,14 +569,15 @@ const modules = {
   "World State": { defaults: { category: "All" }, markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()), results: f => { const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category); return rows.length ? `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>` : emptyState("No events in this category", "Choose another category to review current activity."); } },
   "Progress Tracker": { defaults: {}, markup: progressModuleMarkup },
   "Market": {
-    defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope), `${MARKET_ATTRIBUTION} · LIVE ONLINE ORDERS ON REQUEST · CACHED 30 SECONDS · <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
-    results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside ORDIS right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy?" disabled":""}>${busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
+    defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope), `${MARKET_ATTRIBUTION} · LIVE RECENT ORDERS · CACHED 60 SECONDS · <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
+    results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!q && f.scope === "All") return renderRecentMarketListings(); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside ORDIS right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy?" disabled":""}>${busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
   },
-  "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current Riven offers. Open current individual auctions on Warframe.market.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">BROWSE LIVE AUCTIONS ↗</a></div>`, `WARFRAME.MARKET REFERENCE · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return emptyState("No matching Riven weapons","Try a different weapon name."); return table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","AUCTIONS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;return `<tr><td>${marketItemIcon(r)}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">VIEW AUCTIONS ↗</a></td></tr>`;})); } },
-  "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Current Kuva Lich and Sister contracts</strong><span>Browse active player listings directly at Warframe.market. This view does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>`,"LIVE PLAYER CONTRACTS · WARFRAME.MARKET"), results: () => emptyState("Lich and Sister auctions","Use the live Warframe.market board to review current weapons, progenitors, ephemeras and seller terms.") },
+  "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current asking prices. Live contracts from riven.market appear above; weekly averages come from Warframe Status.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">BROWSE LIVE CONTRACTS ↗</a></div>`, `RIVEN.MARKET LIVE CONTRACTS · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return renderRivenAuctions()+emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return renderRivenAuctions()+emptyState("No matching Riven weapons","Try a different weapon name."); return renderRivenAuctions()+table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","CONTRACTS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;return `<tr><td>${marketItemIcon(r)}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">OPEN RIVEN.MARKET ↗</a></td></tr>`;})); } },
+  "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Eleanor's Coda foundry · Höllvania Central Mall</strong><span>Active Coda weapons rotate every 4 days at 00:00 UTC. Trade 10 Live Heartcells from a vanquished Technocyte Coda for one weapon.</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">CODA WEAPONS REFERENCE ↗</a></div>`,`LIVE CODA CATALOGUE · WARFRAME STATUS · ROTATION EVERY 4 DAYS`), results: () => renderCodaIntel()+`<div class="source-callout" style="margin-top:14px"><strong>Kuva Lich and Sister contracts</strong><span>Trade adversaries and their weapons directly on Warframe.market. ORDIS does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>` },
   "Relic Tracker": { defaults: { q:"", refinement:"Intact" }, markup: f => listModule(searchField("Search relic or reward",f.q)+selectField("refinement","REFINEMENT",REFINEMENTS,f.refinement,false),`WARFRAME STATUS RELIC CATALOGUE · DROP TABLE REWARD CHANCES · <a href="https://github.com/WFCD/warframe-drop-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(relicDataUnavailable&&!relicData.length)return emptyState("Relic data unavailable","The current catalogue could not be loaded. Try again later or consult official drop tables."); const rows=relicData.filter(r=>!q||`${r.name} ${Object.values(r.rewardsByRefinement).flat().map(x=>x.name).join(" ")}`.toLowerCase().includes(q)).slice(0,relicVisibleLimit); if(!rows.length)return emptyState(q?"No matching relics or rewards":"Relic data is loading",q?"Try another relic or reward name.":"Please wait while the current catalogue loads."); return rows.map(r=>{const rewards=r.rewardsByRefinement[f.refinement]||[],v=r.vaulted===true?"VAULTED":r.vaulted===false?"AVAILABLE":"VAULT STATUS UNKNOWN";return `<div class="relic-block"><div class="relic-head"><strong>${warframeItemIcon(r.tier)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted===true?" tag-red":""}">${v}</span></div>${rewards.length?table(["REWARD","RARITY",f.refinement.toUpperCase()+" CHANCE"],rewards.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.rarity)}</td><td>${Number.isFinite(x.chance)?x.chance+"%":"—"}</td></tr>`)):emptyState("No refinement data","The source record has no rewards for this refinement.")}</div>`;}).join("")+(relicData.length>rows.length?`<div class="module-actions"><button class="secondary-button" type="button" data-action="relic-more">LOAD MORE RELICS</button><span class="muted-note">Showing ${rows.length} of ${relicData.length}</span></div>`:""); } },
   "Notifications": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">LIVE ACTIVITY</div><h3 class="panel-title">Origin System updates</h3><p class="muted-note">World State displays current activities and rotation timers. Market and relic views refresh from their listed sources.</p><a class="external-link" href="#" data-view="World State">OPEN WORLD STATE ↗</a></section><section class="panel module-panel"><div class="eyebrow">COMMUNITY DELIVERY</div><h3 class="panel-title">ORDIS on Discord</h3><p class="muted-note">Join the community server to view bot commands and channel updates. Channel configuration is managed in Discord.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section></div>` },
-  "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ORDIS COMMUNITY</div><h3 class="panel-title">Development relay</h3><p class="muted-note">Join the ORDIS community for project updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section><section class="panel module-panel"><div class="eyebrow">BOT ACCESS</div><h3 class="panel-title">Use ORDIS in Discord</h3><p class="muted-note">Join the test server to use available bot commands. This site cannot verify server channel configuration.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">OPEN DISCORD INVITE ↗</a></section></div>` },
+  "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ADD ORDIS</div><h3 class="panel-title">Bring Ordis to your server</h3><p class="muted-note">Add the bot to your Discord server, then sign in to the dashboard to configure reaction roles, moderation, logging and notification channels.</p><div class="module-actions"><a class="external-link" href="https://discord.com/oauth2/authorize?client_id=1579898887999725610&scope=bot%20applications.commands&permissions=1099784612950&response_type=code&redirect_uri=https%3A%2F%2Fordis-bot.c0def4ce.workers.dev%2Fauth%2Fcallback" target="_blank" rel="noopener noreferrer">ADD ORDIS TO YOUR SERVER &rarr;</a><a class="external-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN SERVER DASHBOARD &rarr;</a></div></section><section class="panel module-panel"><div class="eyebrow">COMMUNITY</div><h3 class="panel-title">Development relay</h3><p class="muted-note">Join the ORDIS community for updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER &rarr;</a></section></div>
+  <section class="panel module-panel"><div class="eyebrow">IN DISCORD</div><h3 class="panel-title">What Ordis can do</h3><p class="muted-note">Slash commands and server tools, configured by server admins in the dashboard.</p><div class="goal-list"><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Warframe intel</strong><small>/warframe world state, alerts, fissures, sorties, archon hunt, nightwave, events, and /coda weapons.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Market and rivens</strong><small>/pc and /market for live prices, orders, watchlists and recent listings. /riven for weapon stats, attributes and tracked entries.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Moderation</strong><small>Warn, timeout, kick, ban, purge, slowmode, lock, cases and auto-moderation rules.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Roles and logs</strong><small>Reaction roles, join roles, message and member logs, with per-server dashboard controls.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Notifications</strong><small>Route world-state and market updates to the channels you choose from the dashboard.</small></div></span></article></div></section>` },
   "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3><p class="muted-note">Connect with the ORDIS community for development updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section>
     <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3><div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are on hold until DE confirms an approved integration path. ORDIS will never ask for or store your Warframe password.</p></div></div><button class="secondary-button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button><p class="muted-note">Progress tracking is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p></section>
     <section class="panel module-panel"><div class="eyebrow">ARTWORK CREDITS</div><h3 class="panel-title">Warframe item icons</h3><p class="muted-note">Item images are from Warframe’s Public Export. Warframe assets are owned by Digital Extremes. ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>

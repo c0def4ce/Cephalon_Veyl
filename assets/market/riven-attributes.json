@@ -1,0 +1,508 @@
+[
+  {
+    "slug": "chance_to_gain_extra_combo_count",
+    "name": "Additional Combo Count Chance",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "ammo_efficiency",
+    "name": "Ammo Efficiency",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "ammo_maximum",
+    "name": "Ammo Maximum",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "blast",
+    "name": "Blast",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "chance_to_gain_combo_count",
+    "name": "Chance to Gain Combo Count",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": true,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "cold_damage",
+    "name": "Cold",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "combo_duration",
+    "name": "Combo Duration",
+    "unit": "seconds",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "corrosive",
+    "name": "Corrosive",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "critical_chance",
+    "name": "Critical Chance",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "critical_chance_on_slide_attack",
+    "name": "Critical Chance for Slide Attack",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "critical_damage",
+    "name": "Critical Damage",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "base_damage_/_melee_damage",
+    "name": "Damage",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_vs_corpus",
+    "name": "Damage to Corpus",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_vs_grineer",
+    "name": "Damage to Grineer",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_vs_infested",
+    "name": "Damage to Infested",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_to_orokin",
+    "name": "Damage to Orokin",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_to_scaldra",
+    "name": "Damage to Scaldra",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "damage_to_techrot",
+    "name": "Damage to Techrot",
+    "unit": "multiply",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "electric_damage",
+    "name": "Electricity",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "finisher_damage",
+    "name": "Finisher Damage",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "fire_rate_/_attack_speed",
+    "name": "Fire Rate / Attack Speed",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "gas",
+    "name": "Gas",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "heat_damage",
+    "name": "Heat",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "channeling_efficiency",
+    "name": "Heavy Attack Efficiency",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "heavy_attack_wind_up_speed",
+    "name": "Heavy Attack Wind Up Speed",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "impact_damage",
+    "name": "Impact",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "channeling_damage",
+    "name": "Initial Combo",
+    "unit": null,
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "magazine_capacity",
+    "name": "Magazine Capacity",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "magazine_reloaded_s_when_holstered",
+    "name": "Magazine Reloaded/s when Holstered",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "magnetic",
+    "name": "Magnetic",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "melee_damage_on_heavy_attack",
+    "name": "Melee Damage on Heavy Attack",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "multishot",
+    "name": "Multishot",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "parry_angle",
+    "name": "Parry Angle",
+    "unit": null,
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "projectile_speed",
+    "name": "Projectile Speed",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "punch_through",
+    "name": "Punch Through",
+    "unit": null,
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "puncture_damage",
+    "name": "Puncture",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "radiation",
+    "name": "Radiation",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "range",
+    "name": "Range",
+    "unit": null,
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "reload_speed",
+    "name": "Reload Speed",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "slam_attack_damage",
+    "name": "Slam Attack Damage",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "melee",
+      "zaw"
+    ]
+  },
+  {
+    "slug": "slash_damage",
+    "name": "Slash",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "status_chance",
+    "name": "Status Chance",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "status_damage",
+    "name": "Status Damage",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "status_duration",
+    "name": "Status Duration",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "toxin_damage",
+    "name": "Toxin",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "viral",
+    "name": "Viral",
+    "unit": "percent",
+    "positiveOnly": true,
+    "negativeOnly": false,
+    "exclusiveTo": []
+  },
+  {
+    "slug": "weak_point_critical_chance",
+    "name": "Weak Point Critical Chance",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "weak_point_damage",
+    "name": "Weak Point Damage",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "recoil",
+    "name": "Weapon Recoil",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  },
+  {
+    "slug": "zoom",
+    "name": "Zoom",
+    "unit": "percent",
+    "positiveOnly": false,
+    "negativeOnly": false,
+    "exclusiveTo": [
+      "archgun",
+      "kitgun",
+      "pistol",
+      "rifle",
+      "shotgun"
+    ]
+  }
+]

@@ -43,3 +43,10 @@ export async function fetchItem({ slug, fetchImpl = fetch, logger } = {}) {
     return null;
   }
 }
+
+export function createOverframeClient({ fetchImpl = fetch, logger } = {}) {
+  return Object.freeze({
+    worldState: () => fetchWorldState({ fetchImpl, logger }),
+    item: slug => fetchItem({ slug, fetchImpl, logger })
+  });
+}

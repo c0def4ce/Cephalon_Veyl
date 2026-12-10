@@ -14,16 +14,30 @@ wrangler deploy
 
 The static page and world-state endpoint do not require a Discord token or KV namespace. Market listings, Riven and Lich listings, Overframe builds, Discord channel posting, and the `/pc` command still require their respective integrations and Discord application configuration; they are not enabled by the world-state endpoint.
 
-### Website Market feed
+### Website Market and Riven feeds
 
-The website uses the Warframe.market item catalogue saved at `assets/market/catalog.json` for reliable item search. Live order prices are served through the Node Discord bot's existing Warframe.market client. This relay is opt-in and remains loopback-only by default:
+The website uses the Warframe.market item catalogue saved at `assets/market/catalog.json` for reliable item search, and `assets/market/riven-attributes.json` plus `assets/market/riven-stat-names.json` for the Riven reference panels.
+
+Live data comes from several read-only sources:
+
+- **Recent direct-sale orders** come from Warframe.market's public `v2/orders/recent` feed. Warframe.market is fronted by a managed challenge that blocks Cloudflare Worker subrequests, so the Worker routes the request through the [Microlink](https://microlink.io/) reader. Set the optional Worker secret `MICROLINK_API_KEY` for a dedicated quota; without it the shared free tier is used and recent listings fall back to the riven feed when the reader is rate-limited.
+- **Live Riven contracts** come from the public [riven.market](https://riven.market/list/ALL) listing board and are cached for five minutes. Weekly completed-trade statistics still come from WarframeStatus.
+- **Lich and Coda** data comes from WarframeStatus. The Coda rotation is computed locally from the current batch.
+
+For high-traffic deployments, use the sanctioned relay instead of the reader. It is opt-in and remains loopback-only by default:
 
 - Set `MARKET_RELAY_TOKEN` on the bot host to a random secret of at least 32 characters.
 - Keep `MARKET_RELAY_HOST=127.0.0.1` and `MARKET_RELAY_PORT=8788` on the bot host.
 - Publish that local service to a hostname such as `market-api.aether-app.online` using a Cloudflare Tunnel or an HTTPS reverse proxy. Do not expose port 8788 directly to the public internet.
 - Set the Worker variable `MARKET_RELAY_URL` to `https://market-api.aether-app.online/api/market` (or the chosen relay base URL), then set the Worker secret `MARKET_RELAY_TOKEN` to the same secret used by the bot.
 
-The relay exposes only read-only item and top-order routes. Until its public HTTPS URL and shared secret are configured, item search works but live prices remain unavailable in the website. The bot's `/pc` command continues to use its own market client.
+The relay exposes only read-only item, top-order and recent-order routes. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
+
+Set optional Worker API keys without adding them to `wrangler.toml`:
+
+```sh
+npx wrangler secret put MICROLINK_API_KEY
+```
 
 ### Warframe image assets
 
@@ -49,6 +63,12 @@ Without `DISCORD_GUILD_ID`, the commands are registered globally and appear in e
 server (Discord can take up to an hour to propagate them). Setting `DISCORD_GUILD_ID`
 registers them only in that single server for instant testing; commands registered
 that way are invisible everywhere else.
+
+`/coda` reports the active Coda Weapon rotation from Ealanor in the Hallvania mall, and `/riven alerts` checks the live riven.market contract board against each saved entry.
+
+### Notification routing
+
+Server managers with Manage Server or Administrator can open the dashboard, choose a guild, and pick which channels receive world-state changes. Categories are alerts, sortie, Archon Hunt, Void Trader, daily deals, events, news and Coda rotation. The Worker `scheduled` handler runs every five minutes, compares a KV snapshot with the latest world state, and posts only new changes to the configured channels. The first run seeds the snapshot without sending messages.
 
 ## Discord Rich Presence
 

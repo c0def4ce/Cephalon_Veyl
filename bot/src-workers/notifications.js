@@ -1,0 +1,210 @@
+import { discord } from "./discord.js";
+import { ordisEmbed } from "./commands/embeds.js";
+import { fetchWorldState } from "./modules/warframe.js";
+import { codaRotation } from "./coda.js";
+
+export const NOTIFY_CATEGORIES = Object.freeze({
+  alerts: { label: "Alerts", hint: "New special alerts while they are active." },
+  sortie: { label: "Sortie", hint: "When the daily Sortie rotates." },
+  archonHunt: { label: "Archon Hunt", hint: "When the weekly Archon Hunt rotates." },
+  voidTrader: { label: "Void Trader", hint: "When Baro Ki'Teer arrives with stock." },
+  dailyDeals: { label: "Darvo's daily deal", hint: "Each new discounted Market item." },
+  events: { label: "Events", hint: "New limited-time events and operations." },
+  news: { label: "News", hint: "New in-game news and announcements." },
+  coda: { label: "Eleanor / Coda rotation", hint: "Every 4 days when Eleanor's Coda weapon batch changes." }
+});
+
+const STATE_KEY = "notify:state";
+const STATE_KEY_LIMIT = 60;
+const MAX_ITEMS_PER_CATEGORY = 3;
+const MAX_MESSAGES_PER_RUN = 20;
+const SETTINGS_PREFIX = "settings:";
+
+function clip(text, max = 1024) {
+  const value = String(text ?? "");
+  return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
+}
+
+function rewardText(reward) {
+  if (!reward) return "—";
+  if (reward.asString) return reward.asString;
+  const parts = [];
+  for (const item of reward.items ?? []) parts.push(item);
+  for (const item of reward.countedItems ?? []) parts.push(`${item.count}× ${item.type}`);
+  if (reward.credits) parts.push(`${Number(reward.credits).toLocaleString()} credits`);
+  return parts.length ? parts.join(", ") : "—";
+}
+
+function timestamp(value) {
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? `<t:${Math.floor(time / 1000)}:F>` : "unknown";
+}
+
+function buildItems(data, now) {
+  const items = new Map(Object.keys(NOTIFY_CATEGORIES).map(key => [key, []]));
+  const push = (category, key, embed) => items.get(category).push({ key, embed });
+
+  for (const alert of Array.isArray(data.alerts) ? data.alerts : []) {
+    if (new Date(alert.expiry).getTime() <= now) continue;
+    push("alerts", `alert:${alert.id || alert.activation}:${alert.mission?.node ?? ""}`, ordisEmbed({
+      title: `ALERT // ${alert.mission?.type ?? "MISSION"}`,
+      description: `**${alert.mission?.node ?? "Unknown node"}**\nReward: **${rewardText(alert.mission?.reward)}**\nEnds ${timestamp(alert.expiry)}`
+    }));
+  }
+
+  const sortie = data.sortie;
+  if (sortie && new Date(sortie.expiry).getTime() > now) {
+    push("sortie", `sortie:${sortie.id}`, ordisEmbed({
+      title: "SORTIE // DAILY ROTATION",
+      description: `Boss: **${sortie.boss ?? "Unknown"}** · ${sortie.faction ?? "Unknown faction"}\nEnds ${timestamp(sortie.expiry)}`,
+      fields: [{
+        name: "MISSIONS",
+        value: clip((sortie.variants ?? []).map(variant => `**${variant.missionType}** · ${variant.node}\n${variant.modifier}`).join("\n\n"))
+      }]
+    }));
+  }
+
+  const hunt = data.archonHunt;
+  if (hunt && new Date(hunt.expiry).getTime() > now) {
+    push("archonHunt", `archon:${hunt.id}`, ordisEmbed({
+      title: "ARCHON HUNT // WEEKLY ROTATION",
+      description: `Boss: **${hunt.boss ?? "Unknown"}** · ${hunt.faction ?? "Unknown faction"}\nEnds ${timestamp(hunt.expiry)}`,
+      fields: [{
+        name: "MISSIONS",
+        value: clip((hunt.missions ?? []).map(mission => `**${mission.type}** · ${mission.node}`).join("\n"))
+      }]
+    }));
+  }
+
+  const baro = data.voidTrader;
+  if (baro && new Date(baro.activation).getTime() <= now && new Date(baro.expiry).getTime() > now) {
+    const stock = (baro.inventory ?? []).map(entry => `**${entry.item}** · ${entry.ducats} ducats${entry.credits ? ` + ${entry.credits} credits` : ""}`);
+    push("voidTrader", `baro:${baro.id}:${baro.activation}`, ordisEmbed({
+      title: "VOID TRADER // ARRIVED",
+      description: `**${baro.character ?? "Baro Ki'Teer"}** is at **${baro.location ?? "a relay"}** until ${timestamp(baro.expiry)}.`,
+      fields: [{ name: "STOCK", value: clip(stock.length ? stock.join("\n") : "Stock is not published yet.") }]
+    }));
+  }
+
+  for (const deal of Array.isArray(data.dailyDeals) ? data.dailyDeals : []) {
+    if (new Date(deal.expiry).getTime() <= now) continue;
+    push("dailyDeals", `deal:${deal.id}`, ordisEmbed({
+      title: "DAILY DEAL // DARVO",
+      description: `**${deal.item ?? "Market item"}** is **${deal.salePrice} platinum** (${deal.discount ?? 0}% off).\nOriginal price: ${deal.originalPrice ?? "—"} platinum · ${Number(deal.sold ?? 0).toLocaleString()}/${Number(deal.total ?? 0).toLocaleString()} sold\nEnds ${timestamp(deal.expiry)}`
+    }));
+  }
+
+  for (const event of Array.isArray(data.events) ? data.events : []) {
+    if (new Date(event.expiry).getTime() <= now) continue;
+    push("events", `event:${event.id}`, ordisEmbed({
+      title: "EVENT // ACTIVE",
+      description: `**${event.description ?? "World event"}**\n${event.tooltip ?? event.node ?? ""}\nEnds ${timestamp(event.expiry)}`
+    }));
+  }
+
+  for (const news of Array.isArray(data.news) ? data.news : []) {
+    const message = news.message || news.translations?.en;
+    if (!message) continue;
+    push("news", `news:${news.id}`, ordisEmbed({
+      title: "NEWS // ORIGIN SYSTEM",
+      description: `${clip(message, 1500)}${news.link ? `\n\n[Read more](${news.link})` : ""}`
+    }));
+  }
+
+  const rotation = codaRotation(now);
+  push("coda", `coda:${rotation.startedAt}`, ordisEmbed({
+    title: `EALANOR // CODA ROTATION ${rotation.batch}`,
+    description: `Eleanor is offering **Batch ${rotation.batch}** in the Höllvania Central Mall.\nChanges to **Batch ${rotation.nextBatch}** ${timestamp(rotation.nextRotation)}.`,
+    fields: [{ name: "ACTIVE CODA WEAPONS", value: rotation.weapons.map(name => `• ${name}`).join("\n") }]
+  }));
+
+  return items;
+}
+
+function normalizeChannels(settings) {
+  const source = settings?.notifyChannels;
+  if (!source || typeof source !== "object") return {};
+  const channels = {};
+  for (const key of Object.keys(NOTIFY_CATEGORIES)) {
+    const channelId = source[key];
+    if (typeof channelId === "string" && /^\d{17,20}$/.test(channelId)) channels[key] = channelId;
+  }
+  return channels;
+}
+
+async function listGuildTargets(env) {
+  const targets = [];
+  let cursor;
+  do {
+    const page = await env.ORDIS_KV.list({ prefix: SETTINGS_PREFIX, cursor });
+    for (const key of page.keys) {
+      const guildId = key.name.slice(SETTINGS_PREFIX.length);
+      if (!/^\d{17,20}$/.test(guildId)) continue;
+      const settings = await env.ORDIS_KV.get(key.name, { type: "json" });
+      const channels = normalizeChannels(settings);
+      if (Object.keys(channels).length > 0) targets.push({ guildId, channels });
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return targets;
+}
+
+async function readState(env) {
+  return await env.ORDIS_KV.get(STATE_KEY, { type: "json" });
+}
+
+async function writeState(env, state) {
+  await env.ORDIS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
+export async function dispatchNotifications(env, now = Date.now()) {
+  let data;
+  try {
+    data = await fetchWorldState();
+  } catch (error) {
+    console.error("notification world-state fetch failed", error);
+    return { sent: 0, error: "world-state unavailable" };
+  }
+
+  const items = buildItems(data, now);
+  const previous = await readState(env);
+  const state = { categories: {}, seededAt: previous?.seededAt ?? new Date(now).toISOString() };
+
+  for (const [category, list] of items) {
+    const seen = new Set(previous?.categories?.[category] ?? []);
+    const fresh = list.filter(item => !seen.has(item.key));
+    for (const item of list) seen.add(item.key);
+    state.categories[category] = [...seen].slice(-STATE_KEY_LIMIT);
+    items.set(category, previous ? fresh.slice(0, MAX_ITEMS_PER_CATEGORY) : []);
+  }
+
+  if (!previous) {
+    await writeState(env, state);
+    return { sent: 0, seeded: true };
+  }
+
+  const targets = await listGuildTargets(env);
+  let sent = 0;
+  if (targets.length > 0) {
+    outer: for (const [category, fresh] of items) {
+      if (fresh.length === 0) continue;
+      const routed = targets.filter(target => target.channels[category]);
+      for (const item of fresh) {
+        for (const target of routed) {
+          if (sent >= MAX_MESSAGES_PER_RUN) break outer;
+          try {
+            await discord(env, "POST", `/channels/${target.channels[category]}/messages`, {
+              body: { allowed_mentions: { parse: [] }, embeds: [item.embed] }
+            });
+            sent += 1;
+          } catch (error) {
+            console.error(`notification delivery failed for guild ${target.guildId} category ${category}`, error);
+          }
+        }
+      }
+    }
+  }
+
+  await writeState(env, state);
+  return { sent, guilds: targets.length };
+}

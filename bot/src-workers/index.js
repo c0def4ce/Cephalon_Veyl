@@ -2,6 +2,9 @@ import { readVerifiedBody } from "./discord-verify.js";
 import { findCommand } from "./commands/index.js";
 import { interactionFollowUp } from "./discord.js";
 import { handleDashboard } from "./dashboard.js";
+import { createMarket } from "./market.js";
+import { CODA_BATCHES, codaRotation } from "./coda.js";
+import { dispatchNotifications } from "./notifications.js";
 
 const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
@@ -171,19 +174,62 @@ export default {
       }
     }
 
-    const marketRoutes = {
-      "/api/market/riven-weapons": ["/riven/weapons", 21600],
-      "/api/market/riven-attributes": ["/riven/attributes", 21600]
-    };
-    if (marketRoutes[url.pathname]) {
-      const [path, cacheSeconds] = marketRoutes[url.pathname];
+    if (url.pathname === "/api/market/recent") {
       try {
-        return await proxyJson(`${MARKET_API}${path}`, {
-          cacheSeconds,
-          headers: { "User-Agent": WFM_USER_AGENT, Language: "en", Platform: "pc" }
-        });
+        const recent = await createMarket(env).recentOrders();
+        return json(recent, 200, { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" });
       } catch {
-        return json({ error: "Warframe.market reference data is temporarily unavailable" }, 502);
+        return json({ error: "Recent market listings are temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/riven-auctions") {
+      const weapon = (url.searchParams.get("weapon") || "").toLowerCase();
+      if (weapon && !/^[a-z0-9_]{1,60}$/.test(weapon)) return json({ error: "A valid weapon slug is required" }, 400);
+      try {
+        const auctions = await createMarket(env).rivenAuctions(weapon);
+        return json({ auctions }, 200, { "Cache-Control": "public, max-age=60, stale-while-revalidate=120" });
+      } catch {
+        return json({ error: "Live riven auctions are temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/coda") {
+      try {
+        const response = await fetch("https://api.warframestat.us/weapons/search/coda", {
+          headers: { Accept: "application/json", "User-Agent": WFM_USER_AGENT },
+          signal: AbortSignal.timeout(8_000),
+          cf: { cacheTtl: 3600, cacheEverything: true }
+        });
+        if (!response.ok) throw new Error(`Coda source responded with HTTP ${response.status}`);
+        const weapons = await response.json();
+        return json({ weapons, rotation: codaRotation() }, 200, { "Cache-Control": "public, max-age=3600, stale-while-revalidate=600" });
+      } catch {
+        const weapons = [...CODA_BATCHES.A, ...CODA_BATCHES.B].map(name => ({
+          name,
+          category: "Coda Weapon"
+        }));
+        return json(
+          { weapons, rotation: codaRotation(), degraded: true },
+          200,
+          { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" }
+        );
+      }
+    }
+
+    if (url.pathname === "/api/market/riven-weapons") {
+      try {
+        return json({ data: await createMarket(env).rivenWeapons() }, 200, { "Cache-Control": "public, max-age=21600, stale-while-revalidate=3600" });
+      } catch {
+        return json({ error: "Riven weapon reference data is temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/market/riven-attributes") {
+      try {
+        return json({ data: await createMarket(env).rivenAttributes() }, 200, { "Cache-Control": "public, max-age=21600, stale-while-revalidate=3600" });
+      } catch {
+        return json({ error: "Riven attribute reference data is temporarily unavailable" }, 502);
       }
     }
 
@@ -192,6 +238,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(gatewayStub(env).fetch("https://gateway.internal/status"));
+    ctx.waitUntil(dispatchNotifications(env));
   }
 };
 

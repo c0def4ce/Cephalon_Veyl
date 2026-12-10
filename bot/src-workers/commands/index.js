@@ -1,7 +1,7 @@
 import { ordisEmbed } from "./embeds.js";
 import { command } from "../options.js";
 import { utilityCommands } from "./utility.js";
-import { warframeCommand } from "./warframe.js";
+import { warframeCommand, codaCommand } from "./warframe.js";
 import { marketCommands } from "./market.js";
 import { rivenCommands } from "./riven.js";
 import { adminCommands } from "./admin.js";
@@ -35,6 +35,7 @@ const allCommands = [
   ...utilityCommands,
   helpCommand,
   warframeCommand,
+  codaCommand,
   ...marketCommands,
   ...rivenCommands,
   ...adminCommands,

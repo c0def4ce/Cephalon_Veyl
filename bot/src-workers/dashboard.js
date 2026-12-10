@@ -4,6 +4,7 @@ import { loadRoles } from "./moderation.js";
 import { parseEmoji, emojiKey, emojiPathSegment, setReactionRole, removeReactionRole } from "./roles.js";
 import { LOG_EVENTS } from "./logging.js";
 import { getAutomod, normalizeAutomod } from "./automod.js";
+import { NOTIFY_CATEGORIES } from "./notifications.js";
 
 const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
@@ -19,6 +20,16 @@ const VIEW_CHANNEL = 1n << 10n;
 
 function redirectUri(url) {
   return `${url.origin}/auth/callback`;
+}
+
+function normalizeNotifyChannels(settings) {
+  const source = settings?.notifyChannels;
+  if (!source || typeof source !== "object") return {};
+  const channels = {};
+  for (const key of Object.keys(NOTIFY_CATEGORIES)) {
+    if (typeof source[key] === "string" && /^\d{17,20}$/.test(source[key])) channels[key] = source[key];
+  }
+  return channels;
 }
 
 function randomId(bytes = 32) {
@@ -218,6 +229,10 @@ async function apiGuild(request, env, guildId) {
       logEvents: Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, settings.logEvents?.[key] !== false])),
       automod: getAutomod(settings)
     },
+    notifications: {
+      categories: Object.entries(NOTIFY_CATEGORIES).map(([key, meta]) => ({ key, label: meta.label, hint: meta.hint })),
+      channels: normalizeNotifyChannels(settings)
+    },
     capabilities: gateway
       ? { members: gateway.membersIntent !== false, messageContent: gateway.messageContentIntent !== false }
       : null,
@@ -258,6 +273,26 @@ async function apiSaveSettings(request, env, guildId) {
     }
   }
 
+  if (body.notifyChannels && typeof body.notifyChannels === "object") {
+    const checked = new Map();
+    for (const key of Object.keys(NOTIFY_CATEGORIES)) {
+      const channelId = body.notifyChannels[key];
+      if (!channelId) continue;
+      if (!/^\d{17,20}$/.test(String(channelId))) return json({ error: "Choose a text channel for each notification feed." }, 400);
+      if (!checked.has(channelId)) {
+        const channel = await discordOrNull(env, "GET", `/channels/${channelId}`);
+        if (!channel || channel.guild_id !== guildId || channel.type !== TEXT_CHANNEL) {
+          return json({ error: "Choose a text channel in this server for notifications." }, 400);
+        }
+        const botBits = await botPermissionsIn(env, guildId, channel, me, roles);
+        if ((botBits & VIEW_CHANNEL) !== VIEW_CHANNEL || (botBits & SEND_MESSAGES) !== SEND_MESSAGES) {
+          return json({ error: "ORDIS needs View Channel and Send Messages in each notification channel." }, 400);
+        }
+        checked.set(channelId, true);
+      }
+    }
+  }
+
   if ("joinRoleId" in body) {
     await setGuildSetting(env.ORDIS_KV, guildId, "joinRoleId", body.joinRoleId || null);
   }
@@ -267,6 +302,13 @@ async function apiSaveSettings(request, env, guildId) {
   if (body.logEvents && typeof body.logEvents === "object") {
     const logEvents = Object.fromEntries(Object.keys(LOG_EVENTS).map(key => [key, body.logEvents[key] !== false]));
     await setGuildSetting(env.ORDIS_KV, guildId, "logEvents", logEvents);
+  }
+  if (body.notifyChannels && typeof body.notifyChannels === "object") {
+    const channels = {};
+    for (const key of Object.keys(NOTIFY_CATEGORIES)) {
+      if (body.notifyChannels[key]) channels[key] = body.notifyChannels[key];
+    }
+    await setGuildSetting(env.ORDIS_KV, guildId, "notifyChannels", Object.keys(channels).length ? channels : null);
   }
   if ("automod" in body) {
     await setGuildSetting(env.ORDIS_KV, guildId, "automod", normalizeAutomod(body.automod));
@@ -588,6 +630,7 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     app.appendChild(panel);
     reactionPanel(id, data);
     automodPanel(id, data);
+    notifyPanel(id, data);
   }
 
   function automodPanel(id, data) {
@@ -757,6 +800,47 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
         status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");
+      });
+    });
+    panel.appendChild(save);
+    panel.appendChild(status);
+    app.appendChild(panel);
+  }
+
+  function notifyPanel(id, data) {
+    var config = data.notifications || { categories: [], channels: {} };
+    var panel = el("div", undefined, "panel");
+    panel.appendChild(el("h3", "Notifications and world-state routing"));
+    panel.appendChild(el("p", "Choose a channel for each feed. ORDIS posts only when something changes, not on every check. Leave a feed on Off to disable it.", "muted"));
+
+    var channelOptions = data.textChannels.map(function (c) { return { id: c.id, name: "#" + c.name }; });
+    var selects = {};
+    config.categories.forEach(function (category) {
+      var label = el("label", category.label);
+      label.style.marginTop = "14px";
+      var select = makeSelect(channelOptions, config.channels[category.key], "Off");
+      panel.appendChild(label);
+      panel.appendChild(select);
+      panel.appendChild(el("p", category.hint, "muted"));
+      selects[category.key] = select;
+    });
+    if (data.textChannels.length === 0) panel.appendChild(el("p", "No text channels available.", "muted"));
+
+    var status = el("p", "", "muted");
+    var save = el("button", "Save notification routing");
+    save.style.marginTop = "16px";
+    save.addEventListener("click", function () {
+      status.className = "muted";
+      status.textContent = "Saving…";
+      var payload = {};
+      Object.keys(selects).forEach(function (key) { payload[key] = selects[key].value || null; });
+      api("/api/dashboard/guilds/" + id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notifyChannels: payload })
+      }).then(function (res) {
+        status.className = res.status === 200 ? "ok" : "error";
+        status.textContent = res.status === 200 ? "Saved. New changes will be posted to the selected channels." : (res.body.error || "Could not save.");
       });
     });
     panel.appendChild(save);

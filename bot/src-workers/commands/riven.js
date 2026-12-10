@@ -1,4 +1,4 @@
-import { ordisEmbed, errorEmbed, WARNING_COLOUR } from "./embeds.js";
+import { ordisEmbed, errorEmbed } from "./embeds.js";
 import { command, str, int, CONTEXT } from "../options.js";
 import { subcommandOf, argsOf, focusedOf } from "../parse.js";
 import { createMarket, MarketError } from "../market.js";
@@ -7,9 +7,24 @@ import { findItems, resolveItem } from "../../src/modules/market/search.js";
 
 const MAX_PLATINUM = 900_000;
 const MAX_POSITIVE_STATS = 3;
-const SOURCE_NOTE = "Reference data: warframe.market public API · not affiliated with warframe.market";
-const ALERTS_NOTE = "Listing alerts are not available yet. warframe.market's public v2 API does not provide riven auction listings, so ORDIS cannot match listings to your entries. Your entries are saved and will be used once a listing source is available.";
+const SOURCE_NOTE = "Reference data: riven.market and rivens.wf public listings · not affiliated with either site or Digital Extremes";
+const ALERTS_NOTE = "Checks the live riven.market contract board against each saved entry right now. ORDIS does not send background messages for these entries yet.";
 const PRIVATE = new Set(["track", "list", "untrack", "alerts"]);
+
+function auctionStats(auction) {
+  return (auction.attributes ?? [])
+    .map(attribute => `${attribute.positive ? "+" : "-"}${String(attribute.name || attribute.slug || "").replace(/_/g, " ")} ${attribute.value}${attribute.grade ? ` (${attribute.grade})` : ""}`)
+    .join(" · ");
+}
+
+function matchesWatch(auction, watch) {
+  const sameWeapon = auction.weaponSlug === watch.weaponSlug
+    || String(auction.name || "").toLowerCase() === String(watch.weaponName || "").toLowerCase();
+  if (!sameWeapon) return false;
+  if (watch.maxPrice && auction.price > watch.maxPrice) return false;
+  const positives = new Set((auction.attributes ?? []).filter(attribute => attribute.positive).map(attribute => String(attribute.name || attribute.slug || "").toLowerCase()));
+  return (watch.positive ?? []).every(stat => positives.has(String(stat.name || stat.slug || "").toLowerCase()));
+}
 
 function truncate(text, max = 1024) {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
@@ -88,7 +103,7 @@ const rivenCommand = {
       },
       { type: 1, name: "list", description: "List your tracked rivens (only you can see it).", options: [] },
       { type: 1, name: "untrack", description: "Remove a tracked riven by its ID.", options: [int("id", "ID shown by /riven list.", { required: true, min: 1 })] },
-      { type: 1, name: "alerts", description: "Check whether listing alerts are available.", options: [] }
+      { type: 1, name: "alerts", description: "Check live riven auctions against your tracked entries.", options: [] }
     ]
   }),
   module: "riven",
@@ -160,13 +175,46 @@ const rivenCommand = {
         };
       }
 
-      const count = (await getRivenWatches(env.ORDIS_KV, userId)).length;
+      const watches = await getRivenWatches(env.ORDIS_KV, userId);
+      const count = watches.length;
+      if (watches.length === 0) {
+        return { embeds: [ordisEmbed({ title: "RIVEN // LIVE CHECK", description: "You are not tracking any rivens. Use /riven track to add one." })] };
+      }
+
+      const matchesByEntry = [];
+      let checked = 0;
+      let failed = 0;
+      for (const watch of watches) {
+        checked += 1;
+        let auctions;
+        try {
+          auctions = await market.rivenAuctions(watch.weaponSlug);
+        } catch {
+          failed += 1;
+          continue;
+        }
+        const matches = auctions.filter(auction => matchesWatch(auction, watch)).sort((a, b) => a.price - b.price).slice(0, 3);
+        if (matches.length === 0) continue;
+        matchesByEntry.push({
+          name: `#${watch.id} ${truncate(watch.weaponName, 80)}`,
+          value: truncate(matches.map(auction =>
+            `**${auction.price}p** · ${auction.seller?.name ?? "Unknown"} (${auction.seller?.status ?? "unknown"})\n${auctionStats(auction)}${auction.note ? `\n${truncate(auction.note, 120)}` : ""}`
+          ).join("\n\n"), 1024),
+          inline: false
+        });
+      }
+
       return {
         embeds: [ordisEmbed({
-          title: "RIVEN // ALERT STATUS",
-          description: ALERTS_NOTE,
-          colour: WARNING_COLOUR,
-          fields: [{ name: "YOUR ENTRIES", value: String(count), inline: true }]
+          title: "RIVEN // LIVE CHECK",
+          description: matchesByEntry.length > 0
+            ? `Found live listings for ${matchesByEntry.length} of your ${count} tracked entries. Sorted by lowest price.`
+            : `No live listings matched your ${count} tracked ${count === 1 ? "entry" : "entries"} right now.`,
+          fields: [
+            ...matchesByEntry,
+            { name: "CHECKED", value: `${checked}/${count} entries${failed ? ` · ${failed} unavailable` : ""}`, inline: true },
+            { name: "SOURCE", value: "Live riven.market contract board at the moment you ran this command.", inline: false }
+          ]
         })]
       };
     } catch (error) {

@@ -3,6 +3,7 @@ export const MARKET_ASSETS = "https://warframe.market/static/assets/";
 export const ITEMS_TTL_MS = 6 * 60 * 60 * 1000;
 export const ITEM_TTL_MS = 60 * 60 * 1000;
 export const TOP_ORDERS_TTL_MS = 60 * 1000;
+export const RECENT_ORDERS_TTL_MS = 60 * 1000;
 const MIN_INTERVAL_MS = 350;
 
 export class MarketUnavailableError extends Error {
@@ -207,6 +208,31 @@ export function createMarketClient({
       return cached(`top:${slug}`, TOP_ORDERS_TTL_MS, async () => {
         const data = await request(`/orders/item/${encodeURIComponent(slug)}/top`);
         return { sell: (data.sell ?? []).map(toOrder), buy: (data.buy ?? []).map(toOrder) };
+      });
+    },
+
+    recentOrders() {
+      return cached("recent", RECENT_ORDERS_TTL_MS, async () => {
+        const data = await request("/orders/recent");
+        return (Array.isArray(data) ? data : [])
+          .filter(order => order && order.visible !== false)
+          .map(order => ({
+            id: order.id,
+            type: order.type,
+            platinum: order.platinum,
+            quantity: order.quantity,
+            perTrade: order.perTrade ?? null,
+            rank: order.rank ?? null,
+            visible: order.visible,
+            createdAt: order.createdAt,
+            itemId: order.itemId,
+            user: {
+              ingameName: order.user?.ingameName ?? "Unknown",
+              status: order.user?.status ?? "unknown",
+              platform: order.user?.platform ?? null
+            }
+          }))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       });
     }
   };
