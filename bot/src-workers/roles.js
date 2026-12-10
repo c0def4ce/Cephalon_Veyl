@@ -62,15 +62,21 @@ export async function handleReaction(env, data, added) {
   if (!entry) return;
   if (added) {
     await grantRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
+    const rolesToReplace = new Set(
+      (Array.isArray(entry.replaceRoleIds) ? entry.replaceRoleIds : [])
+        .map(roleId => String(roleId))
+        .filter(roleId => roleId !== String(entry.roleId))
+    );
     if (entry.replaceRoles === true) {
-      const siblingRoleIds = [...new Set(Object.entries(map)
-        .filter(([siblingKey, sibling]) => siblingKey !== key && sibling.roleId !== entry.roleId)
-        .map(([, sibling]) => sibling.roleId)
-        .filter(Boolean))];
-      await Promise.all(siblingRoleIds.map(roleId =>
-        revokeRole(env, data.guild_id, data.user_id, roleId, "ORDIS exclusive reaction role")
-      ));
+      for (const [siblingKey, sibling] of Object.entries(map)) {
+        if (siblingKey !== key && sibling.roleId && sibling.roleId !== entry.roleId) {
+          rolesToReplace.add(String(sibling.roleId));
+        }
+      }
     }
+    await Promise.all([...rolesToReplace].map(roleId =>
+      revokeRole(env, data.guild_id, data.user_id, roleId, "ORDIS exclusive reaction role")
+    ));
   }
   else await revokeRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
 }

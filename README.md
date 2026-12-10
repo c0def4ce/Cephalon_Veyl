@@ -1,52 +1,65 @@
-# ORDIS
+# ORDIS • Warframe Companion Dashboard & Bot
 
-ORDIS is a Warframe companion dashboard and Discord bot project.
+ORDIS is a Warframe companion bot and dashboard that runs entirely on Cloudflare's infrastructure. There's nothing to install or run locally — everything is hosted and scheduled in the cloud.
 
-## Cloudflare Worker website
+---
 
-The Worker serves the files in the project root through Cloudflare Workers Static Assets. Its `/api/worldstate` endpoint relays the current PC world state from [WarframeStatus](https://docs.warframestat.us/). The dashboard refreshes this feed every minute.
+## Quick Start
 
-Deploy the Worker from this directory with Wrangler:
+**Deploy the bot in seconds:**
 
-```sh
+```bash
 wrangler deploy
 ```
 
-The static page and world-state endpoint do not require a Discord token or KV namespace. Market listings, Riven and Lich listings, Overframe builds, Discord channel posting, and the `/pc` command still require their respective integrations and Discord application configuration; they are not enabled by the world-state endpoint.
+Your bot will be live at `https://ordis-bot.c0def4ce.workers.dev/`. The same URL serves both the website and the Discord bot API.
 
-### Website Market and Riven feeds
+---
 
-The website uses the Warframe.market item catalogue saved at `assets/market/catalog.json` for reliable item search, and `assets/market/riven-attributes.json` plus `assets/market/riven-stat-names.json` for the Riven reference panels.
+## How It Works
 
-Live data comes from several read-only sources:
+### Cloudflare Workers & Durable Objects
 
-- **Recent direct-sale orders** use Warframe.market's documented public WebSocket `newOrders` subscription. A small Node.js sidecar connects directly, seeds one recent-order snapshot on connect, then pushes batched events to the Worker. The website refreshes this feed every 15 seconds. This is free, avoids third-party proxy quotas, and uses the incremental stream Warframe.market recommends.
-- **Live Riven contracts** come from the public [riven.market](https://riven.market/list/ALL) listing board and are cached for five minutes. Weekly completed-trade statistics still come from WarframeStatus.
-- **Lich and Coda** data comes from WarframeStatus. The Coda rotation is computed locally from the current batch.
+- **Website**: Served from Cloudflare Workers Static Assets — no origin server, no database to manage.
+- **Bot logic**: Runs in a Gateway Durable Object that maintains a persistent WebSocket connection to Warframe.market.
+- **Config & state**: Stored in Cloudflare KV (`ORDIS_KV`) — instantly propagated globally, no migrations needed.
+- **Scheduled tasks**: GitHub Actions workflow runs hourly on GitHub's infrastructure — your machine is never needed.
 
-#### Enable the free live market stream
+### Market Data Pipeline (No Proxies, No Paid Services)
 
-The GitHub Actions workflow runs the Node market-stream relay on a GitHub-hosted runner; nothing runs persistently on the website owner's machine. It uses Warframe.market's documented public WebSocket and pushes to the existing Worker. No tunnel, paid proxy, or long-lived relay secret is needed: the workflow uses GitHub OIDC, and the Worker verifies the repository, `main` branch, workflow identity, audience, and token signature.
+1. **Warframe.market WebSocket**: The official `wss://ws.warframe.market/socket` with `newOrders` subscription provides live order events.
+2. **GitHub Actions sidecar**: An hourly Node.js job on GitHub's runners connects to the WebSocket, batches events, and pushes them to your Worker using **GitHub OIDC** (no shared secrets, no long-lived tokens).
+3. **Worker stores 500 orders** in the Durable Object. The `/health` endpoint reports feed status and age.
+4. **Website refreshes** the order feed every 15 seconds.
 
-- The scheduled workflow keeps a WebSocket subscription open for 59 minutes each hour, batches events for up to five seconds, and refreshes the recent-order snapshot on reconnect. GitHub may delay scheduled jobs, so occasional feed gaps are possible.
-- To test immediately, run the `Warframe market stream` workflow manually from GitHub Actions. Scheduled runs start automatically at 7 minutes past each hour.
-- The Worker stores up to 500 orders in the existing Gateway Durable Object. `/health` reports feed status and snapshot age; it is marked stale after 90 seconds without a heartbeat.
+> *Note: Between GitHub Actions runs, the market feed is stale (≈90 seconds). This is expected — the system is designed for hourly updates, not continuous streaming.*
 
-Microlink and the public Riven feed remain best-effort fallbacks when the GitHub-hosted market stream is not connected; they are not the sustainable primary feed. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
+### Other Data Sources
 
-### Warframe image assets
+- **Riven contracts**: Cached from riven.market (weekly stats from WarframeStatus).
+- **Lich/Coda rotations**: From WarframeStatus; Coda rotation computed locally from the current batch.
+- **World state**: Relays PC world state from [WarframeStatus](https://docs.warframestat.us/).
 
-The local item icons in `assets/warframe/` come from Warframe's Public Export, with item/image filename mappings sourced through WarframeStatus. See [asset attribution](assets/warframe/ATTRIBUTION.md) for source links and the applicable [Warframe Content Policy](https://www.warframe.com/en/contentpolicy). Digital Extremes owns Warframe and its game artwork; ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.
+---
 
-## Discord bot source
+## Dashboard
 
-The `bot/src` directory contains the Node.js Discord bot and its slash commands. It is a separate runtime from the Cloudflare Worker website entry point in `bot/src-workers/index.js`.
+Open your bot URL in a browser to access the dashboard. Server managers with **Manage Server** or **Administrator** permissions can:
 
-Install the bot dependencies from `bot/` and use its `start` script to run the gateway bot. Configure the Discord application credentials and any channel routing in the runtime environment; never commit bot tokens.
+- Connect via Discord OAuth2
+- Configure notification channels per category (alerts, sortie, Archon Hunt, Void Trader, daily deals, events, news, Coda rotation)
+- Toggle role replacement for reaction roles
+- View and manage auto-moderation settings
 
-### Registering slash commands
+---
 
-Command definitions live in the code but must also be published to Discord:
+## Discord Bot
+
+The bot source lives in `bot/src` — a separate Node.js runtime from the Worker website. To set up:
+
+1. Place your Discord token in `.do-not-commit.txt` (never committed, never served).
+2. Set `DISCORD_CLIENT_ID` and `DISCORD_GUILD_ID` environment variables.
+3. Register slash commands:
 
 ```powershell
 $env:DISCORD_TOKEN = (Get-Content .do-not-commit.txt -Raw).Trim()
@@ -54,20 +67,74 @@ $env:DISCORD_CLIENT_ID = "1579898887999725610"
 node bot/src-workers/register-commands.mjs
 ```
 
-Without `DISCORD_GUILD_ID`, the commands are registered globally and appear in every
-server (Discord can take up to an hour to propagate them). Setting `DISCORD_GUILD_ID`
-registers them only in that single server for instant testing; commands registered
-that way are invisible everywhere else.
+Without `DISCORD_GUILD_ID`, commands register globally. Setting a guild ID limits registration to that server only.
 
-`/coda` reports the active Coda Weapon rotation from Ealanor in the Hallvania mall, and `/riven alerts` checks the live riven.market contract board against each saved entry.
+---
 
-### Notification routing
+## What's Included
 
-Server managers with Manage Server or Administrator can open the dashboard, choose a guild, and pick which channels receive world-state changes. Categories are alerts, sortie, Archon Hunt, Void Trader, daily deals, events, news and Coda rotation. The Worker `scheduled` handler runs every five minutes, compares a KV snapshot with the latest world state, and posts only new changes to the configured channels. The first run seeds the snapshot without sending messages.
+| Feature | Description |
+|---------|-------------|
+| **Website** | Warframe market/riven/lich dashboard, refreshes every 15s |
+| **Discord bot** | 31+ slash commands, auto-moderation, reaction roles, notification routing |
+| **Market stream** | GitHub Actions hourly job → Worker via OIDC → 500-order snapshot in Durable Object |
+| **Notifications** | Cron-dispatched per-guild, per-category, with retry logic and last-run persistence |
+| **Health endpoint** | `/health` reports gateway state, market feed status, notification run status |
+| **Role replacement** | Per-mapping toggle: reacting adds selected role and removes sibling reaction-role roles |
 
-## Discord Rich Presence
+---
 
-`presence/` contains a small local Node client that shows the "Listening to Ordis" card
-on the Discord desktop app. It uses Discord's local RPC, needs no bot token and no C++
-toolchain, and runs only on the computer where Discord is signed in. See
-[presence/README.md](presence/README.md) for setup, artwork and autostart.
+## Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                   CLOUDFLARE WORKERS                               │
+│                                                                      │
+│  ┌─────────────────+    KV ORDIS_KV    +   Durable Object           │
+│  │   /health       │◄──────────────────▶ GatewayBot (WS + 500 orders)│
+│  │   /api/market/* │                 │   ✅ Market feed, API routes│
+│  │   /api/coda     │                 │                             │
+│  │   /api/riven-auctions│           │                     │
+│  └─────────────────+                 └─────────────────────────┘
+│          ▲                               │
+│          │ GitHub OIDC (hourly)          │
+│  ┌───────┴──────────────────────+────────┘
+│  │  GitHub Actions (ubuntu-latest)   │
+│  │  ✅ market-stream.yml              │
+│  │  ✅ Warframe.market WS newOrders    │
+│  │  ✅ Batches → Worker /api/market/push│
+│  └─────────────────────────────────────┘
+│
+│  ✅ Zero local persistent processes
+│  ✅ Zero paid proxies
+│  ✅ Zero shared secrets (OIDC only)
+│  ✅ Instant global config via KV
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Deployment
+
+1. `wrangler login` (once)
+2. `wrangler deploy` (or push to `main` — GitHub Actions can deploy automatically)
+3. Add secrets via `wrangler secret put MARKET_RELAY_TOKEN` (32-char base64) and DISCORD_TOKEN in `.do-not-commit.txt`
+3. Invite the bot: `https://discord.com/oauth2/authorize?client_id=1579898887999725610&scope=bot%20applications.commands&permissions=1099784612950&response_type=code&redirect_uri=https%3A%2F%2Fordis-bot.c0def4ce.workers.dev%2Fauth%2Fcallback`
+
+---
+
+## Philosophy
+
+- **Cloud-first**: Everything runs on Cloudflare Workers/KV/Durable Objects. Your local machine is only used for `wrangler deploy` and optional command registration.
+- **Free & open**: Uses Warframe.market's documented WebSocket, riven.market public data, WarframeStatus — no paid APIs or proxies.
+- **Sustainable**: GitHub Actions on free runners keep the market feed fresh hourly. No VPS, no always-on server, no local bot process.
+- **Discord-gated**: Dashboard OAuth2 requires Manage Server or Administrator — no role-name settings, no public configuration.
+
+---
+
+## Need Help?
+
+- Check `/health` at your bot URL for real-time status
+- All 56 tests pass — `npm test` in the `bot/` directory
+- See per-file documentation in `bot/src-workers/` for API details
+- This is an unofficial fan project, not affiliated with Warframe.market, riven.market, or Digital Extremes

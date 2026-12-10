@@ -367,7 +367,8 @@ async function listReactionRoles(env, guildId) {
           channelId: entry.channelId,
           emoji,
           roleId: entry.roleId,
-          replaceRoles: entry.replaceRoles === true
+          replaceRoles: entry.replaceRoles === true,
+          replaceRoleIds: Array.isArray(entry.replaceRoleIds) ? entry.replaceRoleIds : []
         });
       }
     }
@@ -429,6 +430,15 @@ async function apiReactionRolesWrite(request, env, guildId) {
   if (!role || role.managed || roleId === guildId || role.position >= botTop) {
     return json({ error: "ORDIS cannot give that role." }, 400);
   }
+  const replaceRoleIds = [...new Set((Array.isArray(body.replaceRoleIds) ? body.replaceRoleIds : [])
+    .map(String)
+    .filter(id => id !== roleId))];
+  for (const replaceRoleId of replaceRoleIds) {
+    const replaceRole = roles.get(replaceRoleId);
+    if (!replaceRole || replaceRole.managed || replaceRoleId === guildId || replaceRole.position >= botTop) {
+      return json({ error: "ORDIS cannot remove one of the selected replacement roles." }, 400);
+    }
+  }
   const message = await discordOrNull(env, "GET", `/channels/${channelId}/messages/${messageId}`);
   if (!message) return json({ error: "That message was not found in the chosen channel." }, 400);
 
@@ -441,7 +451,8 @@ async function apiReactionRolesWrite(request, env, guildId) {
   await setReactionRole(env.ORDIS_KV, guildId, messageId, emojiKey(emoji), {
     roleId,
     channelId,
-    replaceRoles: body.replaceRoles === true
+    replaceRoles: body.replaceRoles === true,
+    replaceRoleIds
   });
   return json({ ok: true });
 }
@@ -917,7 +928,7 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
 
     var panel = el("div", undefined, "panel");
     panel.appendChild(el("h3", "Reaction roles"));
-    panel.appendChild(el("p", "Members who react with the emoji on the message are given the role. Removing the reaction takes it away. Replacement is set per mapping and removes the other reaction-role roles on the same message when this reaction is added.", "muted"));
+    panel.appendChild(el("p", "Members who react with the emoji on the message are given the role. Removing the reaction takes it away. Enable replacement to remove sibling menu roles and/or select specific roles to remove.", "muted"));
 
     var list = el("div");
     panel.appendChild(list);
@@ -934,7 +945,10 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         }
         res.body.reactionRoles.forEach(function (rr) {
           var row = el("div", undefined, "row");
-          var label = el("span", rr.emoji + " on message " + rr.messageId + " (#" + (channelNames[rr.channelId] || "unknown") + ") gives " + (roleNames[rr.roleId] || "a deleted role") + (rr.replaceRoles ? " · replaces other menu roles" : ""));
+          var replacedNames = (rr.replaceRoleIds || []).map(function (roleId) { return roleNames[roleId] || "deleted role"; });
+          var replacementLabel = rr.replaceRoles ? " · replaces menu roles" : "";
+          if (replacedNames.length) replacementLabel += " · removes " + replacedNames.join(", ");
+          var label = el("span", rr.emoji + " on message " + rr.messageId + " (#" + (channelNames[rr.channelId] || "unknown") + ") gives " + (roleNames[rr.roleId] || "a deleted role") + replacementLabel);
           row.appendChild(label);
           var replace = el("button", rr.replaceRoles ? "Allow multiple" : "Replace roles", "secondary");
           replace.addEventListener("click", function () {
@@ -977,7 +991,16 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var replaceInput = document.createElement("input");
     replaceInput.type = "checkbox";
     replaceLine.appendChild(replaceInput);
-    replaceLine.appendChild(document.createTextNode("Replace other roles from this message when this reaction is added"));
+    replaceLine.appendChild(document.createTextNode("Remove roles from other reactions on this message"));
+    var replaceRoleLabel = el("label", "Also remove these roles when this reaction is added");
+    replaceRoleLabel.style.marginTop = "12px";
+    var replaceRoleSelect = document.createElement("select");
+    replaceRoleSelect.multiple = true;
+    replaceRoleSelect.size = Math.min(5, Math.max(2, data.roles.length));
+    data.roles.forEach(function (role) {
+      replaceRoleSelect.appendChild(new Option(role.name, role.id));
+    });
+    replaceRoleSelect.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
     var status = el("p", "", "muted");
     var add = el("button", "Add reaction role");
     add.addEventListener("click", function () {
@@ -991,7 +1014,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
           messageId: messageInput.value.trim(),
           emoji: emojiInput.value.trim(),
           roleId: roleSelect.value,
-          replaceRoles: replaceInput.checked
+          replaceRoles: replaceInput.checked,
+          replaceRoleIds: Array.from(replaceRoleSelect.selectedOptions).map(function (option) { return option.value; })
         })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
@@ -1008,6 +1032,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
       form.appendChild(node);
     });
     form.appendChild(replaceLine);
+    form.appendChild(replaceRoleLabel);
+    form.appendChild(replaceRoleSelect);
     form.appendChild(add);
     form.lastChild.style.marginTop = "12px";
     form.appendChild(status);
