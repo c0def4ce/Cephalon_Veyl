@@ -78,6 +78,80 @@ function matchesBearerToken(request, expected) {
   return mismatch === 0;
 }
 
+let githubOidcJwks = null;
+let githubOidcJwksFetchedAt = 0;
+const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
+const GITHUB_OIDC_AUDIENCE = "https://ordis-bot.c0def4ce.workers.dev/api/market/push";
+const GITHUB_MARKET_WORKFLOW = "c0def4ce/Ordis/.github/workflows/market-stream.yml@refs/heads/main";
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+}
+
+function decodeJwtPart(value) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
+}
+
+async function githubActionsTokenIsValid(token) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return false;
+
+  let header;
+  let claims;
+  try {
+    header = decodeJwtPart(parts[0]);
+    claims = decodeJwtPart(parts[1]);
+  } catch {
+    return false;
+  }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (header.alg !== "RS256" || typeof header.kid !== "string") return false;
+  if (claims.iss !== GITHUB_OIDC_ISSUER || !audiences.includes(GITHUB_OIDC_AUDIENCE)) return false;
+  if (claims.repository !== "c0def4ce/Ordis" || claims.ref !== "refs/heads/main") return false;
+  if (claims.sub !== "repo:c0def4ce/Ordis:ref:refs/heads/main" || claims.ref_type !== "branch") return false;
+  if (claims.workflow_ref !== GITHUB_MARKET_WORKFLOW) return false;
+  if (!["schedule", "workflow_dispatch"].includes(claims.event_name)) return false;
+  if (!Number.isFinite(claims.exp) || claims.exp <= nowSeconds) return false;
+  if (!Number.isFinite(claims.iat) || claims.iat < nowSeconds - 600 || claims.iat > nowSeconds + 30) return false;
+  if (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > nowSeconds + 30)) return false;
+
+  try {
+    if (!githubOidcJwks || Date.now() - githubOidcJwksFetchedAt > 60 * 60 * 1000) {
+      const response = await fetch(`${GITHUB_OIDC_ISSUER}/.well-known/jwks`, {
+        headers: { Accept: "application/json" },
+        cf: { cacheTtl: 3600, cacheEverything: true },
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (!response.ok) return false;
+      const body = await response.json();
+      if (!Array.isArray(body.keys)) return false;
+      githubOidcJwks = body.keys;
+      githubOidcJwksFetchedAt = Date.now();
+    }
+
+    const jwk = githubOidcJwks.find(key => key.kid === header.kid && key.kty === "RSA");
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    return crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      decodeBase64Url(parts[2]),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -161,8 +235,10 @@ export default {
 
     if (url.pathname === "/api/market/push") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
-      if (!env.MARKET_RELAY_TOKEN) return json({ error: "Market push is not configured" }, 503);
-      if (!matchesBearerToken(request, env.MARKET_RELAY_TOKEN)) return json({ error: "Unauthorized" }, 401);
+      const authorizedBySecret = env.MARKET_RELAY_TOKEN && matchesBearerToken(request, env.MARKET_RELAY_TOKEN);
+      const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+      const authorizedByGithub = !authorizedBySecret && await githubActionsTokenIsValid(token);
+      if (!authorizedBySecret && !authorizedByGithub) return json({ error: "Unauthorized" }, 401);
       const contentLength = Number(request.headers.get("Content-Length") || 0);
       if (contentLength > 512_000) return json({ error: "Payload is too large" }, 413);
 

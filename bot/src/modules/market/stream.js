@@ -11,6 +11,7 @@ export function startMarketStream({
   market,
   pushUrl,
   pushToken,
+  getPushToken,
   fetchImpl = fetch,
   WebSocketImpl = WebSocket,
   logger,
@@ -34,9 +35,10 @@ export function startMarketStream({
   let pendingConnected = null;
   let socketSequence = 0;
   let heartbeatTimer = null;
+  const canPush = Boolean(pushUrl && (pushToken || getPushToken));
 
   function scheduleFlush(delay = PUSH_BATCH_MS) {
-    if (!pushUrl || !pushToken || flushTimer || stopped) return;
+    if (!canPush || flushTimer || stopped) return;
     flushTimer = setTimeout(() => {
       flushTimer = null;
       void flush();
@@ -57,7 +59,7 @@ export function startMarketStream({
       const response = await fetchImpl(pushUrl, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${pushToken}`,
+          Authorization: `Bearer ${pushToken || await getPushToken()}`,
           Accept: "application/json",
           "Content-Type": "application/json",
           "User-Agent": "ORDIS-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)"
@@ -199,7 +201,7 @@ export function startMarketStream({
     });
   }
 
-  if (pushUrl && pushToken) {
+  if (canPush) {
     heartbeatTimer = setInterval(() => {
       pendingConnected = state.connected;
       scheduleFlush(0);
@@ -215,7 +217,7 @@ export function startMarketStream({
     status() {
       return {
         ...state,
-        configured: Boolean(pushUrl && pushToken),
+        configured: canPush,
         connected: state.connected
       };
     },

@@ -26,32 +26,13 @@ Live data comes from several read-only sources:
 
 #### Enable the free live market stream
 
-The market-stream sidecar must stay running to maintain the WebSocket connection. It does not log in to Discord and needs no public tunnel or paid proxy; it pushes outbound to the existing Worker.
+The GitHub Actions workflow runs the Node market-stream relay on a GitHub-hosted runner; nothing runs persistently on the website owner's machine. It uses Warframe.market's documented public WebSocket and pushes to the existing Worker. No tunnel, paid proxy, or long-lived relay secret is needed: the workflow uses GitHub OIDC, and the Worker verifies the repository, `main` branch, workflow identity, audience, and token signature.
 
-- Generate and store one random secret locally (the file is ignored by Git and excluded from Worker assets), then configure the same value as a Worker secret:
+- The scheduled workflow keeps a WebSocket subscription open for 59 minutes each hour, batches events for up to five seconds, and refreshes the recent-order snapshot on reconnect. GitHub may delay scheduled jobs, so occasional feed gaps are possible.
+- To test immediately, run the `Warframe market stream` workflow manually from GitHub Actions. Scheduled runs start automatically at 7 minutes past each hour.
+- The Worker stores up to 500 orders in the existing Gateway Durable Object. `/health` reports feed status and snapshot age; it is marked stale after 90 seconds without a heartbeat.
 
-  ```powershell
-  $bytes = [byte[]]::new(32)
-  [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-  [IO.File]::WriteAllText(".do-not-commit-market.txt", [Convert]::ToBase64String($bytes))
-  $token = (Get-Content .do-not-commit-market.txt -Raw).Trim()
-  $env:MARKET_RELAY_TOKEN = $token
-  $token | npx wrangler secret put MARKET_RELAY_TOKEN
-  ```
-
-- From the repository root, start the sidecar on an always-on Node.js 22.13+ host after setting `MARKET_RELAY_TOKEN` in that process's environment:
-
-  ```powershell
-  $env:MARKET_RELAY_TOKEN = (Get-Content .do-not-commit-market.txt -Raw).Trim()
-  npm run market:stream --prefix bot
-  ```
-
-- `MARKET_PUSH_URL` is optional; it defaults to `https://ordis-bot.c0def4ce.workers.dev/api/market/push`.
-- The sidecar batches WebSocket events for up to five seconds, sends a connection heartbeat once a minute, and uses the public HTTP recent-orders endpoint only for initial/reconnect snapshots.
-- The Worker stores a bounded 500-order snapshot in the existing Gateway Durable Object, avoiding a KV write for every update. `/health` reports `marketFeed.connected`, the snapshot time, and the cached order count; the connection is considered stale after 90 seconds without a heartbeat. If the sidecar disconnects, it reconnects with backoff and refreshes the snapshot.
-- `MARKET_RELAY_HOST=127.0.0.1` and `MARKET_RELAY_PORT=8788` keep the optional local read-only relay private. Do not expose that port directly to the public internet.
-
-Microlink and the public Riven feed remain best-effort fallbacks when the Node stream is not connected; they are not the sustainable primary feed. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
+Microlink and the public Riven feed remain best-effort fallbacks when the GitHub-hosted market stream is not connected; they are not the sustainable primary feed. ORDIS is an unofficial fan project and is not affiliated with Warframe.market, riven.market or Digital Extremes.
 
 ### Warframe image assets
 

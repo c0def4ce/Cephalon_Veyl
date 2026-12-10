@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import worker from "../src-workers/index.js";
 import { GatewayBot } from "../src-workers/gateway.js";
 
@@ -31,13 +32,13 @@ function makeEnv(token = TOKEN) {
   };
 }
 
-test("market push requires a configured bearer token", async () => {
+test("market push requires a valid bearer credential", async () => {
   const { env } = makeEnv("");
   const response = await worker.fetch(new Request("https://ordis.test/api/market/push", {
     method: "POST",
     body: JSON.stringify({ orders: [] })
   }), env, {});
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 401);
 });
 
 test("market push validates auth and sends a sanitized batch to the durable market feed", async () => {
@@ -94,4 +95,54 @@ test("market push endpoint rejects malformed batches at the durable feed", async
     body: JSON.stringify({ orders: "not-an-array" })
   }));
   assert.equal(response.status, 400);
+});
+
+test("market push accepts a signed GitHub Actions OIDC token for the main-branch workflow", async () => {
+  const keyPair = await webcrypto.subtle.generateKey({
+    name: "RSASSA-PKCS1-v1_5",
+    modulusLength: 2048,
+    publicExponent: Uint8Array.of(1, 0, 1),
+    hash: "SHA-256"
+  }, true, ["sign", "verify"]);
+  const jwk = await webcrypto.subtle.exportKey("jwk", keyPair.publicKey);
+  jwk.kid = "market-stream-test-key";
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "RS256", typ: "JWT", kid: jwk.kid });
+  const claims = encode({
+    iss: "https://token.actions.githubusercontent.com",
+    aud: "https://ordis-bot.c0def4ce.workers.dev/api/market/push",
+    repository: "c0def4ce/Ordis",
+    ref: "refs/heads/main",
+    ref_type: "branch",
+    sub: "repo:c0def4ce/Ordis:ref:refs/heads/main",
+    workflow_ref: "c0def4ce/Ordis/.github/workflows/market-stream.yml@refs/heads/main",
+    event_name: "schedule",
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 300
+  });
+  const signingInput = `${header}.${claims}`;
+  const signature = await webcrypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    keyPair.privateKey,
+    new TextEncoder().encode(signingInput)
+  );
+  const jwt = `${signingInput}.${Buffer.from(signature).toString("base64url")}`;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+
+  try {
+    const { env } = makeEnv("");
+    const response = await worker.fetch(new Request("https://ordis.test/api/market/push", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ orders: [], connected: true })
+    }), env, {});
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).connected, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
