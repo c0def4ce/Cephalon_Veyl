@@ -15,8 +15,8 @@ export const NOTIFY_CATEGORIES = Object.freeze({
 });
 
 const STATE_KEY = "notify:state";
+export const LAST_RUN_KEY = "notify:last-run";
 const STATE_KEY_LIMIT = 60;
-const MAX_ITEMS_PER_CATEGORY = 3;
 const MAX_MESSAGES_PER_RUN = 20;
 const SETTINGS_PREFIX = "settings:";
 
@@ -157,54 +157,120 @@ async function writeState(env, state) {
   await env.ORDIS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
-export async function dispatchNotifications(env, now = Date.now()) {
+async function writeLastRun(env, report) {
+  try {
+    await env.ORDIS_KV.put(LAST_RUN_KEY, JSON.stringify(report), { expirationTtl: 30 * 24 * 60 * 60 });
+  } catch (error) {
+    console.error("notification diagnostic write failed", error);
+  }
+}
+
+export async function dispatchNotifications(
+  env,
+  now = Date.now(),
+  { fetchWorldStateImpl = fetchWorldState, discordImpl = discord } = {}
+) {
   let data;
   try {
-    data = await fetchWorldState();
+    data = await fetchWorldStateImpl();
   } catch (error) {
     console.error("notification world-state fetch failed", error);
-    return { sent: 0, error: "world-state unavailable" };
+    const report = {
+      lastRunAt: new Date(now).toISOString(),
+      worldState: "unavailable",
+      sent: 0,
+      failed: 0,
+      pending: 0,
+      guilds: 0,
+      error: String(error?.message ?? error).slice(0, 180)
+    };
+    await writeLastRun(env, report);
+    return report;
   }
 
   const items = buildItems(data, now);
   const previous = await readState(env);
+  const targets = await listGuildTargets(env);
   const state = { categories: {}, seededAt: previous?.seededAt ?? new Date(now).toISOString() };
 
-  for (const [category, list] of items) {
-    const seen = new Set(previous?.categories?.[category] ?? []);
-    const fresh = list.filter(item => !seen.has(item.key));
-    for (const item of list) seen.add(item.key);
-    state.categories[category] = [...seen].slice(-STATE_KEY_LIMIT);
-    items.set(category, previous ? fresh.slice(0, MAX_ITEMS_PER_CATEGORY) : []);
-  }
-
   if (!previous) {
+    for (const [category, list] of items) state.categories[category] = list.map(item => item.key).slice(-STATE_KEY_LIMIT);
     await writeState(env, state);
-    return { sent: 0, seeded: true };
+    const report = {
+      lastRunAt: new Date(now).toISOString(),
+      worldState: "ok",
+      sent: 0,
+      failed: 0,
+      pending: 0,
+      guilds: targets.length,
+      seeded: true
+    };
+    await writeLastRun(env, report);
+    return report;
   }
 
-  const targets = await listGuildTargets(env);
   let sent = 0;
-  if (targets.length > 0) {
-    outer: for (const [category, fresh] of items) {
-      if (fresh.length === 0) continue;
-      const routed = targets.filter(target => target.channels[category]);
-      for (const item of fresh) {
-        for (const target of routed) {
-          if (sent >= MAX_MESSAGES_PER_RUN) break outer;
-          try {
-            await discord(env, "POST", `/channels/${target.channels[category]}/messages`, {
-              body: { allowed_mentions: { parse: [] }, embeds: [item.embed] }
-            });
-            sent += 1;
-          } catch (error) {
-            console.error(`notification delivery failed for guild ${target.guildId} category ${category}`, error);
-          }
+  let failed = 0;
+  let pending = 0;
+  const freshByCategory = {};
+  const routedByCategory = {};
+
+  for (const [category, list] of items) {
+    const seen = new Set(previous.categories?.[category] ?? []);
+    const fresh = list.filter(item => !seen.has(item.key));
+    const routed = targets.filter(target => target.channels[category]);
+    freshByCategory[category] = fresh.length;
+    routedByCategory[category] = routed.length;
+
+    if (routed.length === 0) {
+      for (const item of list) seen.add(item.key);
+      state.categories[category] = [...seen].slice(-STATE_KEY_LIMIT);
+      continue;
+    }
+
+    for (let index = 0; index < fresh.length; index += 1) {
+      const item = fresh[index];
+      if (sent >= MAX_MESSAGES_PER_RUN) {
+        pending += fresh.length - index;
+        break;
+      }
+
+      let deliveredToAll = true;
+      for (const target of routed) {
+        if (sent >= MAX_MESSAGES_PER_RUN) {
+          deliveredToAll = false;
+          break;
+        }
+        try {
+          await discordImpl(env, "POST", `/channels/${target.channels[category]}/messages`, {
+            body: { allowed_mentions: { parse: [] }, embeds: [item.embed] }
+          });
+          sent += 1;
+        } catch (error) {
+          failed += 1;
+          deliveredToAll = false;
+          console.error(`notification delivery failed for guild ${target.guildId} category ${category}`, error);
         }
       }
+
+      if (deliveredToAll) seen.add(item.key);
+      else pending += 1;
     }
+
+    state.categories[category] = [...seen].slice(-STATE_KEY_LIMIT);
   }
 
   await writeState(env, state);
-  return { sent, guilds: targets.length };
+  const report = {
+    lastRunAt: new Date(now).toISOString(),
+    worldState: "ok",
+    sent,
+    failed,
+    pending,
+    guilds: targets.length,
+    freshByCategory,
+    routedByCategory
+  };
+  await writeLastRun(env, report);
+  return report;
 }

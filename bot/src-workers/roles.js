@@ -57,8 +57,20 @@ export async function handleMemberJoin(env, data) {
 export async function handleReaction(env, data, added) {
   if (data.user_id === env.DISCORD_CLIENT_ID) return;
   const map = await getReactionRoles(env.ORDIS_KV, data.guild_id, data.message_id);
-  const entry = map[emojiKey(data.emoji)];
+  const key = emojiKey(data.emoji);
+  const entry = map[key];
   if (!entry) return;
-  if (added) await grantRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
+  if (added) {
+    await grantRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
+    if (entry.replaceRoles === true) {
+      const siblingRoleIds = [...new Set(Object.entries(map)
+        .filter(([siblingKey, sibling]) => siblingKey !== key && sibling.roleId !== entry.roleId)
+        .map(([, sibling]) => sibling.roleId)
+        .filter(Boolean))];
+      await Promise.all(siblingRoleIds.map(roleId =>
+        revokeRole(env, data.guild_id, data.user_id, roleId, "ORDIS exclusive reaction role")
+      ));
+    }
+  }
   else await revokeRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
 }

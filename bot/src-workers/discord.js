@@ -17,7 +17,8 @@ export async function discord(env, method, path, { body, reason } = {}) {
   const response = await fetch(`${API}${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000)
   });
   if (!response.ok) throw new DiscordError(response.status, await response.text());
   if (response.status === 204) return undefined;

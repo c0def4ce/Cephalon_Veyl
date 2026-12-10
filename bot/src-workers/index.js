@@ -4,7 +4,7 @@ import { interactionFollowUp } from "./discord.js";
 import { handleDashboard } from "./dashboard.js";
 import { createMarket } from "./market.js";
 import { CODA_BATCHES, codaRotation } from "./coda.js";
-import { dispatchNotifications } from "./notifications.js";
+import { dispatchNotifications, LAST_RUN_KEY } from "./notifications.js";
 
 const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
@@ -186,7 +186,7 @@ export default {
     }
 
     if (url.pathname === "/health") {
-      const [gateway, marketFeed] = await Promise.all([
+      const [gateway, marketFeed, notificationRun] = await Promise.all([
         gatewayStub(env)
           .fetch("https://gateway.internal/status")
           .then(response => response.json())
@@ -194,7 +194,8 @@ export default {
         gatewayStub(env)
           .fetch("https://gateway.internal/market-feed")
           .then(response => response.json())
-          .catch(() => null)
+          .catch(() => null),
+        env.ORDIS_KV.get(LAST_RUN_KEY, { type: "json" }).catch(() => null)
       ]);
       const marketFeedAge = Date.now() - new Date(marketFeed?.updatedAt || 0).getTime();
       return json({
@@ -207,7 +208,8 @@ export default {
           cachedOrders: marketFeed?.data?.length ?? 0,
           updatedAt: marketFeed?.updatedAt ?? null,
           lastOrderAt: marketFeed?.lastOrderAt ?? null
-        }
+        },
+        notifications: notificationRun ?? { status: "not run yet" }
       }, 200, { "Cache-Control": "no-store" });
     }
 
@@ -396,7 +398,9 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(gatewayStub(env).fetch("https://gateway.internal/status"));
-    ctx.waitUntil(dispatchNotifications(env));
+    ctx.waitUntil(dispatchNotifications(env)
+      .then(result => console.log("notification dispatch completed", result))
+      .catch(error => console.error("notification dispatch crashed", error)));
   }
 };
 

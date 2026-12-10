@@ -5,6 +5,7 @@ const MAX_ITEMS = 10;
 export async function fetchWorldState() {
   const response = await fetch(WORLDSTATE_URL, {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(10_000),
     cf: { cacheTtl: 30, cacheEverything: true }
   });
   if (!response.ok) throw new Error(`World-state source responded with HTTP ${response.status}`);
