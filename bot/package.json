@@ -4,7 +4,7 @@
   "private": true,
   "description": "ORDIS — Warframe community companion bot for Discord.",
   "type": "module",
-  "license": "UNLICICENSED",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=22.13"
   },
