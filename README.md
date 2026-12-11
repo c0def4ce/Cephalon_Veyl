@@ -34,8 +34,8 @@ It is currently equipped with the following:
 
 Below are some screenshots of the ORDIS dashboard and Discord bot integration:
 
-![](ordis screenshots/landing.png)
-![](ordis screenshots/market-intel.png)
-![](ordis screenshots/relic-intel.png)
-![](ordis screenshots/lich-intel.png)
-![](ordis screenshots/discordbotdashboard.png)
+![ORDIS landing page](landing.png)
+![Market intel](market-intel.png)
+![Relic intel](relic-intel.png)
+![Lich intel](lich-intel.png)
+![Discord bot dashboard](discordbotdashboard.png)
