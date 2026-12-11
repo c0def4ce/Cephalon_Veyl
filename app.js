@@ -41,7 +41,7 @@ const defaults = {
   watchlist: [],
   progress: { masteryRank: "", masteryXp: "", goals: [] },
   notify: { worldState: true, market: true, riven: false, lich: true },
-  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, sfx: true }
+  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, sfx: true, theme: "light" }
 };
 
 const SAMPLE = {
@@ -182,6 +182,17 @@ function persist() {
 
 function applyPrefs() {
   document.body.classList.toggle("reduce-motion", state.prefs.reduceMotion);
+  const theme = state.prefs.theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#10151b" : "#e9edf2");
+  const toggle = document.getElementById("themeToggle");
+  if (toggle) {
+    const next = theme === "dark" ? "light" : "dark";
+    toggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    toggle.setAttribute("aria-label", `Switch to ${next} theme`);
+    toggle.setAttribute("title", `Switch to ${next} theme`);
+  }
 }
 
 function escapeHtml(value) {
@@ -1214,6 +1225,16 @@ document.addEventListener("click", event => {
     setView(targetView);
   }
 });
+
+const themeToggleBtn = document.getElementById("themeToggle");
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    state.prefs.theme = state.prefs.theme === "dark" ? "light" : "dark";
+    persist();
+    playSfx("chime", 0.22);
+    showToast(state.prefs.theme === "dark" ? "Dark theme engaged." : "Light theme engaged.");
+  });
+}
 
 const sfxToggleBtn = document.getElementById("sfxToggle");
 if (sfxToggleBtn) {

@@ -288,6 +288,11 @@ a,button,[role=button],input,select{cursor:url('ordis-cursor.svg') 5 3,pointer}
 .icon-button:hover{border-color:var(--cyan-bright);background:rgba(86,235,250,.14)}
 .icon-button img{width:18px;height:18px;object-fit:contain;display:block}
 .icon-button b{position:absolute;width:6px;height:6px;background:var(--gold-bright);border-radius:50%;right:4px;top:4px;box-shadow:0 0 6px var(--gold-bright)}
+.theme-toggle{color:var(--gold-bright)}
+.theme-toggle .theme-icon{width:17px;height:17px;display:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+html[data-theme=light] .theme-toggle .theme-icon-moon{display:block}
+html[data-theme=dark] .theme-toggle .theme-icon-sun{display:block}
+.theme-toggle:hover{color:var(--cyan-bright)}
 
 .operator-chip{
   display:flex;
@@ -493,11 +498,12 @@ tbody tr:last-child td{border-bottom:0}
 
 .ordis-holo{
   position:absolute;
-  right:29%;
+  right:16px;
   top:50%;
   transform:translateY(-50%);
-  width:184px;
-  height:184px;
+  width:32%;
+  min-width:210px;
+  height:calc(100% - 36px);
   z-index:2;
   display:grid;
   place-items:center;
@@ -506,41 +512,22 @@ tbody tr:last-child td{border-bottom:0}
 .ordis-holo::before{
   content:"";
   position:absolute;
-  inset:16px;
+  width:min(218px,84%);
+  aspect-ratio:1;
   border-radius:50%;
   background:radial-gradient(circle,rgba(86,235,250,.28),transparent 70%);
-  border:1px solid rgba(86,235,250,.32);
+  border:1px solid rgba(86,235,250,.34);
 }
 .hero-image{
-  width:168px;
-  height:168px;
+  width:min(196px,78%);
+  height:auto;
+  aspect-ratio:1;
   object-fit:contain;
-  filter:drop-shadow(0 0 18px rgba(86,235,250,.48));
+  filter:drop-shadow(0 0 18px rgba(86,235,250,.48)) drop-shadow(0 10px 20px rgba(0,0,0,.5));
   animation:holoFloat 5s ease-in-out infinite;
 }
 @keyframes holoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
-.deimos-window{
-  position:absolute;
-  z-index:2;
-  right:22px;
-  top:22px;
-  bottom:22px;
-  width:25%;
-  min-width:195px;
-  border:2px solid var(--gold-bright);
-  outline:1px solid rgba(86,235,250,.4);
-  outline-offset:4px;
-  background:
-    linear-gradient(180deg,rgba(12,17,24,.14),rgba(12,17,24,.45)),
-    url('assets/warframe/prime/skybox-empyrean.jpg') center/cover;
-  box-shadow:inset 0 0 28px rgba(0,0,0,.55),0 0 24px rgba(86,235,250,.18);
-  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
-}
-.deimos-window::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18),transparent 40%,rgba(12,17,24,.32));pointer-events:none}
-.deimos-window span,.deimos-window small{position:absolute;left:10px;z-index:1;padding:4px 7px;background:rgba(21,26,33,.86);border:1px solid rgba(229,195,108,.35);font-size:8px;letter-spacing:.14em;font-weight:700}
-.deimos-window span{top:10px;color:var(--gold-bright)}
-.deimos-window small{bottom:10px;color:var(--cyan-bright)}
 
 .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}
 .metric-card{padding:14px 16px 12px;min-height:106px}
@@ -817,8 +804,8 @@ input[type=checkbox]:focus-visible,select:focus-visible,button:focus-visible{out
   .content{padding:24px 22px 18px}
   .topbar{padding:0 20px}
   .metric-grid{grid-template-columns:repeat(2,1fr)}
-  .ordis-holo{right:27%;width:150px;height:150px}
-  .hero-image{width:136px;height:136px}
+  .ordis-holo{right:8px;width:30%;min-width:190px}
+  .hero-image{width:min(172px,80%)}
 }
 @media(max-width:860px){
   .dashboard-grid{grid-template-columns:1fr}
@@ -835,9 +822,8 @@ input[type=checkbox]:focus-visible,select:focus-visible,button:focus-visible{out
   .content{padding:20px 14px 18px}
   .welcome-row{align-items:flex-start}
   .module-grid.two-col,.world-state-grid{grid-template-columns:1fr}
-  .ordis-holo{right:31%;width:120px;height:120px;opacity:.65}
-  .hero-image{width:110px;height:110px}
-  .deimos-window{right:14px;width:30%;min-width:140px}
+  .ordis-holo{right:10px;width:28%;min-width:170px;opacity:.92}
+  .hero-image{width:min(146px,82%)}
   .hero-content{max-width:58%}
   .search-field,.select-field{min-width:100%}
   .progress-inputs{grid-template-columns:1fr}
@@ -849,9 +835,8 @@ input[type=checkbox]:focus-visible,select:focus-visible,button:focus-visible{out
   .date-block{text-align:left;margin-top:12px}
   .hero-panel{min-height:290px}
   .hero-content{max-width:100%;padding:22px 18px}
-  .ordis-holo{right:8%;top:auto;bottom:8px;transform:none;width:96px;height:96px;opacity:.45}
-  .hero-image{width:88px;height:88px}
-  .deimos-window{right:13px;top:auto;bottom:13px;width:38%;height:88px;min-width:120px}
+  .ordis-holo{right:12px;top:auto;bottom:10px;transform:none;width:118px;min-width:0;height:118px;opacity:.5}
+  .hero-image{width:100px}
   .metric-grid{gap:9px}
   .console-modules{grid-template-columns:1fr}
   .footer{flex-direction:column}
@@ -864,3 +849,75 @@ input[type=checkbox]:focus-visible,select:focus-visible,button:focus-visible{out
   body,a,button,[role=button],input,select{cursor:auto}
 }
 body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+
+/* ==========================================================================
+   12. Dark Theme (toggled from the top bar; persisted on this device)
+   ========================================================================== */
+html[data-theme=dark]{
+  color-scheme:dark;
+  --prime-white:#e9eef4;
+  --prime-ivory:#f2f5f9;
+  --prime-surface:#232a33;
+  --grey-900:#eef2f7;
+  --grey-800:#2a323c;
+  --grey-700:#c6d0dc;
+  --grey-600:#a9b5c2;
+  --grey-500:#8793a1;
+  --grey-300:#3c4653;
+  --grey-200:#323b47;
+  --gold:#d8b25a;
+  --gold-bright:#f0d68e;
+  --gold-soft:rgba(216,178,90,.16);
+  --cyan:#4ce4f5;
+  --cyan-bright:#86f2ff;
+  --cyan-soft:rgba(134,242,255,.16);
+  --text:#e6ecf3;
+  --muted:#9aa7b5;
+  --line:rgba(201,215,229,.14);
+  --line-gold:rgba(216,178,90,.42);
+  background:#0b0f14;
+}
+html[data-theme=dark] body{
+  background:
+    radial-gradient(ellipse at 78% -10%,rgba(86,235,250,.12),transparent 42%),
+    radial-gradient(ellipse at 12% 100%,rgba(216,178,90,.08),transparent 38%),
+    linear-gradient(180deg,#10151b 0%,#0b0f14 100%);
+  color:var(--text);
+}
+html[data-theme=dark] .orbiter-ambient{opacity:.12;filter:saturate(.4) contrast(1.05) brightness(.85)}
+html[data-theme=dark] .metric-card,
+html[data-theme=dark] .panel{
+  background:linear-gradient(160deg,#232a33 0%,#1b212a 100%);
+  border-color:#3a4451;
+  box-shadow:0 10px 26px rgba(0,0,0,.35);
+}
+html[data-theme=dark] .date-block{background:#232a33;border-color:var(--line-gold)}
+html[data-theme=dark] .date-block strong{color:#eef2f7}
+html[data-theme=dark] .console-tile{background:#232a33;border-color:#3a4451}
+html[data-theme=dark] .console-tile:hover{background:#2b3440;border-color:var(--cyan)}
+html[data-theme=dark] .world-event-card{background:linear-gradient(155deg,#232a33 0%,#1b212a 100%);border-color:#3a4451}
+html[data-theme=dark] .world-event-card:hover{box-shadow:0 8px 20px rgba(0,0,0,.4)}
+html[data-theme=dark] .world-event-facts span,
+html[data-theme=dark] .world-event-foot>div:first-child span{color:#c6d0dc}
+html[data-theme=dark] input[type=search],
+html[data-theme=dark] input[type=text],
+html[data-theme=dark] input[type=number],
+html[data-theme=dark] select{background:#1b212a;border-color:#3a4451;color:#eef2f7}
+html[data-theme=dark] .chip,
+html[data-theme=dark] .watch-toggle{background:#1b212a;border-color:#3a4451}
+html[data-theme=dark] .chip:hover{border-color:var(--gold);color:#ffffff}
+html[data-theme=dark] .toast{background:#1b212a;border-color:var(--gold-bright);color:#eef2f7}
+html[data-theme=dark] .meter-track{background:#323b47}
+html[data-theme=dark] .tag,
+html[data-theme=dark] .local-stamp{color:var(--gold-bright)}
+html[data-theme=dark] .accent-text,
+html[data-theme=dark] .progress-meter strong,
+html[data-theme=dark] .goal-toggle>span:first-child,
+html[data-theme=dark] .world-event-foot .event-timer strong,
+html[data-theme=dark] .starts-at,
+html[data-theme=dark] .relay-health-row strong.warn{color:var(--gold-bright)}
+html[data-theme=dark] .relay-health-row strong.online{color:#3bd9ea}
+html[data-theme=dark] .relay-health{background:#232a33;border-color:#3a4451}
+html[data-theme=dark] .source-callout{background:#232a33;border-color:#3a4451}
+html[data-theme=dark] .state-box{background:#1b212a}
+html[data-theme=dark] .welcome-artwork{background:#2a323c}

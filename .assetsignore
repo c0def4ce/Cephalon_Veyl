@@ -12,6 +12,7 @@ discord_banner.jpeg
 .do-not-commit-market.txt
 c++_for_rich_presence.txt
 /*.png
+!/ordis_main.png
 ordis screenshots/
 sfx/*.m4r
 assets/(dont-commit)warframe_fankit/
