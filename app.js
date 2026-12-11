@@ -80,6 +80,10 @@ let relicDataFetchedAt = null;
 let relicDataUnavailable = false;
 const RELIC_PAGE_SIZE = 30;
 let relicVisibleLimit = RELIC_PAGE_SIZE;
+const dropResults = new Map();
+const dropLoading = new Set();
+const dropError = new Set();
+let dropSearchTimer = null;
 const TIMER_ICONS = {
   Alerts: "icon-alert.png",
   Fissures: "icon-relic.png",
@@ -111,6 +115,7 @@ const RELIC_TIER_ICONS = {
   Meso: "relic-meso.png",
   Neo: "relic-neo.png",
   Axi: "relic-axi.png",
+  Vanguard: "relic-axi.png",
   Requiem: "relic-requiem.png"
 };
 const WORLD_CATEGORIES = ["All", ...Object.keys(TIMER_ICONS)];
@@ -129,6 +134,7 @@ const viewCopy = {
   "Riven Watch": ["Riven <em>Intelligence.</em>", "Review live riven auctions next to weekly trade statistics for each weapon."],
   "Lich Intel": ["Coda <em>Foundry.</em>", "Track Eleanor's active Coda weapon rotation in the Höllvania Central Mall, then browse Lich and Sister contracts."],
   "Relic Tracker": ["Relic <em>Archive.</em>", "Browse current relic contents, refinement chances and vault status."],
+  "Drop Finder": ["Drop <em>Tables.</em>", "Find mission drop sources and chances for mods, Prime parts, resources and relic rewards."],
   "Notifications": ["Your <em>Relay.</em>", "Open live activity in ORDIS or follow community updates in Discord."],
   "Discord": ["Community <em>Relay.</em>", "Add ORDIS to your server, manage settings, and use the bot commands in Discord."],
   "Settings": ["System <em>Configuration.</em>", "Manage your account, preferences and companion settings."]
@@ -374,13 +380,19 @@ function normalizeRelics(payload) {
   const grouped = new Map();
   const addRecord = (record, refinement = "") => {
     const fullName = String(record.name || record.relic || record.relicName || record.shortName || "");
-    const tierRaw = String(record.tier || record.era || fullName.match(/^(Lith|Meso|Neo|Axi|Requiem)\b/i)?.[1] || "Unknown");
+    const tierRaw = String(record.tier || record.era || fullName.match(/^(Lith|Meso|Neo|Axi|Vanguard|Requiem)\b/i)?.[1] || "Unknown");
     const tier = tierRaw === "Unknown" ? tierRaw : tierRaw[0].toUpperCase() + tierRaw.slice(1).toLowerCase();
-    const shortName = String(record.shortName || record.relicName || fullName).replace(/^(Lith|Meso|Neo|Axi|Requiem)\s*/i, "").replace(/\s+(Intact|Exceptional|Flawless|Radiant)$/i, "") || "Unknown";
+    const shortName = String(record.shortName || record.relicName || fullName).replace(/^(Lith|Meso|Neo|Axi|Vanguard|Requiem)\s*/i, "").replace(/\s+(Intact|Exceptional|Flawless|Radiant)$/i, "") || "Unknown";
     if (tier === "Unknown" || shortName === "Unknown") return;
     const name = `${tier} ${shortName}`;
-    if (!grouped.has(name)) grouped.set(name, { name, tier, shortName, rewardsByRefinement: {}, vaulted: null });
+    if (!grouped.has(name)) grouped.set(name, {
+      name, tier, shortName, rewardsByRefinement: {}, vaulted: null,
+      market: record.market ?? null,
+      locations: Array.isArray(record.locations) ? record.locations : []
+    });
     const relic = grouped.get(name);
+    if (!relic.market && record.market) relic.market = record.market;
+    if (!relic.locations.length && Array.isArray(record.locations)) relic.locations = record.locations;
     const rawVaulted = record.vaulted ?? record.isVaulted ?? record.vaultState;
     const vaultedValue = typeof rawVaulted === "boolean" ? rawVaulted : typeof rawVaulted === "string" && /^(vaulted|unvaulted|available)$/i.test(rawVaulted) ? /^vaulted$/i.test(rawVaulted) : null;
     if (typeof vaultedValue === "boolean") relic.vaulted = vaultedValue;
@@ -408,7 +420,19 @@ function normalizeRelics(payload) {
   records.forEach(record => addRecord(record));
   return [...grouped.values()]
     .filter(relic => Object.keys(relic.rewardsByRefinement).length)
-    .sort((a, b) => ["Lith", "Meso", "Neo", "Axi", "Requiem"].indexOf(a.tier) - ["Lith", "Meso", "Neo", "Axi", "Requiem"].indexOf(b.tier) || a.shortName.localeCompare(b.shortName));
+    .sort((a, b) => ["Lith", "Meso", "Neo", "Axi", "Vanguard", "Requiem"].indexOf(a.tier) - ["Lith", "Meso", "Neo", "Axi", "Vanguard", "Requiem"].indexOf(b.tier) || a.shortName.localeCompare(b.shortName));
+}
+
+function relicDetailBlock(relic) {
+  const locations = Array.isArray(relic.locations) ? relic.locations.slice(0, 5) : [];
+  const market = relic.market
+    ? `<a class="text-button" href="https://warframe.market/items/${encodeURIComponent(relic.market)}" target="_blank" rel="noopener noreferrer">OPEN ON WARFRAME.MARKET ↗</a>`
+    : "";
+  if (!locations.length && !market) return "";
+  const locationTable = locations.length
+    ? `<span class="muted-note">CURRENT DROP LOCATIONS</span>${table(["LOCATION", "RARITY", "CHANCE"], locations.map(location => `<tr><td>${escapeHtml(location.location)}</td><td>${escapeHtml(location.rarity || "—")}</td><td>${Number.isFinite(Number(location.chance)) ? `${Number(location.chance)}%` : "—"}</td></tr>`))}`
+    : "";
+  return `<div class="relic-detail">${locationTable}${market}</div>`;
 }
 
 function normalizeRivenStats(payload) {
@@ -659,11 +683,55 @@ async function loadRelics() {
   }
 }
 
+function loadDrops(value) {
+  const query = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (query.length < 2 || query.length > 80) return;
+  const key = query.toLowerCase();
+  if (dropResults.has(key) || dropLoading.has(key)) return;
+  dropLoading.add(key);
+  dropError.delete(key);
+  if (currentView === "Drop Finder") refreshResults();
+  getJson(`/api/drops?item=${encodeURIComponent(query)}`)
+    .then(payload => {
+      dropResults.set(key, Array.isArray(payload?.items) ? payload.items : []);
+    })
+    .catch(() => {
+      dropError.add(key);
+    })
+    .finally(() => {
+      dropLoading.delete(key);
+      if (currentView === "Drop Finder") refreshResults();
+    });
+}
+
+function renderDropFinder(value) {
+  const query = String(value ?? "").trim().replace(/\s+/g, " ");
+  const key = query.toLowerCase();
+  if (query.length < 2) return emptyState("Search the drop tables", "Enter at least two characters to find mission drop sources and chances.");
+  if (query.length > 80) return emptyState("Search is too long", "Enter 80 characters or fewer.");
+  if (dropLoading.has(key)) return emptyState("Searching drop tables", "Querying WFCD mission drop data…");
+  if (dropError.has(key)) return `<div class="source-callout"><strong>Drop data unavailable</strong><span>The mission drop source could not be reached. Try again shortly.</span><a class="text-button" href="https://drops.warframestat.us/" target="_blank" rel="noopener noreferrer">OPEN DROP TABLES</a></div>`;
+  if (!dropResults.has(key)) return emptyState("Search the drop tables", "Enter an item, mod, resource or relic reward to see mission drop chances.");
+  const groups = dropResults.get(key);
+  if (!groups.length) return emptyState("No mission drop source", `No mission drop was found for “${query}”. It may come from a vendor, event, login reward, or another non-mission source.`);
+  const rows = [];
+  for (const group of groups) {
+    for (const source of group.sources ?? []) {
+      rows.push(`<tr><td>${escapeHtml(group.item)}</td><td>${escapeHtml(source.place)}</td><td>${escapeHtml(source.rarity)}</td><td>${Number.isFinite(Number(source.chance)) ? `${Number(source.chance)}%` : "—"}</td></tr>`);
+      if (rows.length >= 80) break;
+    }
+    if (rows.length >= 80) break;
+  }
+  if (!rows.length) return emptyState("No mission drop source", `No mission drop was found for “${query}”. It may come from a vendor, event, login reward, or another non-mission source.`);
+  return table(["ITEM", "LOCATION", "RARITY", "CHANCE"], rows);
+}
+
 async function loadViewData(view) {
   if (view === "Market") await Promise.all([loadMarketCatalogue(), loadRecentMarketListings()]);
   else if (view === "Riven Watch") await Promise.all([loadRivenReference(), loadRivenAuctions()]);
   else if (view === "Lich Intel") await loadCodaWeapons();
   else if (view === "Relic Tracker") await loadRelics();
+  else if (view === "Drop Finder") loadDrops(filters[view]?.q);
   if (currentView === view) refreshResults();
 }
 
@@ -755,10 +823,11 @@ const modules = {
   },
   "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current asking prices. Live contracts from riven.market appear above; weekly averages come from Warframe Status.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">BROWSE LIVE CONTRACTS ↗</a></div>`, `RIVEN.MARKET LIVE CONTRACTS · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return renderRivenAuctions()+emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return renderRivenAuctions()+emptyState("No matching Riven weapons","Try a different weapon name."); return renderRivenAuctions()+table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","CONTRACTS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;const icon=r.thumb?marketItemIcon(r):primeIcon("icon-riven.png","item-image");return `<tr><td>${icon}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">OPEN RIVEN.MARKET ↗</a></td></tr>`;})); } },
   "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Eleanor's Coda foundry · Höllvania Central Mall</strong><span>Active Coda weapons rotate every 4 days at 00:00 UTC. Trade 10 Live Heartcells from a vanquished Technocyte Coda for one weapon.</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">CODA WEAPONS REFERENCE ↗</a></div>`,`LIVE CODA CATALOGUE · WARFRAME STATUS · ROTATION EVERY 4 DAYS`), results: () => renderCodaIntel()+`<div class="source-callout" style="margin-top:14px"><strong>Kuva Lich and Sister contracts</strong><span>Trade adversaries and their weapons directly on Warframe.market. ORDIS does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>` },
-  "Relic Tracker": { defaults: { q:"", refinement:"Intact" }, markup: f => listModule(searchField("Search relic or reward",f.q)+selectField("refinement","REFINEMENT",REFINEMENTS,f.refinement,false),`WARFRAME STATUS RELIC CATALOGUE · DROP TABLE REWARD CHANCES · <a href="https://github.com/WFCD/warframe-drop-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(relicDataUnavailable&&!relicData.length)return emptyState("Relic data unavailable","The current catalogue could not be loaded. Try again later or consult official drop tables."); const rows=relicData.filter(r=>!q||`${r.name} ${Object.values(r.rewardsByRefinement).flat().map(x=>x.name).join(" ")}`.toLowerCase().includes(q)).slice(0,relicVisibleLimit); if(!rows.length)return emptyState(q?"No matching relics or rewards":"Relic data is loading",q?"Try another relic or reward name.":"Please wait while the current catalogue loads."); return rows.map(r=>{const rewards=r.rewardsByRefinement[f.refinement]||[],v=r.vaulted===true?"VAULTED":r.vaulted===false?"AVAILABLE":"VAULT STATUS UNKNOWN";return `<div class="relic-block"><div class="relic-head"><strong>${warframeItemIcon(r.tier)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted===true?" tag-red":""}">${v}</span></div>${rewards.length?table(["REWARD","RARITY",f.refinement.toUpperCase()+" CHANCE"],rewards.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.rarity)}</td><td>${Number.isFinite(x.chance)?x.chance+"%":"—"}</td></tr>`)):emptyState("No refinement data","The source record has no rewards for this refinement.")}</div>`;}).join("")+(relicData.length>rows.length?`<div class="module-actions"><button class="secondary-button" type="button" data-action="relic-more">LOAD MORE RELICS</button><span class="muted-note">Showing ${rows.length} of ${relicData.length}</span></div>`:""); } },
+  "Relic Tracker": { defaults: { q:"", refinement:"Intact" }, markup: f => listModule(searchField("Search relic or reward",f.q)+selectField("refinement","REFINEMENT",REFINEMENTS,f.refinement,false),`WARFRAME STATUS + WFCD RELIC DATA · REFINEMENT CHANCES · VAULT STATUS · DROP LOCATIONS · <a href="https://github.com/WFCD/warframe-relic-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(relicDataUnavailable&&!relicData.length)return emptyState("Relic data unavailable","The current catalogue could not be loaded. Try again later or consult official drop tables."); const rows=relicData.filter(r=>!q||`${r.name} ${Object.values(r.rewardsByRefinement).flat().map(x=>x.name).join(" ")}`.toLowerCase().includes(q)).slice(0,relicVisibleLimit); if(!rows.length)return emptyState(q?"No matching relics or rewards":"Relic data is loading",q?"Try another relic or reward name.":"Please wait while the current catalogue loads."); return rows.map(r=>{const rewards=r.rewardsByRefinement[f.refinement]||[],v=r.vaulted===true?"VAULTED":r.vaulted===false?"AVAILABLE":"VAULT STATUS UNKNOWN";return `<div class="relic-block"><div class="relic-head"><strong>${warframeItemIcon(r.tier)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted===true?" tag-red":""}">${v}</span></div>${rewards.length?table(["REWARD","RARITY",f.refinement.toUpperCase()+" CHANCE"],rewards.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.rarity)}</td><td>${Number.isFinite(x.chance)?x.chance+"%":"—"}</td></tr>`)):emptyState("No refinement data","The source record has no rewards for this refinement.")}${relicDetailBlock(r)}</div>`;}).join("")+(relicData.length>rows.length?`<div class="module-actions"><button class="secondary-button" type="button" data-action="relic-more">LOAD MORE RELICS</button><span class="muted-note">Showing ${rows.length} of ${relicData.length}</span></div>`:""); } },
+  "Drop Finder": { defaults: { q: "" }, markup: f => listModule(searchField("Search mods, Prime parts, resources, or relic rewards", f.q), `WFCD WARFRAME-DROP-DATA · MISSION DROP CHANCES · <a href="https://github.com/WFCD/warframe-drop-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => renderDropFinder(f.q) },
   "Notifications": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">LIVE ACTIVITY</div><h3 class="panel-title">Origin System updates</h3><p class="muted-note">World State displays current activities and rotation timers. Market and relic views refresh from their listed sources.</p><a class="external-link" href="#" data-view="World State">OPEN WORLD STATE ↗</a></section><section class="panel module-panel"><div class="eyebrow">COMMUNITY DELIVERY</div><h3 class="panel-title">ORDIS on Discord</h3><p class="muted-note">Join the community server to view bot commands and channel updates. Channel configuration is managed in Discord.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section></div>` },
   "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ADD ORDIS</div><h3 class="panel-title">Bring Ordis to your server</h3><p class="muted-note">Add the bot to your Discord server, then sign in to the dashboard to configure reaction roles, moderation, logging and notification channels.</p><div class="module-actions"><a class="external-link" href="https://discord.com/oauth2/authorize?client_id=1579898887999725610&scope=bot%20applications.commands&permissions=1099784612950&response_type=code&redirect_uri=https%3A%2F%2Fordis-bot.c0def4ce.workers.dev%2Fauth%2Fcallback" target="_blank" rel="noopener noreferrer">ADD ORDIS TO YOUR SERVER &rarr;</a><a class="external-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN SERVER DASHBOARD &rarr;</a></div></section><section class="panel module-panel"><div class="eyebrow">COMMUNITY</div><h3 class="panel-title">Development relay</h3><p class="muted-note">Join the ORDIS community for updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER &rarr;</a></section></div>
-  <section class="panel module-panel"><div class="eyebrow">IN DISCORD</div><h3 class="panel-title">What Ordis can do</h3><p class="muted-note">Slash commands and server tools, configured by server admins in the dashboard.</p><div class="goal-list"><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Warframe intel</strong><small>/warframe world state, alerts, fissures, sorties, archon hunt, nightwave, events, and /coda weapons.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Market and rivens</strong><small>/pc and /market for live prices, orders, watchlists and recent listings. /riven for weapon stats, attributes and tracked entries.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Moderation</strong><small>Warn, timeout, kick, ban, purge, slowmode, lock, cases and auto-moderation rules.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Roles and logs</strong><small>Reaction roles, join roles, message and member logs, with per-server dashboard controls.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Notifications</strong><small>Route world-state and market updates to the channels you choose from the dashboard.</small></div></span></article></div></section>` },
+  <section class="panel module-panel"><div class="eyebrow">IN DISCORD</div><h3 class="panel-title">What Ordis can do</h3><p class="muted-note">Slash commands and server tools, configured by server admins in the dashboard.</p><div class="goal-list"><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Warframe intel</strong><small>/warframe world state, alerts, fissures, sorties, archon hunt, nightwave, events, and /coda weapons. /where finds mission drop sources and chances.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Market and rivens</strong><small>/pc and /market for live prices, orders, watchlists and recent listings. /riven for weapon stats, attributes and tracked entries.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Moderation</strong><small>Warn, timeout, kick, ban, purge, slowmode, lock, cases and auto-moderation rules.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Roles and logs</strong><small>Reaction roles, join roles, message and member logs, with per-server dashboard controls.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Notifications</strong><small>Route world-state and market updates to the channels you choose from the dashboard.</small></div></span></article></div></section>` },
   "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">ORDIS relay</h3><p class="muted-note">Connect with the ORDIS community for development updates, testing and support.</p><a class="external-link" href="${ORDIS_DISCORD_INVITE}" target="_blank" rel="noopener noreferrer">JOIN THE ORDIS DISCORD SERVER ↗</a></section>
     <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3><div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are on hold until DE confirms an approved integration path. ORDIS will never ask for or store your Warframe password.</p></div></div><button class="secondary-button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button><p class="muted-note">Progress tracking is manual and saved only in this browser. No account data is sent to ORDIS or Cloudflare.</p></section>
     <section class="panel module-panel"><div class="eyebrow">ARTWORK &amp; AUDIO CREDITS</div><h3 class="panel-title">Warframe Fan Kit &amp; Creator Assets</h3><p class="muted-note">Icons, Orbiter imagery and audio cues are sourced from Digital Extremes’ Warframe Fan Kit, Creator Pack and Public Export. ORDIS is an unofficial fan companion and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>
@@ -775,6 +844,7 @@ function moduleShell(view) {
     "Riven Watch": ["icon-riven.png", "Riven mod bench"],
     "Lich Intel": ["icon-lich.png", "Adversary & Coda"],
     "Relic Tracker": ["icon-relic.png", "Relic archive"],
+    "Drop Finder": ["icon-simaris.png", "Drop table archive"],
     Notifications: ["icon-alert.png", "Alerts & transmissions"],
     Discord: ["icon-link.png", "Discord relay"],
     Settings: ["icon-gear.png", "Orbiter settings"]
@@ -1094,6 +1164,11 @@ function onControl(event) {
   if (el.dataset.filter) {
     filters[currentView][el.dataset.filter] = el.value;
     if (currentView === "Relic Tracker") relicVisibleLimit = RELIC_PAGE_SIZE;
+    if (currentView === "Drop Finder" && el.dataset.filter === "q") {
+      clearTimeout(dropSearchTimer);
+      const value = el.value;
+      dropSearchTimer = setTimeout(() => loadDrops(value), 350);
+    }
     refreshResults();
     return;
   }

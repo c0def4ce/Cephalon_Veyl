@@ -665,6 +665,9 @@ input[type=search]:focus,input[type=text]:focus,input[type=number]:focus,select:
 .relic-block:first-child{border-top:0;padding-top:0}
 .relic-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .relic-head strong{font:700 18px var(--display);letter-spacing:.06em;color:var(--grey-900)}
+.relic-detail{display:grid;gap:8px;margin-top:10px}
+.relic-detail .muted-note{font-size:9px;letter-spacing:.14em}
+.relic-detail .text-button{justify-self:start}
 .state-box{border:1px dashed var(--line-gold);background:var(--prime-surface);padding:20px;display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px;line-height:1.5}
 .state-box strong{font:700 19px var(--display);letter-spacing:.06em;color:var(--grey-900)}
 .state-box.error{border-style:solid;border-color:rgba(198,83,77,.45)}

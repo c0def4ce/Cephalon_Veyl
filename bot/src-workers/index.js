@@ -5,6 +5,7 @@ import { handleDashboard } from "./dashboard.js";
 import { createMarket } from "./market.js";
 import { CODA_BATCHES, codaRotation } from "./coda.js";
 import { dispatchNotifications, LAST_RUN_KEY } from "./notifications.js";
+import { normalizeDropQuery, searchDrops } from "./modules/drops.js";
 
 const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
@@ -39,6 +40,7 @@ const WORLDSTATE_URL = "https://api.warframestat.us/pc";
 const WORLDSTATE_CACHE_SECONDS = 30;
 const WFM_USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const RELICS_URL = "https://drops.warframestat.us/data/relics.json";
+const RELICS_ASSET_PATH = "/assets/market/relics.json";
 const RIVEN_STATS_URL = "https://api.warframestat.us/pc/rivens";
 
 function json(data, status = 200, headers = {}) {
@@ -296,9 +298,34 @@ export default {
 
     if (url.pathname === "/api/relics") {
       try {
+        const asset = await env.ASSETS.fetch(new Request(new URL(RELICS_ASSET_PATH, url)));
+        if (asset.ok) {
+          const headers = new Headers(asset.headers);
+          headers.set("Cache-Control", "public, max-age=21600, stale-while-revalidate=86400");
+          headers.set("Access-Control-Allow-Origin", "*");
+          return new Response(asset.body, { status: 200, headers });
+        }
+      } catch {
+        // Fall through to the live drop-table source.
+      }
+      try {
         return await proxyJson(RELICS_URL, { cacheSeconds: 3600, headers: { "User-Agent": WFM_USER_AGENT } });
       } catch {
         return json({ error: "Relic reference data is temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/drops") {
+      const item = normalizeDropQuery(url.searchParams.get("item"));
+      if (!item) return json({ error: "A drop query between 2 and 80 characters is required" }, 400);
+      try {
+        const result = await searchDrops(item);
+        return json(result, 200, {
+          "Cache-Control": "public, max-age=600, stale-while-revalidate=1800",
+          "Access-Control-Allow-Origin": "*"
+        });
+      } catch {
+        return json({ error: "Drop data is temporarily unavailable" }, 502);
       }
     }
 
