@@ -6,3 +6,7 @@
 /.do-not-commit-market.txt
 /Screenshot*.png
 /ordis screenshots/
+
+# Full fan kit and creator packs stay on this machine. The site ships a curated copy in assets/warframe/prime.
+/assets/(dont-commit)warframe_fankit/
+/assets/(dont-commit)warframe_creators/

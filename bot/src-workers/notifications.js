@@ -113,7 +113,7 @@ function buildItems(data, now) {
 
   const rotation = codaRotation(now);
   push("coda", `coda:${rotation.startedAt}`, ordisEmbed({
-    title: `EALANOR // CODA ROTATION ${rotation.batch}`,
+    title: `ELEANOR // CODA ROTATION ${rotation.batch}`,
     description: `Eleanor is offering **Batch ${rotation.batch}** in the Höllvania Central Mall.\nChanges to **Batch ${rotation.nextBatch}** ${timestamp(rotation.nextRotation)}.`,
     fields: [{ name: "ACTIVE CODA WEAPONS", value: rotation.weapons.map(name => `• ${name}`).join("\n") }]
   }));

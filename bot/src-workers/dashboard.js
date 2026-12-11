@@ -496,10 +496,10 @@ const BOT_ADDED_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORDIS // Added</title>
 <style>
-body{margin:0;background:#11171d;color:#e6edf0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
-main{max-width:520px;margin:20px;padding:28px;border:1px solid rgba(177,198,210,.18);border-radius:10px;background:#182129}
-h1{color:#69d4dc;font-size:20px;letter-spacing:.06em;margin:0 0 12px}
-p{color:#8798a3;line-height:1.5}a{color:#69d4dc}
+body{margin:0;background:radial-gradient(ellipse at 80% 0%,rgba(56,228,245,.12),transparent 42%),#1d2228;color:#1d2228;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{max-width:520px;margin:20px;padding:28px;border:1px solid #c89e3c;background:#f5f6f8;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+h1{color:#1d2228;font-size:20px;letter-spacing:.1em;margin:0 0 12px;border-bottom:1px solid rgba(200,158,60,.45);padding-bottom:10px}
+p{color:#4e5864;line-height:1.5}a{color:#008fa1;font-weight:600}
 </style>
 </head>
 <body>
@@ -518,10 +518,10 @@ const BOT_ADD_FAILED_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORDIS // Install not finished</title>
 <style>
-body{margin:0;background:#11171d;color:#e6edf0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
-main{max-width:560px;margin:20px;padding:28px;border:1px solid rgba(177,198,210,.18);border-radius:10px;background:#182129}
-h1{color:#d47d78;font-size:20px;letter-spacing:.06em;margin:0 0 12px}
-p{color:#8798a3;line-height:1.5}a{color:#69d4dc}
+body{margin:0;background:radial-gradient(ellipse at 80% 0%,rgba(56,228,245,.12),transparent 42%),#1d2228;color:#1d2228;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{max-width:560px;margin:20px;padding:28px;border:1px solid #c89e3c;background:#f5f6f8;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+h1{color:#b54742;font-size:20px;letter-spacing:.08em;margin:0 0 12px;border-bottom:1px solid rgba(200,158,60,.45);padding-bottom:10px}
+p{color:#4e5864;line-height:1.5}a{color:#008fa1;font-weight:600}
 </style>
 </head>
 <body>
@@ -541,18 +541,30 @@ const DASHBOARD_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORDIS // Server Settings</title>
 <style>
-:root{--bg:#11171d;--panel:#182129;--line:rgba(177,198,210,.18);--text:#e6edf0;--muted:#8798a3;--cyan:#69d4dc;--gold:#d8b77c;--red:#d47d78}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh}
-header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid var(--line)}
-header strong{color:var(--cyan);letter-spacing:.08em}
-main{max-width:880px;margin:28px auto;padding:0 20px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:18px}
-a{color:var(--cyan)}button{background:var(--cyan);color:#0b1015;border:0;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer}
-button.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
-label{display:block;margin:14px 0 6px;color:var(--muted);font-size:14px}
-select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}.muted{color:var(--muted);font-size:14px}.error{color:var(--red)}.ok{color:var(--gold)}
+:root{--bg:#232830;--panel:#f5f6f8;--panel-alt:#ebedf1;--line:#cfd5dd;--text:#1d2228;--muted:#58626e;--cyan:#00a8bd;--cyan-glow:#4ce4f5;--gold:#c59b38;--red:#b84640}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 0%,rgba(76,228,245,.12),transparent 40%),linear-gradient(180deg,#252b33,#1b2027);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 28px;border-bottom:2px solid var(--gold);background:#1b2027;color:#f5f6f8}
+header strong{color:#ffffff;letter-spacing:.14em}
+header a{color:var(--cyan-glow)}
+main{max-width:900px;margin:28px auto;padding:0 20px}
+main>h2,main>a{color:#f5f6f8}
+main>a{color:var(--cyan-glow);display:inline-block;margin-bottom:8px;text-decoration:none}
+.panel{background:var(--panel);color:var(--text);border:1px solid rgba(197,155,56,.65);box-shadow:0 12px 30px rgba(0,0,0,.22);border-radius:0;padding:22px;margin-bottom:18px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.panel h3{margin-top:0;letter-spacing:.06em;border-bottom:1px solid rgba(197,155,56,.35);padding-bottom:8px}
+a{color:var(--cyan);font-weight:600}
+button{background:#232830;color:#ffffff;border:1px solid var(--gold);border-radius:0;padding:9px 16px;font-weight:600;letter-spacing:.08em;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--cyan-glow);color:var(--cyan-glow)}
+button.secondary{background:#ffffff;color:var(--text);border:1px solid var(--line)}
+button.secondary:hover{border-color:var(--cyan);color:var(--cyan)}
+button:disabled{opacity:.55;cursor:wait}
+label{display:block;margin:14px 0 6px;color:var(--muted);font-size:13px;font-weight:600}
+select,input[type=number],input:not([type]),textarea{width:100%;padding:9px 10px;background:#ffffff;color:var(--text);border:1px solid var(--line);border-radius:0;font-family:inherit;font-size:14px}
+select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-color:var(--cyan)}
+.check-line{display:flex;align-items:center;gap:8px;color:var(--text);margin:6px 0;font-weight:500;cursor:pointer}
+.rule-card{background:var(--panel-alt);border:1px solid var(--line);border-left:3px solid var(--gold);padding:14px;margin-top:12px}
+.exempt-list{max-height:180px;overflow:auto;border:1px solid var(--line);background:#ffffff;padding:8px 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.muted{color:var(--muted);font-size:14px;font-weight:400}.error{color:var(--red);font-weight:600}.ok{color:#008294;font-weight:600}
 </style>
 </head>
 <body>
@@ -653,12 +665,7 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var eventNames = { messageDelete: "Message deleted", messageEdit: "Message edited", memberJoin: "Member joined", memberLeave: "Member left", bans: "Bans and unbans" };
     panel.appendChild(el("label", "Events to log (only sent when a log channel is set)"));
     Object.keys(eventNames).forEach(function (key) {
-      var line = el("label", undefined);
-      line.style.display = "flex";
-      line.style.alignItems = "center";
-      line.style.gap = "8px";
-      line.style.color = "#e6edf0";
-      line.style.margin = "6px 0";
+      var line = el("label", undefined, "check-line");
       var box = document.createElement("input");
       box.type = "checkbox";
       box.checked = data.settings.logEvents[key] !== false;
@@ -671,7 +678,9 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var status = el("p", "", "muted");
     var save = el("button", "Save settings");
     save.addEventListener("click", function () {
+      status.className = "muted";
       status.textContent = "Saving…";
+      save.disabled = true;
       api("/api/dashboard/guilds/" + id, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -688,7 +697,12 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
-        status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");
+        status.textContent = res.status === 200 ? "Saved." : ((res.body && res.body.error) || "Could not save.");
+      }).catch(function () {
+        status.className = "error";
+        status.textContent = "Could not save.";
+      }).finally(function () {
+        save.disabled = false;
       });
     });
     var actions = el("div");
@@ -711,8 +725,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     }
     panel.appendChild(el("p", "Off by default. The server owner and members with Administrator, Manage Server or Manage Messages are never auto-moderated. Every action is recorded as a case and posted to the log channel when one is set.", "muted"));
 
-    var masterLine = el("label", undefined);
-    masterLine.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:0";
+    var masterLine = el("label", undefined, "check-line");
+    masterLine.style.margin = "0";
     var master = document.createElement("input");
     master.type = "checkbox";
     master.checked = config.enabled;
@@ -731,11 +745,10 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var controls = {};
     specs.forEach(function (spec) {
       var rule = config.rules[spec.key];
-      var card = el("div");
-      card.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px";
+      var card = el("div", undefined, "rule-card");
 
-      var head = el("label", undefined);
-      head.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:0";
+      var head = el("label", undefined, "check-line");
+      head.style.margin = "0";
       var box = document.createElement("input");
       box.type = "checkbox";
       box.checked = rule.enabled;
@@ -761,7 +774,6 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
       timeout.min = "1";
       timeout.max = "40320";
       timeout.value = String(Math.round(rule.timeoutSeconds / 60));
-      timeout.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
       card.appendChild(timeoutLabel);
       card.appendChild(timeout);
 
@@ -773,9 +785,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         area.rows = isWords ? 4 : 2;
         area.value = (isWords ? rule.words : rule.allow).join("\\n");
         area.placeholder = isWords ? "One word or phrase per line" : "example.com, wiki.warframe.com";
-        area.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px;font-family:inherit";
         card.appendChild(area);
-        extra.value = area;
+        extra.field = area;
       }
       if (spec.extra === "threshold") {
         card.appendChild(el("label", "Mentions needed"));
@@ -784,9 +795,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         threshold.min = "1";
         threshold.max = "100";
         threshold.value = String(rule.threshold);
-        threshold.style.cssText = timeout.style.cssText;
         card.appendChild(threshold);
-        extra.value = threshold;
+        extra.field = threshold;
       }
       if (spec.extra === "spam") {
         card.appendChild(el("label", "Identical messages needed"));
@@ -795,7 +805,6 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         count.min = "2";
         count.max = "50";
         count.value = String(rule.threshold);
-        count.style.cssText = timeout.style.cssText;
         card.appendChild(count);
         card.appendChild(el("label", "Window in seconds"));
         var windowInput = document.createElement("input");
@@ -803,9 +812,8 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         windowInput.min = "2";
         windowInput.max = "300";
         windowInput.value = String(rule.windowSeconds);
-        windowInput.style.cssText = timeout.style.cssText;
         card.appendChild(windowInput);
-        extra.value = count;
+        extra.field = count;
         extra.window = windowInput;
       }
 
@@ -814,12 +822,11 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     });
 
     panel.appendChild(el("label", "Channels exempt from auto-moderation"));
-    var exemptWrap = el("div");
-    exemptWrap.style.cssText = "max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px";
+    var exemptWrap = el("div", undefined, "exempt-list");
     var exemptBoxes = {};
     data.textChannels.forEach(function (channel) {
-      var line = el("label", undefined);
-      line.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:4px 0";
+      var line = el("label", undefined, "check-line");
+      line.style.margin = "4px 0";
       var box = document.createElement("input");
       box.type = "checkbox";
       box.checked = config.exemptChannels.indexOf(channel.id) !== -1;
@@ -840,12 +847,15 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
           action: control.action.value,
           timeoutSeconds: Math.max(60, Math.round((Number(control.timeout.value) || 10) * 60))
         };
-        if (spec.extra === "words" || spec.extra === "allow") {
-          rules[spec.key][spec.extra] = control.extra.value.split(/\\r?\\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+        if (spec.extra === "words") {
+          rules[spec.key].words = String(control.extra.field.value || "").split(/\\r?\\n/).map(function (line) { return line.trim(); }).filter(Boolean);
         }
-        if (spec.extra === "threshold") rules[spec.key].threshold = Number(control.extra.value) || 5;
+        if (spec.extra === "allow") {
+          rules[spec.key].allow = String(control.extra.field.value || "").split(/[\\r\\n,\\s]+/).map(function (host) { return host.trim(); }).filter(Boolean);
+        }
+        if (spec.extra === "threshold") rules[spec.key].threshold = Number(control.extra.field.value) || 5;
         if (spec.extra === "spam") {
-          rules[spec.key].threshold = Number(control.extra.value) || 5;
+          rules[spec.key].threshold = Number(control.extra.field.value) || 5;
           rules[spec.key].windowSeconds = Number(control.extra.window.value) || 10;
         }
       });
@@ -863,13 +873,27 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
       status.className = "muted";
       status.textContent = "Saving…";
       save.disabled = true;
+      var payload;
+      try {
+        payload = collect();
+      } catch (error) {
+        status.className = "error";
+        status.textContent = "Could not read auto-moderation settings.";
+        save.disabled = false;
+        return;
+      }
       api("/api/dashboard/guilds/" + id, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ automod: collect() })
+        body: JSON.stringify({ automod: payload })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
-        status.textContent = res.status === 200 ? "Saved." : (res.body.error || "Could not save.");
+        status.textContent = res.status === 200
+          ? (payload.enabled ? "Auto-moderation enabled and saved." : "Auto-moderation saved (currently disabled).")
+          : ((res.body && res.body.error) || "Could not save.");
+      }).catch(function () {
+        status.className = "error";
+        status.textContent = "Could not save.";
       }).finally(function () {
         save.disabled = false;
       });
@@ -904,6 +928,7 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     save.addEventListener("click", function () {
       status.className = "muted";
       status.textContent = "Saving…";
+      save.disabled = true;
       var payload = {};
       Object.keys(selects).forEach(function (key) { payload[key] = selects[key].value || null; });
       api("/api/dashboard/guilds/" + id, {
@@ -912,7 +937,12 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         body: JSON.stringify({ notifyChannels: payload })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
-        status.textContent = res.status === 200 ? "Saved. New changes will be posted to the selected channels." : (res.body.error || "Could not save.");
+        status.textContent = res.status === 200 ? "Saved. New changes will be posted to the selected channels." : ((res.body && res.body.error) || "Could not save.");
+      }).catch(function () {
+        status.className = "error";
+        status.textContent = "Could not save.";
+      }).finally(function () {
+        save.disabled = false;
       });
     });
     panel.appendChild(save);
@@ -981,13 +1011,11 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     var channelSelect = makeSelect(data.textChannels.map(function (c) { return { id: c.id, name: "#" + c.name }; }), null, "Choose channel");
     var messageInput = document.createElement("input");
     messageInput.placeholder = "Message ID";
-    messageInput.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
     var emojiInput = document.createElement("input");
     emojiInput.placeholder = "Emoji, such as a standard emoji";
-    emojiInput.style.cssText = messageInput.style.cssText;
     var roleSelect = makeSelect(data.roles, null, "Choose role");
-    var replaceLine = el("label", undefined);
-    replaceLine.style.cssText = "display:flex;align-items:center;gap:8px;color:#e6edf0;margin:12px 0";
+    var replaceLine = el("label", undefined, "check-line");
+    replaceLine.style.margin = "12px 0";
     var replaceInput = document.createElement("input");
     replaceInput.type = "checkbox";
     replaceLine.appendChild(replaceInput);
@@ -1000,12 +1028,12 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
     data.roles.forEach(function (role) {
       replaceRoleSelect.appendChild(new Option(role.name, role.id));
     });
-    replaceRoleSelect.style.cssText = "width:100%;padding:9px;background:#11171d;color:#e6edf0;border:1px solid rgba(177,198,210,.18);border-radius:6px";
     var status = el("p", "", "muted");
     var add = el("button", "Add reaction role");
     add.addEventListener("click", function () {
       status.className = "muted";
       status.textContent = "Saving…";
+      add.disabled = true;
       api("/api/dashboard/guilds/" + id + "/reaction-roles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1019,12 +1047,17 @@ select{width:100%;padding:9px;background:var(--bg);color:var(--text);border:1px 
         })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
-        status.textContent = res.status === 200 ? "Added. ORDIS has reacted to the message." : res.body.error;
+        status.textContent = res.status === 200 ? "Added. ORDIS has reacted to the message." : ((res.body && res.body.error) || "Could not add reaction role.");
         if (res.status === 200) {
           messageInput.value = "";
           emojiInput.value = "";
           loadList();
         }
+      }).catch(function () {
+        status.className = "error";
+        status.textContent = "Could not add reaction role.";
+      }).finally(function () {
+        add.disabled = false;
       });
     });
     [channelSelect, messageInput, emojiInput, roleSelect].forEach(function (node) {

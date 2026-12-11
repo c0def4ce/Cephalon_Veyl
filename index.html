@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11171d">
+  <meta name="theme-color" content="#21272e">
   <meta name="description" content="ORDIS — a Warframe companion dashboard for world state, markets and community activity.">
   <title>ORDIS — Operator Companion</title>
   <link rel="icon" href="ordis-cursor.svg" type="image/svg+xml">
@@ -11,84 +11,148 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="orbiter-ambient" aria-hidden="true"></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" aria-label="ORDIS home" data-view="Overview">
-        <img class="brand-image" src="ordis_main.png" alt="ORDIS system unit" width="34" height="34">
-        <span class="brand-copy"><strong>ORDIS</strong><small>OPERATOR COMPANION</small></span>
+        <span class="brand-frame"><img class="brand-image" src="assets/warframe/prime/cephalon-ordis.png" alt="" width="34" height="34"></span>
+        <span class="brand-copy"><strong>ORDIS</strong><small>ORBITER CEPHALON</small></span>
       </a>
 
-      <div class="sidebar-label">OPERATIONS</div>
+      <div class="sidebar-label">NAVIGATION // OPERATIONS</div>
       <nav class="nav-list" aria-label="Main navigation">
-        <button class="nav-item active" data-view="Overview"><span class="nav-icon"><img src="ordis-cursor.svg" alt=""></span><span>Overview</span><kbd>01</kbd></button>
-        <button class="nav-item" data-view="World State"><span class="nav-icon"><img src="assets/warframe/ui/star-chart-node-container.png" alt=""></span><span>World State</span><kbd>02</kbd></button>
-        <button class="nav-item" data-view="Progress Tracker"><span class="nav-icon"><img src="assets/warframe/WispPrime.png" alt=""></span><span>Progress Log</span><kbd>03</kbd></button>
-        <button class="nav-item" data-view="Market"><span class="nav-icon"><img src="assets/warframe/ComponentCatalyst.png" alt=""></span><span>Market</span><kbd>04</kbd></button>
-        <button class="nav-item" data-view="Riven Watch"><span class="nav-icon"><img src="assets/warframe/ui/riven-splicer.png" alt=""></span><span>Riven Watch</span><kbd>05</kbd></button>
-        <button class="nav-item" data-view="Lich Intel"><span class="nav-icon"><img src="assets/warframe/ui/star-chart-kuva-siphon-node.png" alt=""></span><span>Lich Intel</span><kbd>06</kbd></button>
-        <button class="nav-item" data-view="Relic Tracker"><span class="nav-icon"><img src="assets/warframe/RelicLithA.png" alt=""></span><span>Relic Tracker</span><kbd>07</kbd></button>
+        <button class="nav-item active" data-view="Overview"><span class="nav-icon"><img src="assets/warframe/prime/icon-cephalon.png" alt=""></span><span>Overview</span><kbd>01</kbd></button>
+        <button class="nav-item" data-view="World State"><span class="nav-icon"><img src="assets/warframe/prime/icon-command.png" alt=""></span><span>World State</span><kbd>02</kbd></button>
+        <button class="nav-item" data-view="Progress Tracker"><span class="nav-icon"><img src="assets/warframe/prime/icon-warframe.png" alt=""></span><span>Progress Log</span><kbd>03</kbd></button>
+        <button class="nav-item" data-view="Market"><span class="nav-icon"><img src="assets/warframe/prime/icon-market.png" alt=""></span><span>Market</span><kbd>04</kbd></button>
+        <button class="nav-item" data-view="Riven Watch"><span class="nav-icon"><img src="assets/warframe/prime/icon-riven.png" alt=""></span><span>Riven Watch</span><kbd>05</kbd></button>
+        <button class="nav-item" data-view="Lich Intel"><span class="nav-icon"><img src="assets/warframe/prime/icon-lich.png" alt=""></span><span>Lich Intel</span><kbd>06</kbd></button>
+        <button class="nav-item" data-view="Relic Tracker"><span class="nav-icon"><img src="assets/warframe/prime/icon-relic.png" alt=""></span><span>Relic Tracker</span><kbd>07</kbd></button>
       </nav>
 
-      <div class="sidebar-label secondary-label">PERSONAL</div>
+      <div class="sidebar-label secondary-label">CONSOLE // PERSONAL</div>
       <nav class="nav-list" aria-label="Personal navigation">
-        <button class="nav-item" data-view="Notifications"><span class="nav-icon"><img src="assets/warframe/ui/star-chart-alert-node.png" alt=""></span><span>Notifications</span><span class="nav-count">4</span></button>
-        <button class="nav-item" data-view="Discord"><span class="nav-icon"><img src="assets/warframe/ui/star-chart-node-container.png" alt=""></span><span>Discord</span></button>
-        <button class="nav-item" data-view="Settings"><span class="nav-icon"><img src="assets/warframe/ui/star-chart-node-container.png" alt=""></span><span>Settings</span></button>
+        <button class="nav-item" data-view="Notifications"><span class="nav-icon"><img src="assets/warframe/prime/icon-alert.png" alt=""></span><span>Notifications</span></button>
+        <button class="nav-item" data-view="Discord"><span class="nav-icon"><img src="assets/warframe/prime/icon-link.png" alt=""></span><span>Discord</span></button>
+        <button class="nav-item" data-view="Settings"><span class="nav-icon"><img src="assets/warframe/prime/icon-gear.png" alt=""></span><span>Settings</span></button>
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="connection"><span class="pulse-dot"></span><span>ALL SYSTEMS NOMINAL</span></div>
-        <div class="sidebar-version">ORDIS INTERFACE <span>0.1.0 // CONCEPT</span></div>
+        <div class="syndicate-label">SYNDICATE ALIGNMENTS</div>
+        <div class="syndicate-rail" aria-label="Syndicates">
+          <img src="assets/warframe/prime/syndicate-steel.png" alt="Steel Meridian" title="Steel Meridian">
+          <img src="assets/warframe/prime/syndicate-arbiters.png" alt="Arbiters of Hexis" title="Arbiters of Hexis">
+          <img src="assets/warframe/prime/syndicate-suda.png" alt="Cephalon Suda" title="Cephalon Suda">
+          <img src="assets/warframe/prime/syndicate-perrin.png" alt="The Perrin Sequence" title="The Perrin Sequence">
+          <img src="assets/warframe/prime/syndicate-veil.png" alt="Red Veil" title="Red Veil">
+          <img src="assets/warframe/prime/syndicate-loka.png" alt="New Loka" title="New Loka">
+        </div>
+        <div class="connection"><span class="pulse-dot"></span><span>ORBITER SYSTEMS NOMINAL</span></div>
+        <div class="sidebar-version">ORDIS INTERFACE <span>PRIME // CLOUD RELAY</span></div>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button>
-        <div class="breadcrumb"><span>ORDIS</span><i>/</i><strong id="breadcrumbCurrent">OVERVIEW</strong></div>
+        <div class="breadcrumb"><span>ORBITER</span><i>/</i><strong id="breadcrumbCurrent">OVERVIEW</strong></div>
+        <div class="hud-telemetry" id="hudTelemetry" aria-label="Quick Star Chart telemetry"></div>
         <div class="topbar-actions">
+          <div class="audio-controls">
+            <button class="hud-pill" id="sfxIntroBtn" type="button" title="Play Ordis wake-up transmission">
+              <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="sfxIntroLabel">WAKE UP, TENNO</span>
+            </button>
+            <button class="hud-pill hud-pill-icon" id="sfxToggle" type="button" aria-pressed="true" title="Toggle Orbiter audio SFX">SFX: ON</button>
+          </div>
           <div class="system-status"><span class="pulse-dot"></span> SYSTEM ONLINE</div>
-          <button class="icon-button" id="globalNotifications" aria-label="Open notifications" title="Notifications">♧<b></b></button>
-          <div class="operator-chip"><div class="operator-avatar">C</div><div><strong>OPERATOR</strong><small>CONNECTED LOCALLY</small></div><span class="chevron">⌄</span></div>
+          <button class="icon-button" id="globalNotifications" type="button" data-view="Notifications" aria-label="Open notifications" title="Notifications">
+            <img src="assets/warframe/prime/icon-alert.png" alt="" width="18" height="18">
+            <b></b>
+          </button>
+          <button class="operator-chip" id="operatorChip" type="button" data-view="Progress Tracker" title="Open Operator Progress Log">
+            <div class="operator-avatar"><img src="assets/warframe/prime/lotus-emblem.png" alt="" width="20" height="20"></div>
+            <div><strong>OPERATOR</strong><small id="operatorRankLabel">ORBITER LINKED</small></div>
+            <span class="chevron">›</span>
+          </button>
         </div>
       </header>
 
       <div class="content">
         <section class="welcome-row">
           <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL RELAY // 01</div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> ORBITER NAVIGATION // 01</div>
             <h1 id="pageTitle">Welcome back, <em>Operator.</em></h1>
-            <p class="subheading" id="pageSubtitle">Your systems are ready. Here's what's happening across the Origin System.</p>
+            <p class="subheading" id="pageSubtitle">Orbiter telemetry is online. Review Origin System activity, live market listings and relay status.</p>
           </div>
-          <div class="date-block"><span>LOCAL SYSTEM TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOADING DATE</small></div>
+          <div class="date-block"><span>ORBITER LOCAL TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOADING DATE</small></div>
         </section>
 
         <section class="hero-panel">
           <div class="orbiter-backdrop" aria-hidden="true"></div>
-          <div class="hero-grid"></div>
+          <div class="hero-grid" aria-hidden="true"></div>
           <div class="hero-content">
-            <div class="hero-kicker"><span class="tiny-diamond"></span> ORDIS // STATUS REPORT</div>
+            <div class="hero-kicker"><span class="tiny-diamond"></span> ORDIS // BRIDGE TRANSMISSION</div>
             <h2>“Operator, <span>all systems</span><br>are functioning.”</h2>
-            <p>Your companion relay is standing by. Review current activity, track valuable listings, and keep your notifications close.</p>
-            <button class="primary-button" data-view="World State">VIEW WORLD STATE <span>↗</span></button>
+            <p>Your Orbiter companion relay is standing by. Inspect Star Chart rotations, monitor Warframe.market orders, and command your Discord relay.</p>
+            <div class="hero-actions">
+              <button class="primary-button" type="button" data-view="World State">STAR CHART INTEL <span>↗</span></button>
+              <button class="ghost-gold-button" type="button" data-action="play-intro">ORDIS TRANSMISSION <span>▶</span></button>
+            </div>
           </div>
-          <img class="hero-image" src="ordis_main.png" alt="ORDIS system unit" width="1024" height="1024">
-          <div class="deimos-window" role="img" aria-label="Deimos orbital landscape displayed through the Orbiter viewport"><span>DEIMOS // HULL VIEW</span><small>CAMERA FEED · CAMBION DRIFT</small></div>
-          <div class="hero-index">RELAY STATUS <strong>ACTIVE</strong><span>TRANSMISSION SECURE</span></div>
+          <div class="ordis-holo" aria-hidden="true">
+            <img class="hero-image" src="assets/warframe/prime/cephalon-ordis.png" alt="" width="512" height="512">
+          </div>
+          <div class="deimos-window" role="img" aria-label="Orbiter forward navigation viewport overlooking space">
+            <span>ORBITER // NAVIGATION</span>
+            <small>FORWARD CANOPY · ORIGIN SYSTEM</small>
+          </div>
         </section>
 
-        <section class="metric-grid" aria-label="System summary"><article class="metric-card"><div class="metric-top"><span>ACTIVE WORLD EVENTS</span><span class="metric-icon"></span></div><div class="metric-value" id="worldEventCount">00</div><div class="metric-foot"><span class="status-text">LIVE DATA FEED</span><span>Origin System</span></div></article>
-<article class="metric-card"><div class="metric-top"><span>WATCHLIST ITEMS</span><span class="metric-icon"></span></div><div class="metric-value" id="watchlistCount">00</div><div class="metric-foot"><span class="accent-text">Saved on this device</span><span>Market orders on request</span></div></article>
-<article class="metric-card"><div class="metric-top"><span>RIVEN MARKET DATA</span><span class="metric-icon"></span></div><div class="metric-value">PC</div><div class="metric-foot"><span class="accent-text">Weekly trade statistics</span><span>Live auctions linked</span></div></article>
-<article class="metric-card"><div class="metric-top"><span>ORDIS COMMUNITY</span><span class="metric-icon"></span></div><div class="metric-value"><a href="https://discord.gg/4m3Ya3Yqz9" target="_blank" rel="noopener noreferrer" aria-label="Join the ORDIS Discord community">JOIN</a></div><div class="metric-foot"><span class="accent-text">Development server</span><span>Discord invite</span></div></article></section>
+        <section class="metric-grid" aria-label="System summary">
+          <article class="metric-card"><div class="metric-top"><span>ACTIVE WORLD EVENTS</span><span class="metric-icon"></span></div><div class="metric-value" id="worldEventCount">00</div><div class="metric-foot"><span class="status-text">LIVE TELEMETRY</span><span>Origin System</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>WATCHLIST ITEMS</span><span class="metric-icon"></span></div><div class="metric-value" id="watchlistCount">00</div><div class="metric-foot"><span class="accent-text">Saved locally</span><span>Market orders</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>RIVEN MARKET DATA</span><span class="metric-icon"></span></div><div class="metric-value">PC</div><div class="metric-foot"><span class="accent-text">Weekly trade stats</span><span>Live contracts</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>ORDIS COMMUNITY</span><span class="metric-icon"></span></div><div class="metric-value"><a href="https://discord.gg/4m3Ya3Yqz9" target="_blank" rel="noopener noreferrer" aria-label="Join the ORDIS Discord community">JOIN</a></div><div class="metric-foot"><span class="accent-text">Clan &amp; Bot Relay</span><span>Discord invite</span></div></article>
+        </section>
 
         <section class="dashboard-grid">
           <article class="panel world-panel">
-            <div class="panel-heading"><div><div class="eyebrow">ORIGIN SYSTEM</div><h3>World State</h3></div><button class="text-button" data-view="World State">VIEW ALL <span>↗</span></button></div>
+            <div class="panel-heading"><div><div class="eyebrow">ORIGIN SYSTEM</div><h3>World State</h3></div><button class="text-button" type="button" data-view="World State">VIEW ALL <span>↗</span></button></div>
             <div class="event-list"></div>
             <div class="panel-footnote"><span class="pulse-dot"></span> LIVE WARFRAME STATUS FEED · CONNECTING</div>
           </article>
+
+          <article class="panel orbiter-relay-panel">
+            <div class="panel-heading"><div><div class="eyebrow">SHIP CONSOLE</div><h3>Orbiter Systems</h3></div><button class="text-button" type="button" data-view="Discord">RELAY <span>↗</span></button></div>
+            <div class="console-modules">
+              <button class="console-tile" type="button" data-view="Market">
+                <span class="tile-socket"><img src="assets/warframe/prime/icon-market.png" alt=""></span>
+                <span><strong>Market Terminal</strong><small>Live PC listings &amp; watchlist</small></span>
+              </button>
+              <button class="console-tile" type="button" data-view="Riven Watch">
+                <span class="tile-socket"><img src="assets/warframe/prime/icon-riven.png" alt=""></span>
+                <span><strong>Riven Mod Bench</strong><small>Contracts &amp; weekly averages</small></span>
+              </button>
+              <button class="console-tile" type="button" data-view="Relic Tracker">
+                <span class="tile-socket"><img src="assets/warframe/prime/icon-relic.png" alt=""></span>
+                <span><strong>Void Relic Segment</strong><small>Drop tables &amp; vault status</small></span>
+              </button>
+              <button class="console-tile" type="button" data-view="Lich Intel">
+                <span class="tile-socket"><img src="assets/warframe/prime/icon-lich.png" alt=""></span>
+                <span><strong>Adversary &amp; Coda</strong><small>Eleanor rotation &amp; contracts</small></span>
+              </button>
+            </div>
+            <div class="relay-health" id="relayHealth">
+              <div class="relay-health-row"><span>CLOUD WORKER</span><strong id="relayWorkerState">CHECKING</strong></div>
+              <div class="relay-health-row"><span>DISCORD GATEWAY</span><strong id="relayGatewayState">CHECKING</strong></div>
+              <div class="relay-health-row"><span>MARKET STREAM</span><strong id="relayMarketState">CHECKING</strong></div>
+            </div>
+            <div class="panel-footnote"><span class="pulse-dot"></span> <a class="inline-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN DISCORD SERVER DASHBOARD ↗</a></div>
+          </article>
         </section>
+
+        <footer class="footer"><span>ORDIS // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION · WARFRAME ASSETS © DIGITAL EXTREMES</span></footer>
       </div>
     </main>
   </div>

@@ -147,7 +147,7 @@ export const codaCommand = {
     const rotation = codaRotation();
     return {
       embeds: [ordisEmbed({
-        title: `EALANOR // CODA ROTATION ${rotation.batch}`,
+        title: `ELEANOR // CODA ROTATION ${rotation.batch}`,
         description: `Eleanor is selling **Batch ${rotation.batch}** at the Höllvania Central Mall. The batch changes to **Batch ${rotation.nextBatch}** ${discordTimestamp(rotation.nextRotation, "R")}.`,
         fields: [
           { name: "ACTIVE WEAPONS", value: rotation.weapons.map(name => `• ${name}`).join("\n"), inline: false },

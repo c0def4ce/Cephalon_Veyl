@@ -41,7 +41,7 @@ function cleanWords(input) {
 }
 
 function cleanHosts(input) {
-  const list = Array.isArray(input) ? input : String(input ?? "").split(/[\s,]+/);
+  const list = (Array.isArray(input) ? input : [input]).flatMap(entry => String(entry ?? "").split(/[\s,]+/));
   const seen = new Set();
   for (const raw of list) {
     const host = String(raw).trim().toLowerCase()

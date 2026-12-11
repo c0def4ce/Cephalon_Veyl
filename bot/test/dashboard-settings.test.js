@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleDashboard } from "../src-workers/dashboard.js";
+import { normalizeAutomod } from "../src-workers/automod.js";
 
 const GUILD_ID = "12345678901234567";
 const SESSION_ID = "a".repeat(64);
@@ -85,4 +86,29 @@ test("dashboard can toggle replacement mode on an existing reaction role", async
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, replaceRoles: true });
   assert.equal(JSON.parse(entries.get(key))["🔥"].replaceRoles, true);
+});
+
+test("normalizeAutomod accepts comma-separated allowed domains inside array entries", () => {
+  const normalized = normalizeAutomod({
+    enabled: true,
+    rules: {
+      links: {
+        enabled: true,
+        allow: ["example.com, https://www.wiki.warframe.com/w/Main_Page"]
+      }
+    }
+  });
+  assert.deepEqual(normalized.rules.links.allow, ["example.com", "wiki.warframe.com"]);
+});
+
+test("dashboard HTML script parses cleanly and confirms auto-moderation saves", async () => {
+  const { env } = makeEnv();
+  const response = await handleDashboard(new Request("https://ordis.test/dashboard"), env);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch, "Expected inline script in dashboard HTML");
+  assert.doesNotThrow(() => new Function(scriptMatch[1]));
+  assert.match(scriptMatch[1], /Auto-moderation enabled and saved\./);
+  assert.doesNotMatch(scriptMatch[1], /control\.extra\.value\b/);
 });
