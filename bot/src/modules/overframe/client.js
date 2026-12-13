@@ -7,7 +7,7 @@ export async function fetchWorldState({ fetchImpl = fetch, logger } = {}) {
   try {
     const res = await fetchImpl(OVERFRAME_WORLDSTATE, {
       headers: {
-        "User-Agent": "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Ordis)",
+        "User-Agent": "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Cephalon_Veyl)",
         Accept: "application/json"
       }
     });
@@ -28,7 +28,7 @@ export async function fetchItem({ slug, fetchImpl = fetch, logger } = {}) {
   try {
     const res = await fetchImpl(`${OVERFRAME_ITEMS}/${slug}`, {
       headers: {
-        "User-Agent": "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Ordis)",
+        "User-Agent": "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Cephalon_Veyl)",
         Accept: "application/json"
       }
     });

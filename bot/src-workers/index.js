@@ -84,7 +84,7 @@ let githubOidcJwks = null;
 let githubOidcJwksFetchedAt = 0;
 const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_OIDC_AUDIENCE = "https://ordis-bot.c0def4ce.workers.dev/api/market/push";
-const GITHUB_MARKET_WORKFLOW = "c0def4ce/Ordis/.github/workflows/market-stream.yml@refs/heads/main";
+const GITHUB_MARKET_WORKFLOW = "c0def4ce/Cephalon_Veyl/.github/workflows/market-stream.yml@refs/heads/main";
 
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -112,8 +112,8 @@ async function githubActionsTokenIsValid(token) {
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (header.alg !== "RS256" || typeof header.kid !== "string") return false;
   if (claims.iss !== GITHUB_OIDC_ISSUER || !audiences.includes(GITHUB_OIDC_AUDIENCE)) return false;
-  if (claims.repository !== "c0def4ce/Ordis" || claims.ref !== "refs/heads/main") return false;
-  if (claims.sub !== "repo:c0def4ce/Ordis:ref:refs/heads/main" || claims.ref_type !== "branch") return false;
+  if (claims.repository !== "c0def4ce/Cephalon_Veyl" || claims.ref !== "refs/heads/main") return false;
+  if (claims.sub !== "repo:c0def4ce/Cephalon_Veyl:ref:refs/heads/main" || claims.ref_type !== "branch") return false;
   if (claims.workflow_ref !== GITHUB_MARKET_WORKFLOW) return false;
   if (!["schedule", "workflow_dispatch"].includes(claims.event_name)) return false;
   if (!Number.isFinite(claims.exp) || claims.exp <= nowSeconds) return false;

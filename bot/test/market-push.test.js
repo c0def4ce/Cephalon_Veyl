@@ -111,11 +111,11 @@ test("market push accepts a signed GitHub Actions OIDC token for the main-branch
   const claims = encode({
     iss: "https://token.actions.githubusercontent.com",
     aud: "https://ordis-bot.c0def4ce.workers.dev/api/market/push",
-    repository: "c0def4ce/Ordis",
+    repository: "c0def4ce/Cephalon_Veyl",
     ref: "refs/heads/main",
     ref_type: "branch",
-    sub: "repo:c0def4ce/Ordis:ref:refs/heads/main",
-    workflow_ref: "c0def4ce/Ordis/.github/workflows/market-stream.yml@refs/heads/main",
+    sub: "repo:c0def4ce/Cephalon_Veyl:ref:refs/heads/main",
+    workflow_ref: "c0def4ce/Cephalon_Veyl/.github/workflows/market-stream.yml@refs/heads/main",
     event_name: "schedule",
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 300

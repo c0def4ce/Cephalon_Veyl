@@ -6,7 +6,7 @@ import { createOverframeClient } from "../modules/overframe/client.js";
 import { createWatchlistRepository } from "../modules/market/watchlist.js";
 import { createRivenRepository } from "../modules/riven/repository.js";
 
-const USER_AGENT = "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Ordis)";
+const USER_AGENT = "CephalonVeyl-Discord-Bot/0.1 (+https://github.com/c0def4ce/Cephalon_Veyl)";
 
 export function createContext({ config, logger, db }) {
   return Object.freeze({
