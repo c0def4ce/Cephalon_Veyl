@@ -154,6 +154,21 @@ async function githubActionsTokenIsValid(token) {
   }
 }
 
+async function relayRequestAuthorized(request, env) {
+  if (env.MARKET_RELAY_TOKEN && matchesBearerToken(request, env.MARKET_RELAY_TOKEN)) return true;
+  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+  return githubActionsTokenIsValid(token);
+}
+
+async function marketTopRequest(env, path, init) {
+  const response = await gatewayStub(env).fetch(new Request(`https://gateway.internal${path}`, init));
+  const body = await response.text();
+  return new Response(body, {
+    status: response.status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -207,6 +222,10 @@ export default {
         gateway,
         marketFeed: {
           connected: Boolean(marketFeed?.connected) && marketFeedAge < 90_000,
+          connecting: Boolean(marketFeed?.connecting),
+          lastError: marketFeed?.lastError ?? null,
+          lastAttemptAt: marketFeed?.lastAttemptAt ?? null,
+          lastEventAt: marketFeed?.lastEventAt ?? null,
           cachedOrders: marketFeed?.data?.length ?? 0,
           updatedAt: marketFeed?.updatedAt ?? null,
           lastOrderAt: marketFeed?.lastOrderAt ?? null
@@ -292,10 +311,6 @@ export default {
       }
     }
 
-    if (request.method !== "GET" && url.pathname.startsWith("/api/")) {
-      return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
-    }
-
     if (url.pathname === "/api/relics") {
       try {
         const asset = await env.ASSETS.fetch(new Request(new URL(RELICS_ASSET_PATH, url)));
@@ -349,12 +364,44 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/market/top/queue") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+      if (!await relayRequestAuthorized(request, env)) return json({ error: "Unauthorized" }, 401);
+      try {
+        return await marketTopRequest(env, "/market-top/queue");
+      } catch {
+        return json({ error: "Live market orders are temporarily unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/market/top/result") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+      if (!await relayRequestAuthorized(request, env)) return json({ error: "Unauthorized" }, 401);
+      try {
+        return await marketTopRequest(env, "/market-top/result", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: await request.text()
+        });
+      } catch {
+        return json({ error: "Live market orders are temporarily unavailable" }, 502);
+      }
+    }
+
+    if (request.method !== "GET" && url.pathname.startsWith("/api/")) {
+      return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+    }
+
     if (url.pathname === "/api/market/top") {
       const slug = url.searchParams.get("slug") || "";
       if (!/^[a-z0-9_-]{1,120}$/i.test(slug)) return json({ error: "A valid market item slug is required" }, 400);
+
       try {
-        const quote = await createMarket(env).topOrders(slug);
-        return json(quote, 200, { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" });
+        if (env.MARKET_RELAY_URL && env.MARKET_RELAY_TOKEN) {
+          const relayUrl = `${env.MARKET_RELAY_URL.replace(/\/+$/, "")}/api/market/top?slug=${encodeURIComponent(slug)}`;
+          return await proxyJson(relayUrl, { cacheSeconds: 30, headers: { Authorization: `Bearer ${env.MARKET_RELAY_TOKEN}` } });
+        }
+        return await marketTopRequest(env, `/market-top?slug=${encodeURIComponent(slug)}`);
       } catch {
         return json({ error: "Live market orders are temporarily unavailable" }, 502);
       }

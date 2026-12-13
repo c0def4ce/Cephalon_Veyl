@@ -28,8 +28,14 @@ const MARKET_NEW_ORDER_ROUTE = "@wfm|event/subscriptions/newOrder";
 const MARKET_USER_AGENT = "CephalonVeyl-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const MARKET_RECONNECT_MS = 2_000;
 const MARKET_MAX_RECONNECT_MS = 60_000;
+const MARKET_CONNECT_TIMEOUT_MS = 15_000;
 const MARKET_FLUSH_MS = 5_000;
 const MARKET_HEARTBEAT_MS = 30_000;
+const MARKET_TOP_QUEUE_LIMIT = 25;
+const MARKET_TOP_QUEUE_MAX_AGE_MS = 10 * 60_000;
+const MARKET_TOP_FRESH_MS = 60_000;
+const MARKET_TOP_KEY_PREFIX = "market:top:";
+const MARKET_TOP_QUEUE_KEY = "market:top:queue";
 const BOT_ACTIVITY = {
   name: "Monitoring the Origin System",
   type: 2,
@@ -57,6 +63,35 @@ export function normalizeMarketOrder(order) {
       platform: String(order.user?.platform || "pc").slice(0, 16)
     }
   };
+}
+
+function marketTopSlug(value) {
+  const slug = String(value || "").trim().toLowerCase();
+  return /^[a-z0-9_-]{1,120}$/.test(slug) ? slug : null;
+}
+
+function normalizeQuoteOrders(orders) {
+  return (Array.isArray(orders) ? orders : [])
+    .map(order => ({
+      platinum: Number(order?.platinum),
+      quantity: Math.max(1, Number(order?.quantity) || 1),
+      perTrade: order?.perTrade ?? null,
+      rank: order?.rank ?? null,
+      seller: {
+        name: String(order?.seller?.name ?? order?.user?.ingameName ?? "Unknown").slice(0, 64),
+        status: String(order?.seller?.status ?? order?.user?.status ?? "unknown").slice(0, 24),
+        reputation: order?.seller?.reputation ?? null
+      }
+    }))
+    .filter(order => Number.isFinite(order.platinum) && order.platinum > 0)
+    .slice(0, 10);
+}
+
+function quoteJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
 }
 
 export class GatewayBot {
@@ -95,6 +130,7 @@ export class GatewayBot {
     this.marketReconnectDelay = MARKET_RECONNECT_MS;
     this.marketLastError = null;
     this.marketLastEventAt = null;
+    this.marketLastAttemptAt = null;
     this.marketPersistedConnected = null;
     this.marketPersistedAt = 0;
   }
@@ -193,6 +229,10 @@ export class GatewayBot {
       });
     }
 
+    if (url.pathname.startsWith("/market-top")) {
+      return this.handleMarketTop(request, url);
+    }
+
     await this.ensureConnected();
     await this.ensureMarketFeed();
     return new Response(JSON.stringify({
@@ -203,6 +243,97 @@ export class GatewayBot {
       membersIntent: this.members,
       messageContentIntent: this.messageContent
     }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
+
+  async handleMarketTop(request, url) {
+    if (url.pathname === "/market-top/queue") {
+      if (request.method !== "GET") return quoteJson({ error: "Method not allowed" }, 405);
+      const queue = await this.marketTopQueue();
+      return quoteJson({ slugs: queue.map(entry => entry.slug) });
+    }
+
+    if (url.pathname === "/market-top/enqueue") {
+      if (request.method !== "POST") return quoteJson({ error: "Method not allowed" }, 405);
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return quoteJson({ error: "Invalid JSON payload" }, 400);
+      }
+      const slug = marketTopSlug(body?.slug);
+      if (!slug) return quoteJson({ error: "A valid market item slug is required" }, 400);
+      await this.enqueueMarketTop(slug);
+      return quoteJson({ queued: true, slug }, 202);
+    }
+
+    if (url.pathname === "/market-top/result") {
+      if (request.method !== "POST") return quoteJson({ error: "Method not allowed" }, 405);
+      let payload;
+      try {
+        payload = await request.json();
+      } catch {
+        return quoteJson({ error: "Invalid JSON payload" }, 400);
+      }
+      const results = Array.isArray(payload?.results) ? payload.results.slice(0, 10) : [];
+      const accepted = [];
+      for (const result of results) {
+        const slug = marketTopSlug(result?.slug);
+        if (!slug) continue;
+        const quote = {
+          sell: normalizeQuoteOrders(result?.sell ?? result?.quote?.sell),
+          buy: normalizeQuoteOrders(result?.buy ?? result?.quote?.buy),
+          source: "warframe.market",
+          fetchedAt: Date.now()
+        };
+        await this.state.storage.put(`${MARKET_TOP_KEY_PREFIX}${slug}`, quote);
+        accepted.push(slug);
+      }
+      if (accepted.length) {
+        const done = new Set(accepted);
+        const queue = await this.marketTopQueue();
+        await this.writeMarketTopQueue(queue.filter(entry => !done.has(entry.slug)));
+      }
+      return quoteJson({ accepted: accepted.length, slugs: accepted }, 202);
+    }
+
+    if (url.pathname === "/market-top") {
+      if (request.method !== "GET") return quoteJson({ error: "Method not allowed" }, 405);
+      const slug = marketTopSlug(url.searchParams.get("slug"));
+      if (!slug) return quoteJson({ error: "A valid market item slug is required" }, 400);
+      const quote = await this.state.storage.get(`${MARKET_TOP_KEY_PREFIX}${slug}`);
+      if (quote && Number.isFinite(Number(quote.fetchedAt)) && Date.now() - Number(quote.fetchedAt) < MARKET_TOP_FRESH_MS) {
+        return quoteJson(quote);
+      }
+      await this.enqueueMarketTop(slug);
+      return quoteJson({
+        pending: true,
+        slug,
+        retryAfterMs: 2_500,
+        message: "The live quote was queued for the market stream."
+      }, 202);
+    }
+
+    return quoteJson({ error: "Not found" }, 404);
+  }
+
+  async marketTopQueue() {
+    const stored = await this.state.storage.get(MARKET_TOP_QUEUE_KEY);
+    const entries = Array.isArray(stored) ? stored : [];
+    const now = Date.now();
+    return entries
+      .filter(entry => entry && marketTopSlug(entry.slug) && now - Number(entry.at || 0) < MARKET_TOP_QUEUE_MAX_AGE_MS)
+      .slice(0, MARKET_TOP_QUEUE_LIMIT);
+  }
+
+  async writeMarketTopQueue(entries) {
+    await this.state.storage.put(MARKET_TOP_QUEUE_KEY, entries.slice(0, MARKET_TOP_QUEUE_LIMIT));
+  }
+
+  async enqueueMarketTop(slug) {
+    const queue = await this.marketTopQueue();
+    if (queue.some(entry => entry.slug === slug)) return;
+    queue.push({ slug, at: Date.now() });
+    await this.writeMarketTopQueue(queue);
   }
 
   async marketFeedResponse() {
@@ -217,6 +348,10 @@ export class GatewayBot {
       source: "warframe.market",
       data: snapshot?.data ?? [],
       connected: this.marketConnected || (Boolean(snapshot?.connected) && age < 90_000),
+      connecting: this.marketConnecting,
+      lastError: this.marketLastError,
+      lastAttemptAt: this.marketLastAttemptAt,
+      lastEventAt: this.marketLastEventAt ?? snapshot?.lastOrderAt ?? null,
       updatedAt: snapshot?.updatedAt ?? null,
       lastOrderAt: snapshot?.lastOrderAt ?? null
     }), {
@@ -271,6 +406,11 @@ export class GatewayBot {
   }
 
   async ensureMarketFeed() {
+    // Warframe.market answers Worker-originated upgrades with a Cloudflare
+    // managed challenge, so the live feed is ingested by the documented
+    // WebSocket client running in GitHub Actions and pushed into this Durable
+    // Object. Leave the direct socket available for controlled experiments.
+    if (this.env?.MARKET_DIRECT_SOCKET !== "true") return;
     if (this.marketConnected || this.marketConnecting) return;
     await this.connectMarketFeed();
   }
@@ -278,16 +418,22 @@ export class GatewayBot {
   async connectMarketFeed() {
     if (this.marketConnected || this.marketConnecting) return;
     this.marketConnecting = true;
+    this.marketLastAttemptAt = new Date().toISOString();
     try {
       const response = await fetch(MARKET_SOCKET_URL, {
         headers: {
           Upgrade: "websocket",
           "Sec-WebSocket-Protocol": "wfm",
+          Origin: "https://warframe.market",
           "User-Agent": MARKET_USER_AGENT
-        }
+        },
+        signal: AbortSignal.timeout(MARKET_CONNECT_TIMEOUT_MS)
       });
       const ws = response.webSocket;
-      if (!ws) throw new Error(`Warframe.market did not accept the websocket upgrade (HTTP ${response.status})`);
+      if (!ws) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`Warframe.market did not accept the websocket upgrade (HTTP ${response.status}${detail ? `: ${detail.slice(0, 160)}` : ""})`);
+      }
       ws.accept();
       this.marketWs = ws;
       this.marketConnected = true;

@@ -1,5 +1,6 @@
 import { createMarketClient } from "../modules/market/client.js";
 import { startMarketStream } from "../modules/market/stream.js";
+import { startTopOrderRelay } from "../modules/market/top-orders.js";
 
 const token = process.env.MARKET_RELAY_TOKEN?.trim();
 const pushUrl = process.env.MARKET_PUSH_URL?.trim() || "https://ordis-bot.c0def4ce.workers.dev/api/market/push";
@@ -60,17 +61,27 @@ const stream = startMarketStream({
   getPushToken: hasGithubOidc ? getGithubActionsToken : null,
   logger
 });
+const quotes = startTopOrderRelay({
+  market,
+  baseUrl: pushUrl,
+  pushToken: token && token.length >= 32 ? token : null,
+  getPushToken: hasGithubOidc ? getGithubActionsToken : null,
+  logger,
+  userAgent
+});
 
 const maxRuntimeMs = Number(process.env.MARKET_STREAM_MAX_RUNTIME_MS || 0);
 if (Number.isFinite(maxRuntimeMs) && maxRuntimeMs > 0) {
   setTimeout(() => {
     logger.info("Scheduled market-stream window ended");
     stream.close();
+    quotes.close();
   }, maxRuntimeMs);
 }
 
 function shutdown() {
   stream.close();
+  quotes.close();
 }
 
 process.once("SIGINT", shutdown);

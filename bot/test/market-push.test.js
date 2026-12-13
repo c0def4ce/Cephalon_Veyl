@@ -8,6 +8,7 @@ const TOKEN = "veyl-market-push-test-token-123456789012345";
 
 function makeEnv(token = TOKEN) {
   const storage = new Map();
+  const kv = new Map();
   const durable = new GatewayBot({
     storage: {
       async get(key) {
@@ -18,9 +19,21 @@ function makeEnv(token = TOKEN) {
       }
     }
   }, {});
+  const kvStore = {
+    async get(key, type) {
+      if (!kv.has(key)) return null;
+      const value = kv.get(key);
+      if (type === "json") return typeof value === "string" ? JSON.parse(value) : value;
+      return value;
+    },
+    async put(key, value) {
+      kv.set(key, value);
+    }
+  };
   return {
     env: {
       MARKET_RELAY_TOKEN: token,
+      ORDIS_KV: kvStore,
       GATEWAY: {
         idFromName: name => name,
         get: () => ({
@@ -28,7 +41,9 @@ function makeEnv(token = TOKEN) {
         })
       },
       storage
-    }
+    },
+    kv,
+    kvStore
   };
 }
 
@@ -145,4 +160,66 @@ test("market push accepts a signed GitHub Actions OIDC token for the main-branch
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("market quote requests queue for the stream runner and serve published results", async () => {
+  const { env } = makeEnv();
+
+  const queued = await worker.fetch(new Request("https://veyl.test/api/market/top?slug=wisp_prime_set"), env, {});
+  assert.equal(queued.status, 202);
+  assert.deepEqual(await queued.json(), {
+    pending: true,
+    slug: "wisp_prime_set",
+    retryAfterMs: 2500,
+    message: "The live quote was queued for the market stream."
+  });
+
+  const unauthorized = await worker.fetch(new Request("https://veyl.test/api/market/top/queue"), env, {});
+  assert.equal(unauthorized.status, 401);
+
+  const queue = await worker.fetch(new Request("https://veyl.test/api/market/top/queue", {
+    headers: { Authorization: `Bearer ${TOKEN}` }
+  }), env, {});
+  assert.equal(queue.status, 200);
+  assert.deepEqual(await queue.json(), { slugs: ["wisp_prime_set"] });
+
+  const published = await worker.fetch(new Request("https://veyl.test/api/market/top/result", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      results: [{
+        slug: "wisp_prime_set",
+        sell: [{ platinum: 60, quantity: 2, seller: { name: "Tenno", status: "ingame" } }],
+        buy: [{ platinum: 42, quantity: 1, seller: { name: "Buyer", status: "online" } }]
+      }]
+    })
+  }), env, {});
+  assert.equal(published.status, 202);
+  assert.deepEqual(await published.json(), { accepted: 1, slugs: ["wisp_prime_set"] });
+
+  const quote = await worker.fetch(new Request("https://veyl.test/api/market/top?slug=wisp_prime_set"), env, {});
+  assert.equal(quote.status, 200);
+  const body = await quote.json();
+  assert.equal(body.sell[0].platinum, 60);
+  assert.equal(body.sell[0].seller.name, "Tenno");
+  assert.equal(body.buy[0].platinum, 42);
+  assert.equal(body.source, "warframe.market");
+
+  const empty = await worker.fetch(new Request("https://veyl.test/api/market/top/queue", {
+    headers: { Authorization: `Bearer ${TOKEN}` }
+  }), env, {});
+  assert.deepEqual(await empty.json(), { slugs: [] });
+});
+
+test("market quote results reject unauthorized publishers and malformed slugs", async () => {
+  const { env } = makeEnv();
+  const unauthorized = await worker.fetch(new Request("https://veyl.test/api/market/top/result", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ results: [{ slug: "wisp_prime_set" }] })
+  }), env, {});
+  assert.equal(unauthorized.status, 401);
+
+  const malformed = await worker.fetch(new Request("https://veyl.test/api/market/top?slug=../etc/passwd"), env, {});
+  assert.equal(malformed.status, 400);
 });

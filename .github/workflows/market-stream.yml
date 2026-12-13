@@ -1,10 +1,13 @@
 name: Warframe market stream
 
 on:
-  # The Worker's Durable Object now holds the official Warframe.market socket
-  # directly. Keep this runner as a manual fallback instead of consuming a full
-  # hour of GitHub Actions time every hour.
+  # The documented Warframe.market WebSocket client runs here because the
+  # marketplace's Cloudflare protection rejects Worker-originated upgrades.
+  # One runner stays active for almost the full hourly cycle and pushes the
+  # feed to the Worker through GitHub OIDC.
   workflow_dispatch:
+  schedule:
+    - cron: "7 * * * *"
 
 permissions:
   contents: read
@@ -16,6 +19,10 @@ concurrency:
 
 jobs:
   market-stream:
+    # GitHub Actions minutes are free on public repositories. Guard the hourly
+    # schedule so a still-private copy never burns through its paid minute
+    # quota; manual runs remain available for testing at any time.
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:

@@ -60,6 +60,7 @@ let recentMarketFetchedAt = null;
 let recentMarketUnavailable = false;
 let recentMarketSource = null;
 let recentMarketStreaming = false;
+let recentMarketUpdatedAt = null;
 let recentMarketLoading = false;
 const marketQuotes = new Map();
 let marketQuoteLoading = new Set();
@@ -357,6 +358,21 @@ async function getJson(url) {
   return response.json();
 }
 
+async function getJsonStatus(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  return { status: response.status, body };
+}
+
+function pause(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 function responseData(payload) {
   const data = Array.isArray(payload) ? payload : (payload?.data ?? payload?.items ?? payload?.relics ?? []);
   return Array.isArray(data) ? data : Object.values(data || {});
@@ -517,6 +533,7 @@ async function loadRecentMarketListings() {
     const seen = new Set();
     recentMarketSource = payload?.source || "warframe.market";
     recentMarketStreaming = payload?.streaming === true;
+    recentMarketUpdatedAt = payload?.updatedAt || payload?.lastOrderAt || null;
     recentMarketListings = orders
       .filter(order => order && order.type === "sell" && order.visible !== false && Number(order.platinum) > 0)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -563,7 +580,7 @@ function renderRecentMarketListings() {
     ? `<strong>Recently listed direct sales &middot; riven contracts</strong><span>The live Warframe.market feed could not be reached from this deployment, so the newest BUYOUT riven listings from rivens.wf are shown instead. Select a listing to open it, or search the catalogue above.</span><a href="${RIVENS_WF}" target="_blank" rel="noopener noreferrer">OPEN RIVENS.WF</a>`
     : recentMarketStreaming
       ? `<strong>Live PC/crossplay direct-sale orders</strong><span>New Warframe.market listings arrive through the official live order stream. This board refreshes every 15 seconds; select an item to open its live order book, or search above for prices.</span>`
-      : `<strong>Recently listed for direct sale</strong><span>Newest available PC/crossplay sell orders from warframe.market. Select an item to open its live order book, or search above for prices.</span>`;
+      : `<strong>Stream offline &middot; last update ${escapeHtml(shortAge(recentMarketUpdatedAt))}</strong><span>The official Warframe.market stream relay is between runs. Cached listings stay visible and per-item quotes resume automatically when it reconnects.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a>`;
   return `<div class="source-callout" style="margin-bottom:12px">${note}</div>` + table(["ITEM", "SELLER", "PRICE", "QTY", "LISTED", "OPEN"], rows);
 }
 
@@ -820,7 +837,7 @@ const modules = {
   "Progress Tracker": { defaults: {}, markup: progressModuleMarkup },
   "Market": {
     defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope), `${MARKET_ATTRIBUTION} · LIVE RECENT ORDERS · CACHED 60 SECONDS · <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
-    results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!q && f.scope === "All") return renderRecentMarketListings(); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside Cephalon Veyl right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy?" disabled":""}>${busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
+    results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!q && f.scope === "All") return renderRecentMarketListings(); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside Cephalon Veyl right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy||!recentMarketStreaming?" disabled":""}>${!recentMarketStreaming?"STREAM OFFLINE":busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
   },
   "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current asking prices. Live contracts from riven.market appear above; weekly averages come from Warframe Status.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">BROWSE LIVE CONTRACTS ↗</a></div>`, `RIVEN.MARKET LIVE CONTRACTS · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return renderRivenAuctions()+emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return renderRivenAuctions()+emptyState("No matching Riven weapons","Try a different weapon name."); return renderRivenAuctions()+table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","CONTRACTS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;const icon=r.thumb?marketItemIcon(r):primeIcon("icon-riven.png","item-image");return `<tr><td>${icon}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">OPEN RIVEN.MARKET ↗</a></td></tr>`;})); } },
   "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Eleanor's Coda foundry · Höllvania Central Mall</strong><span>Active Coda weapons rotate every 4 days at 00:00 UTC. Trade 10 Live Heartcells from a vanquished Technocyte Coda for one weapon.</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">CODA WEAPONS REFERENCE ↗</a></div>`,`LIVE CODA CATALOGUE · WARFRAME STATUS · ROTATION EVERY 4 DAYS`), results: () => renderCodaIntel()+`<div class="source-callout" style="margin-top:14px"><strong>Kuva Lich and Sister contracts</strong><span>Trade adversaries and their weapons directly on Warframe.market. Cephalon Veyl does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>` },
@@ -1215,16 +1232,29 @@ function onAction(event) {
     marketQuoteLoading.add(id);
     marketQuoteError.delete(id);
     refreshResults();
-    getJson(`/api/market/top?slug=${encodeURIComponent(id)}`).then(payload => {
-      marketQuotes.set(id, payload);
-      playSfx("chime", 0.22);
-    }).catch(() => {
-      marketQuoteError.add(id);
-      showToast("Cephalon Veyl live orders are not connected yet. Open the item on Warframe.market for current listings.");
-    }).finally(() => {
-      marketQuoteLoading.delete(id);
-      refreshResults();
-    });
+    (async () => {
+      try {
+        let quote = null;
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          const { status, body } = await getJsonStatus(`/api/market/top?slug=${encodeURIComponent(id)}`);
+          if (status === 200 && body) {
+            quote = body;
+            break;
+          }
+          if (status !== 202) throw new Error(`Quote returned ${status}`);
+          await pause(Number(body?.retryAfterMs) || 2_500);
+        }
+        if (!quote) throw new Error("Quote relay timed out");
+        marketQuotes.set(id, quote);
+        playSfx("chime", 0.22);
+      } catch {
+        marketQuoteError.add(id);
+        showToast("Cephalon Veyl live orders are not connected yet. Open the item on Warframe.market for current listings.");
+      } finally {
+        marketQuoteLoading.delete(id);
+        refreshResults();
+      }
+    })();
   } else if (action === "relic-more") {
     relicVisibleLimit += RELIC_PAGE_SIZE;
     refreshResults();
