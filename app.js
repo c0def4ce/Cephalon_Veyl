@@ -507,11 +507,11 @@ function shortAge(value) {
   const text = String(value).trim();
   const time = new Date(text).getTime();
   if (!Number.isFinite(time)) return text;
-  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
-  if (seconds < 60) return `${Math.max(1, seconds)}s ago`;
-  if (seconds < HOUR) return `${Math.round(seconds / MINUTE)}m ago`;
-  if (seconds < DAY) return `${Math.round(seconds / HOUR)}h ago`;
-  return `${Math.round(seconds / DAY)}d ago`;
+  const elapsed = Math.max(0, Date.now() - time);
+  if (elapsed < MINUTE) return `${Math.max(1, Math.round(elapsed / 1000))}s ago`;
+  if (elapsed < HOUR) return `${Math.round(elapsed / MINUTE)}m ago`;
+  if (elapsed < DAY) return `${Math.round(elapsed / HOUR)}h ago`;
+  return `${Math.round(elapsed / DAY)}d ago`;
 }
 
 function shortDuration(seconds) {
