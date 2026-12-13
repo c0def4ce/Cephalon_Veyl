@@ -1,4 +1,4 @@
-import { ordisEmbed, errorEmbed } from "./embeds.js";
+import { veylEmbed, errorEmbed } from "./embeds.js";
 import { command, str, int, CONTEXT } from "../options.js";
 import { subcommandOf, argsOf, focusedOf } from "../parse.js";
 import { createMarket, MarketError } from "../market.js";
@@ -8,7 +8,7 @@ import { findItems, resolveItem } from "../../src/modules/market/search.js";
 const MAX_PLATINUM = 900_000;
 const MAX_POSITIVE_STATS = 3;
 const SOURCE_NOTE = "Reference data: riven.market and rivens.wf public listings · not affiliated with either site or Digital Extremes";
-const ALERTS_NOTE = "Checks the live riven.market contract board against each saved entry right now. ORDIS does not send background messages for these entries yet.";
+const ALERTS_NOTE = "Checks the live riven.market contract board against each saved entry right now. CEPHALON VEYL does not send background messages for these entries yet.";
 const PRIVATE = new Set(["track", "list", "untrack", "alerts"]);
 
 function auctionStats(auction) {
@@ -72,7 +72,7 @@ async function trackRiven(interaction, env, args, userId) {
   if (id === null) return { embeds: [errorEmbed(`You can track up to ${RIVEN_WATCH_LIMIT} rivens. Remove one with /riven untrack.`)] };
 
   return {
-    embeds: [ordisEmbed({
+    embeds: [veylEmbed({
       title: "RIVEN // TRACKING SAVED",
       description: `Entry #${id} saved for **${weapon.name}**.`,
       fields: [
@@ -125,7 +125,7 @@ const rivenCommand = {
       if (sub === "weapons") {
         const matches = findItems(await market.rivenWeapons(), args.query, 10);
         return {
-          embeds: [ordisEmbed({
+          embeds: [veylEmbed({
             title: "RIVEN // WEAPONS",
             description: matches.length === 0
               ? "No riven weapons match that name."
@@ -138,7 +138,7 @@ const rivenCommand = {
       if (sub === "stats") {
         const matches = findItems(await market.rivenAttributes(), args.query, 10);
         return {
-          embeds: [ordisEmbed({
+          embeds: [veylEmbed({
             title: "RIVEN // STATS",
             description: matches.length === 0
               ? "No riven stats match that name."
@@ -157,7 +157,7 @@ const rivenCommand = {
           return `**#${r.id}** ${r.weaponName} · ${stats}${r.maxPrice ? ` · max ${r.maxPrice}p` : ""}${r.note ? ` · ${r.note}` : ""}`;
         });
         return {
-          embeds: [ordisEmbed({
+          embeds: [veylEmbed({
             title: "RIVEN // TRACKED",
             description: rows.length === 0
               ? "You are not tracking any rivens. Use /riven track to add one."
@@ -170,7 +170,7 @@ const rivenCommand = {
         const removed = await removeRivenWatch(env.ORDIS_KV, userId, args.id);
         return {
           embeds: [removed
-            ? ordisEmbed({ title: "RIVEN // UNTRACKED", description: `Entry #${args.id} was removed.` })
+            ? veylEmbed({ title: "RIVEN // UNTRACKED", description: `Entry #${args.id} was removed.` })
             : errorEmbed(`No tracked entry #${args.id} belongs to you.`)]
         };
       }
@@ -178,7 +178,7 @@ const rivenCommand = {
       const watches = await getRivenWatches(env.ORDIS_KV, userId);
       const count = watches.length;
       if (watches.length === 0) {
-        return { embeds: [ordisEmbed({ title: "RIVEN // LIVE CHECK", description: "You are not tracking any rivens. Use /riven track to add one." })] };
+        return { embeds: [veylEmbed({ title: "RIVEN // LIVE CHECK", description: "You are not tracking any rivens. Use /riven track to add one." })] };
       }
 
       const matchesByEntry = [];
@@ -205,7 +205,7 @@ const rivenCommand = {
       }
 
       return {
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "RIVEN // LIVE CHECK",
           description: matchesByEntry.length > 0
             ? `Found live listings for ${matchesByEntry.length} of your ${count} tracked entries. Sorted by lowest price.`

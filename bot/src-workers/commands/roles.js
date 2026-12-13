@@ -1,4 +1,4 @@
-import { ordisEmbed } from "./embeds.js";
+import { veylEmbed } from "./embeds.js";
 import { command, user, role, str, channel, MEMBER_PERMS } from "../options.js";
 import { subcommandOf, argsOf } from "../parse.js";
 import { discord, discordOrNull } from "../discord.js";
@@ -23,7 +23,7 @@ function roleProblem(actors, roleId, { checkModerator }) {
   if (!target) return "That role does not exist in this server.";
   if (roleId === actors.guildId) return "The @everyone role cannot be assigned.";
   if (target.managed) return "That role is managed by an integration and cannot be assigned.";
-  if (target.position >= actors.bot.top) return "ORDIS's highest role must be above that role.";
+  if (target.position >= actors.bot.top) return "CEPHALON VEYL's highest role must be above that role.";
   if (checkModerator && actors.moderator.id !== actors.guild.owner_id && target.position >= actors.moderator.top) {
     return "Your highest role must be above that role.";
   }
@@ -32,7 +32,7 @@ function roleProblem(actors, roleId, { checkModerator }) {
 
 function requireManageRoles(actors) {
   if (!hasPermission(actors.moderator.perms, PERMS.ManageRoles)) return "You do not have the permission needed for this action.";
-  if (!hasPermission(actors.bot.perms, PERMS.ManageRoles)) return "ORDIS lacks the Manage Roles permission.";
+  if (!hasPermission(actors.bot.perms, PERMS.ManageRoles)) return "CEPHALON VEYL lacks the Manage Roles permission.";
   return null;
 }
 
@@ -74,7 +74,7 @@ const roleCommand = {
 };
 
 const joinroleCommand = {
-  definition: command("joinrole", "Set the role ORDIS gives to new members.", {
+  definition: command("joinrole", "Set the role CEPHALON VEYL gives to new members.", {
     defaultPermissions: MEMBER_PERMS.MANAGE_ROLES,
     options: [
       { type: 1, name: "set", description: "Give this role to every new member.", options: [role("role", "Role to give on join.", true)] },
@@ -89,7 +89,7 @@ const joinroleCommand = {
     const sub = subcommandOf(interaction);
     if (sub === "show") {
       const settings = await getGuildSettings(env.ORDIS_KV, actors.guildId);
-      return { embeds: [ordisEmbed({ title: "JOIN ROLE", description: settings.joinRoleId ? `<@&${settings.joinRoleId}>` : "Not set" })] };
+      return { embeds: [veylEmbed({ title: "JOIN ROLE", description: settings.joinRoleId ? `<@&${settings.joinRoleId}>` : "Not set" })] };
     }
 
     const denied = requireManageRoles(actors);
@@ -121,7 +121,7 @@ async function reactionAdd(interaction, env, actors, args) {
   try {
     await discord(env, "PUT", `/channels/${channelId}/messages/${args.message_id}/reactions/${emojiPathSegment(emoji)}/@me`);
   } catch {
-    return fail("ORDIS could not use that emoji. Use a standard emoji or one from this server.");
+    return fail("CEPHALON VEYL could not use that emoji. Use a standard emoji or one from this server.");
   }
 
   await setReactionRole(env.ORDIS_KV, actors.guildId, args.message_id, emojiKey(emoji), { roleId: args.role, channelId });
@@ -170,7 +170,7 @@ const reactionroleCommand = {
     const map = await getReactionRoles(env.ORDIS_KV, actors.guildId, args.message_id);
     const lines = Object.entries(map).map(([key, entry]) => `${key} → <@&${entry.roleId}>`);
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: "REACTION ROLES",
         description: lines.length ? lines.join("\n") : "No reaction roles on that message."
       })]

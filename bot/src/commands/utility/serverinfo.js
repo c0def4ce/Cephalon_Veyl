@@ -1,5 +1,5 @@
 import { InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { discordTimestamp } from "../../core/format.js";
 
 export default {
@@ -13,7 +13,7 @@ export default {
     const owner = await guild.fetchOwner().catch(() => null);
 
     await interaction.reply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: guild.name.toUpperCase(),
         thumbnail: guild.iconURL({ size: 256 }),
         fields: [

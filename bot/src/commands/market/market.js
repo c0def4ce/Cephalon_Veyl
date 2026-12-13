@@ -1,5 +1,5 @@
 import { InteractionContextType, MessageFlags, SlashCommandBuilder } from "discord.js";
-import { errorEmbed, ordisEmbed, WARNING_COLOUR } from "../../core/embeds.js";
+import { errorEmbed, veylEmbed, WARNING_COLOUR } from "../../core/embeds.js";
 import { discordTimestamp, truncate } from "../../core/format.js";
 import { assetUrl, MarketNotFoundError, MarketUnavailableError } from "../../modules/market/client.js";
 import { findItems, resolveItem } from "../../modules/market/search.js";
@@ -120,7 +120,7 @@ export default {
       const rows = context.repositories.watchlist.list(userId);
       const lines = rows.map(r => `**${r.item_name}**${r.target_platinum ? ` · target ${r.target_platinum}p` : ""}`);
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "MARKET // WATCHLIST",
           description: rows.length === 0
             ? "Your watchlist is empty. Use /market watch to add an item."
@@ -135,7 +135,7 @@ export default {
       if (!items) return;
       const matches = findItems(items.data, query, 10);
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "MARKET // SEARCH",
           description: matches.length === 0
             ? `No items match "${truncate(query, 60)}".`
@@ -154,7 +154,7 @@ export default {
         return interaction.editReply({ embeds: [errorEmbed(`Your watchlist is full (${WATCHLIST_LIMIT} items). Remove one with /market unwatch.`)] });
       }
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: result === "added" ? "WATCHLIST // ADDED" : "WATCHLIST // UPDATED",
           description: `**${item.name}** is on your watchlist${target ? ` with a target of ${target}p` : ""}.`
         })]
@@ -165,7 +165,7 @@ export default {
       const removed = context.repositories.watchlist.remove(userId, item.slug);
       return interaction.editReply({
         embeds: [removed
-          ? ordisEmbed({ title: "WATCHLIST // REMOVED", description: `**${item.name}** was removed from your watchlist.` })
+          ? veylEmbed({ title: "WATCHLIST // REMOVED", description: `**${item.name}** was removed from your watchlist.` })
           : errorEmbed(`**${item.name}** is not on your watchlist.`)]
       });
     }
@@ -184,7 +184,7 @@ export default {
       const description = [freshness(detail), data.description ? truncate(data.description, 400) : null, data.wikiLink ? `[Wiki](${data.wikiLink})` : null]
         .filter(Boolean).join("\n");
       return interaction.editReply({
-        embeds: [ordisEmbed({ title: data.name.toUpperCase(), description, fields, thumbnail: assetUrl(data.thumb) ?? undefined })]
+        embeds: [veylEmbed({ title: data.name.toUpperCase(), description, fields, thumbnail: assetUrl(data.thumb) ?? undefined })]
       });
     }
 
@@ -196,7 +196,7 @@ export default {
       const lowestSell = orders.sell.length ? Math.min(...orders.sell.map(o => o.platinum)) : null;
       const highestBuy = orders.buy.length ? Math.max(...orders.buy.map(o => o.platinum)) : null;
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: `MARKET // ${item.name.toUpperCase()}`,
           description: freshness(top),
           colour: top.stale ? WARNING_COLOUR : undefined,
@@ -211,7 +211,7 @@ export default {
     }
 
     return interaction.editReply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `MARKET // ORDERS · ${item.name.toUpperCase()}`,
         description: freshness(top),
         colour: top.stale ? WARNING_COLOUR : undefined,

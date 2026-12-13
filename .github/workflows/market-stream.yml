@@ -1,10 +1,9 @@
 name: Warframe market stream
 
 on:
-  schedule:
-    # GitHub schedules should avoid the top of the hour; keep one stream runner
-    # active for almost the full hourly cycle.
-    - cron: "7 * * * *"
+  # The Worker's Durable Object now holds the official Warframe.market socket
+  # directly. Keep this runner as a manual fallback instead of consuming a full
+  # hour of GitHub Actions time every hour.
   workflow_dispatch:
 
 permissions:

@@ -6,7 +6,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const OUTPUT = path.join(ROOT, "assets", "market", "relics.json");
 const DROPS_URL = "https://drops.warframestat.us/data/relics.json";
 const WFCD_URL = "https://raw.githubusercontent.com/WFCD/warframe-relic-data/HEAD/data/Relics.min.json";
-const USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const USER_AGENT = "CephalonVeyl-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const TIER_ORDER = ["Lith", "Meso", "Neo", "Axi", "Vanguard", "Requiem"];
 const REFINEMENTS = ["Intact", "Exceptional", "Flawless", "Radiant"];
 

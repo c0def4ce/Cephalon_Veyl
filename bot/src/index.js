@@ -53,11 +53,11 @@ async function main() {
     shutdown("unhandledRejection", 1);
   });
 
-  logger.info("Starting ORDIS", { commands: client.commands.size });
+  logger.info("Starting CEPHALON VEYL", { commands: client.commands.size });
   await client.login(config.token);
 }
 
 main().catch(error => {
-  process.stderr.write(`${JSON.stringify({ time: new Date().toISOString(), level: "error", msg: "ORDIS startup failed", error: error.message })}\n`);
+  process.stderr.write(`${JSON.stringify({ time: new Date().toISOString(), level: "error", msg: "CEPHALON VEYL startup failed", error: error.message })}\n`);
   process.exit(1);
 });

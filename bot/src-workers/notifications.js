@@ -1,5 +1,5 @@
 import { discord } from "./discord.js";
-import { ordisEmbed } from "./commands/embeds.js";
+import { veylEmbed } from "./commands/embeds.js";
 import { fetchWorldState } from "./modules/warframe.js";
 import { codaRotation } from "./coda.js";
 
@@ -46,7 +46,7 @@ function buildItems(data, now) {
 
   for (const alert of Array.isArray(data.alerts) ? data.alerts : []) {
     if (new Date(alert.expiry).getTime() <= now) continue;
-    push("alerts", `alert:${alert.id || alert.activation}:${alert.mission?.node ?? ""}`, ordisEmbed({
+    push("alerts", `alert:${alert.id || alert.activation}:${alert.mission?.node ?? ""}`, veylEmbed({
       title: `ALERT // ${alert.mission?.type ?? "MISSION"}`,
       description: `**${alert.mission?.node ?? "Unknown node"}**\nReward: **${rewardText(alert.mission?.reward)}**\nEnds ${timestamp(alert.expiry)}`
     }));
@@ -54,7 +54,7 @@ function buildItems(data, now) {
 
   const sortie = data.sortie;
   if (sortie && new Date(sortie.expiry).getTime() > now) {
-    push("sortie", `sortie:${sortie.id}`, ordisEmbed({
+    push("sortie", `sortie:${sortie.id}`, veylEmbed({
       title: "SORTIE // DAILY ROTATION",
       description: `Boss: **${sortie.boss ?? "Unknown"}** · ${sortie.faction ?? "Unknown faction"}\nEnds ${timestamp(sortie.expiry)}`,
       fields: [{
@@ -66,7 +66,7 @@ function buildItems(data, now) {
 
   const hunt = data.archonHunt;
   if (hunt && new Date(hunt.expiry).getTime() > now) {
-    push("archonHunt", `archon:${hunt.id}`, ordisEmbed({
+    push("archonHunt", `archon:${hunt.id}`, veylEmbed({
       title: "ARCHON HUNT // WEEKLY ROTATION",
       description: `Boss: **${hunt.boss ?? "Unknown"}** · ${hunt.faction ?? "Unknown faction"}\nEnds ${timestamp(hunt.expiry)}`,
       fields: [{
@@ -79,7 +79,7 @@ function buildItems(data, now) {
   const baro = data.voidTrader;
   if (baro && new Date(baro.activation).getTime() <= now && new Date(baro.expiry).getTime() > now) {
     const stock = (baro.inventory ?? []).map(entry => `**${entry.item}** · ${entry.ducats} ducats${entry.credits ? ` + ${entry.credits} credits` : ""}`);
-    push("voidTrader", `baro:${baro.id}:${baro.activation}`, ordisEmbed({
+    push("voidTrader", `baro:${baro.id}:${baro.activation}`, veylEmbed({
       title: "VOID TRADER // ARRIVED",
       description: `**${baro.character ?? "Baro Ki'Teer"}** is at **${baro.location ?? "a relay"}** until ${timestamp(baro.expiry)}.`,
       fields: [{ name: "STOCK", value: clip(stock.length ? stock.join("\n") : "Stock is not published yet.") }]
@@ -88,7 +88,7 @@ function buildItems(data, now) {
 
   for (const deal of Array.isArray(data.dailyDeals) ? data.dailyDeals : []) {
     if (new Date(deal.expiry).getTime() <= now) continue;
-    push("dailyDeals", `deal:${deal.id}`, ordisEmbed({
+    push("dailyDeals", `deal:${deal.id}`, veylEmbed({
       title: "DAILY DEAL // DARVO",
       description: `**${deal.item ?? "Market item"}** is **${deal.salePrice} platinum** (${deal.discount ?? 0}% off).\nOriginal price: ${deal.originalPrice ?? "—"} platinum · ${Number(deal.sold ?? 0).toLocaleString()}/${Number(deal.total ?? 0).toLocaleString()} sold\nEnds ${timestamp(deal.expiry)}`
     }));
@@ -96,7 +96,7 @@ function buildItems(data, now) {
 
   for (const event of Array.isArray(data.events) ? data.events : []) {
     if (new Date(event.expiry).getTime() <= now) continue;
-    push("events", `event:${event.id}`, ordisEmbed({
+    push("events", `event:${event.id}`, veylEmbed({
       title: "EVENT // ACTIVE",
       description: `**${event.description ?? "World event"}**\n${event.tooltip ?? event.node ?? ""}\nEnds ${timestamp(event.expiry)}`
     }));
@@ -105,14 +105,14 @@ function buildItems(data, now) {
   for (const news of Array.isArray(data.news) ? data.news : []) {
     const message = news.message || news.translations?.en;
     if (!message) continue;
-    push("news", `news:${news.id}`, ordisEmbed({
+    push("news", `news:${news.id}`, veylEmbed({
       title: "NEWS // ORIGIN SYSTEM",
       description: `${clip(message, 1500)}${news.link ? `\n\n[Read more](${news.link})` : ""}`
     }));
   }
 
   const rotation = codaRotation(now);
-  push("coda", `coda:${rotation.startedAt}`, ordisEmbed({
+  push("coda", `coda:${rotation.startedAt}`, veylEmbed({
     title: `ELEANOR // CODA ROTATION ${rotation.batch}`,
     description: `Eleanor is offering **Batch ${rotation.batch}** in the Höllvania Central Mall.\nChanges to **Batch ${rotation.nextBatch}** ${timestamp(rotation.nextRotation)}.`,
     fields: [{ name: "ACTIVE CODA WEAPONS", value: rotation.weapons.map(name => `• ${name}`).join("\n") }]

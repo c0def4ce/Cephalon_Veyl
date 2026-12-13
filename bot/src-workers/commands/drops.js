@@ -1,4 +1,4 @@
-import { ordisEmbed, WARNING_COLOUR } from "./embeds.js";
+import { veylEmbed, WARNING_COLOUR } from "./embeds.js";
 import { command, str } from "../options.js";
 import { normalizeDropQuery, searchDrops } from "../modules/drops.js";
 
@@ -33,7 +33,7 @@ export const whereCommand = {
     const query = normalizeDropQuery(requested);
     if (!query) {
       return {
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "DROP LOOKUP // INVALID QUERY",
           description: "Enter a drop name between 2 and 80 characters long.",
           colour: WARNING_COLOUR
@@ -46,7 +46,7 @@ export const whereCommand = {
       result = await searchDrops(query, { perItem: 6, maxItems: 5 });
     } catch {
       return {
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "DROP LOOKUP // SOURCE UNAVAILABLE",
           description: "The mission drop source is unavailable right now. Try again shortly.",
           colour: WARNING_COLOUR
@@ -56,7 +56,7 @@ export const whereCommand = {
 
     if (!result.items.length) {
       return {
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "DROP LOOKUP // NO MISSION DROP",
           description: `No mission drop source was found for **${query}**. It may come from a vendor, event, login reward, or another non-mission source.`,
           fields: [{ name: "SOURCE", value: SOURCE_NOTE, inline: false }]
@@ -72,7 +72,7 @@ export const whereCommand = {
     fields.push({ name: "SOURCE", value: SOURCE_NOTE, inline: false });
 
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `DROP LOOKUP // ${query.toUpperCase()}`,
         description: "Highest mission drop chances. Relic refinement variants of the same location are combined.",
         fields

@@ -3,7 +3,7 @@ import { startMarketStream } from "../modules/market/stream.js";
 
 const token = process.env.MARKET_RELAY_TOKEN?.trim();
 const pushUrl = process.env.MARKET_PUSH_URL?.trim() || "https://ordis-bot.c0def4ce.workers.dev/api/market/push";
-const userAgent = "ORDIS-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const userAgent = "CephalonVeyl-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const oidcAudience = "https://ordis-bot.c0def4ce.workers.dev/api/market/push";
 const oidcRequestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
 const oidcRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;

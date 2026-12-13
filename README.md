@@ -1,18 +1,15 @@
-ORDIS - Operational Relay and Digital Intelligence System
+# CEPHALON VEYL
 
-What is ORDIS?
+**Operational Relay and Digital Intelligence System**
 
-ORDIS is an independent, cloud-hosted Warframe companion ecosystem built around a Discord bot and an accompanying web dashboard.
-Currently awaiting confirmation from Digital Extremes, the project is in an unofficial status.
+CEPHALON VEYL is an independent, cloud-hosted Warframe companion ecosystem built around a Discord bot and an accompanying web dashboard. Currently awaiting confirmation from Digital Extremes, the project is in an unofficial status.
 
-ORDIS is designed to bring useful Warframe information, tools, notifications and community functionality together in one accessible service.
+CEPHALON VEYL is designed to bring useful Warframe information, tools, notifications and community functionality together in one accessible service.
 
-One of the fundamental architectural decisions we've made is to keep the system entirely cloud-based. 
-The project uses GitHub for its source code and Cloudflare's infrastructure, including Workers, to host and operate its services.
-This means ORDIS does not require players to install a desktop application, run a local server, or dedicate their own hardware to keeping the service operational. 
-Its functionality is delivered through cloud infrastructure, with Discord and the web dashboard serving as the primary points of interaction.
+One of the fundamental architectural decisions we've made is to keep the system entirely cloud-based. The project uses GitHub for its source code and Cloudflare's infrastructure, including Workers, to host and operate its services. This means CEPHALON VEYL does not require players to install a desktop application, run a local server, or dedicate their own hardware to keeping the service operational. Its functionality is delivered through cloud infrastructure, with Discord and the web dashboard serving as the primary points of interaction.
 
-ORDIS is being developed with functionality covering areas such as:
+CEPHALON VEYL is being developed with functionality covering areas such as:
+
 - Warframe world-state information and alerts.
 - Market information and item tracking.
 - Riven-related information and monitoring.
@@ -21,10 +18,10 @@ ORDIS is being developed with functionality covering areas such as:
 - Notifications and configurable Discord integrations.
 - Clan-oriented tools and community functionality.
 
-ORDIS is able to provide real-time updates to Discord servers and their respective channels by fetching data from Warframes world-state and data from warframe.market using their documented integration.
-ORDIS is also able to moderate servers through dashboard integration which can be accessed by server administrators.
+CEPHALON VEYL is able to provide real-time updates to Discord servers and their respective channels by fetching data from Warframe's world-state and data from warframe.market using their documented integration. CEPHALON VEYL is also able to moderate servers through dashboard integration which can be accessed by server administrators.
 
 It is currently equipped with the following:
+
 - Auto-roles
 - Reaction roles
 - Auto-moderation
@@ -32,10 +29,13 @@ It is currently equipped with the following:
 
 ## Screenshots
 
-Below are some screenshots of the ORDIS dashboard and Discord bot integration:
+Below are screenshots of the Cephalon Veyl dashboard and Discord bot integration:
 
-![ORDIS landing page](landing.png)
+![Cephalon Veyl landing page](landing.png)
+![World state intel](world-state.png)
 ![Market intel](market-intel.png)
 ![Relic intel](relic-intel.png)
-![Lich intel](lich-intel.png)
+![Riven watch](riven-watch.png)
+![Lich and Coda intel](lich-intel.png)
+![Drop tables](drop-tables.png)
 ![Discord bot dashboard](discordbotdashboard.png)

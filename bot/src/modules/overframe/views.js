@@ -1,6 +1,6 @@
 const MAX_ITEMS = 10;
 
-/** Parse overframe world-state into ORDIS views */
+/** Parse overframe world-state into CEPHALON VEYL views */
 export function overframeWorldStateViews(data, now) {
   if (!data) return null;
 

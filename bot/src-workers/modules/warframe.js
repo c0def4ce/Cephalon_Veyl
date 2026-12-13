@@ -1,5 +1,5 @@
 export const WORLDSTATE_URL = "https://api.warframestat.us/pc";
-const USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const USER_AGENT = "CephalonVeyl-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const MAX_ITEMS = 10;
 
 export async function fetchWorldState() {

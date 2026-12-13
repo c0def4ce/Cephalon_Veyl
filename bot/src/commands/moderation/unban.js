@@ -20,7 +20,7 @@ export default {
       return fail(interaction, "You do not have the permission needed for this action.");
     }
     if (!actors.bot.permissions.has(PermissionFlagsBits.BanMembers)) {
-      return fail(interaction, "ORDIS lacks the Discord permission needed for this action.");
+      return fail(interaction, "CEPHALON VEYL lacks the Discord permission needed for this action.");
     }
 
     const userId = interaction.options.getString("user_id", true).trim();

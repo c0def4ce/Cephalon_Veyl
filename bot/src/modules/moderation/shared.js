@@ -1,4 +1,4 @@
-import { errorEmbed, ordisEmbed } from "../../core/embeds.js";
+import { errorEmbed, veylEmbed } from "../../core/embeds.js";
 import { getLogChannelId } from "../../core/guild-settings.js";
 import { discordTimestamp } from "../../core/format.js";
 import { evaluateModeration } from "./policy.js";
@@ -33,7 +33,7 @@ export function checkChannelAction(actors, channel, permission) {
   const moderatorPermissions = channel.permissionsFor(actors.moderator);
   const botPermissions = channel.permissionsFor(actors.bot);
   if (!moderatorPermissions?.has(permission)) return "You do not have permission to manage that channel.";
-  if (!botPermissions?.has(permission)) return "ORDIS is missing the required permission in that channel.";
+  if (!botPermissions?.has(permission)) return "CEPHALON VEYL is missing the required permission in that channel.";
   return null;
 }
 
@@ -53,7 +53,7 @@ export async function recordCase(context, guild, { action, targetId, targetText,
     if (channel?.isTextBased()) {
       await channel.send({
         allowedMentions: { parse: [] },
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: `CASE ${caseNumber} // ${action.toUpperCase()}`,
           fields: [
             { name: "TARGET", value: targetText, inline: true },
@@ -74,7 +74,7 @@ export async function recordCase(context, guild, { action, targetId, targetText,
 const NO_MENTIONS = { parse: [] };
 
 export function succeed(interaction, { title, description, fields = [] }) {
-  return interaction.editReply({ allowedMentions: NO_MENTIONS, embeds: [ordisEmbed({ title, description, fields })] });
+  return interaction.editReply({ allowedMentions: NO_MENTIONS, embeds: [veylEmbed({ title, description, fields })] });
 }
 
 export function fail(interaction, message) {
@@ -85,16 +85,16 @@ export function reasonFor(interaction, reason) {
   return `${reason || "No reason given"} · by ${interaction.user.username}`;
 }
 
-/** Ensure ORDIS category and all required channels exist */
-export async function ensureOrdislCategory(guild) {
-  const categoryName = "ORDIS";
+/** Ensure CEPHALON VEYL category and all required channels exist */
+export async function ensureVeylCategory(guild) {
+  const categoryName = "CEPHALON VEYL";
   const channelNames = [
     "trading", "liches", "riven", "price-check",
     "builds", "alerts", "void-fissures", "arbitration",
     "invasions", "sorties", "archon-hunt"
   ];
 
-  // Find or create the ORDIS category
+  // Find or create the CEPHALON VEYL category
   let category = guild.channels.cache.find(
     c => c.type === 4 && c.name === categoryName  // type 4 = category
   );
@@ -109,7 +109,7 @@ export async function ensureOrdislCategory(guild) {
         permissionOverwrites: overwrites
       });
     } catch (err) {
-      console.error("Could not create ORDIS category:", err);
+      console.error("Could not create CEPHALON VEYL category:", err);
       return null;
     }
   }
@@ -122,7 +122,7 @@ export async function ensureOrdislCategory(guild) {
       try {
         channel = await category.channels.create(chName, {
           type: 0, // GUILD_TEXT
-          topic: `ORDIS · ${chName.replace(/-/g, " ")}`
+          topic: `CEPHALON VEYL · ${chName.replace(/-/g, " ")}`
         });
       } catch (err) {
         console.error(`Could not create channel ${chName}:`, err);

@@ -1,5 +1,5 @@
 import { InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed, errorEmbed, WARNING_COLOUR } from "../../core/embeds.js";
+import { veylEmbed, errorEmbed, WARNING_COLOUR } from "../../core/embeds.js";
 import { discordTimestamp, truncate } from "../../core/format.js";
 import { WorldStateUnavailableError } from "../../modules/warframe/client.js";
 import {
@@ -29,7 +29,7 @@ function lines(items, render, emptyText) {
 }
 
 function present(snapshot, title, description, fields = []) {
-  return ordisEmbed({
+  return veylEmbed({
     title,
     description: `${freshness(snapshot)}\n${description ?? ""}`.trim(),
     fields: [...fields, { name: "SOURCE", value: SOURCE_NOTE, inline: false }],

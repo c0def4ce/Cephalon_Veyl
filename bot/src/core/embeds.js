@@ -1,15 +1,15 @@
 import { EmbedBuilder } from "discord.js";
 
-export const ORDIS_COLOUR = 0x69d4dc;
+export const VEYL_COLOUR = 0x69d4dc;
 export const ERROR_COLOUR = 0xd47d78;
 export const WARNING_COLOUR = 0xd8b77c;
 
-const FOOTER = "ORDIS · Warframe companion · Data: warframe.market & overframe.gg (unofficial)";
+const FOOTER = "CEPHALON VEYL · Warframe companion · Data: warframe.market & overframe.gg (unofficial)";
 
-export function ordisEmbed({ title, description, fields = [], colour = ORDIS_COLOUR, thumbnail, image } = {}) {
+export function veylEmbed({ title, description, fields = [], colour = VEYL_COLOUR, thumbnail, image } = {}) {
   const embed = new EmbedBuilder()
     .setColor(colour)
-    .setAuthor({ name: "ORDIS // OPERATIONAL RELAY" })
+    .setAuthor({ name: "CEPHALON VEYL // OPERATIONAL RELAY" })
     .setFooter({ text: FOOTER })
     .setTimestamp();
   if (title) embed.setTitle(title);
@@ -21,5 +21,5 @@ export function ordisEmbed({ title, description, fields = [], colour = ORDIS_COL
 }
 
 export function errorEmbed(description) {
-  return ordisEmbed({ title: "ORDIS // FAULT", description, colour: ERROR_COLOUR });
+  return veylEmbed({ title: "CEPHALON VEYL // FAULT", description, colour: ERROR_COLOUR });
 }

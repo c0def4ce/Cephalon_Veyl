@@ -4,7 +4,7 @@ import { webcrypto } from "node:crypto";
 import worker from "../src-workers/index.js";
 import { GatewayBot } from "../src-workers/gateway.js";
 
-const TOKEN = "ordis-market-push-test-token-123456789012345";
+const TOKEN = "veyl-market-push-test-token-123456789012345";
 
 function makeEnv(token = TOKEN) {
   const storage = new Map();
@@ -34,7 +34,7 @@ function makeEnv(token = TOKEN) {
 
 test("market push requires a valid bearer credential", async () => {
   const { env } = makeEnv("");
-  const response = await worker.fetch(new Request("https://ordis.test/api/market/push", {
+  const response = await worker.fetch(new Request("https://veyl.test/api/market/push", {
     method: "POST",
     body: JSON.stringify({ orders: [] })
   }), env, {});
@@ -43,7 +43,7 @@ test("market push requires a valid bearer credential", async () => {
 
 test("market push validates auth and sends a sanitized batch to the durable market feed", async () => {
   const { env } = makeEnv();
-  const request = new Request("https://ordis.test/api/market/push", {
+  const request = new Request("https://veyl.test/api/market/push", {
     method: "POST",
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -73,7 +73,7 @@ test("market push validates auth and sends a sanitized batch to the durable mark
 
 test("market push rejects an invalid bearer token", async () => {
   const { env } = makeEnv();
-  const response = await worker.fetch(new Request("https://ordis.test/api/market/push", {
+  const response = await worker.fetch(new Request("https://veyl.test/api/market/push", {
     method: "POST",
     headers: { Authorization: "Bearer wrong", "Content-Type": "application/json" },
     body: JSON.stringify({ orders: [] })
@@ -135,7 +135,7 @@ test("market push accepts a signed GitHub Actions OIDC token for the main-branch
 
   try {
     const { env } = makeEnv("");
-    const response = await worker.fetch(new Request("https://ordis.test/api/market/push", {
+    const response = await worker.fetch(new Request("https://veyl.test/api/market/push", {
       method: "POST",
       headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
       body: JSON.stringify({ orders: [], connected: true })

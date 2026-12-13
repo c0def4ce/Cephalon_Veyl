@@ -1,4 +1,4 @@
-import { ordisEmbed, errorEmbed, WARNING_COLOUR } from "./embeds.js";
+import { veylEmbed, errorEmbed, WARNING_COLOUR } from "./embeds.js";
 import { command, str, int, CONTEXT } from "../options.js";
 import { subcommandOf, argsOf, focusedOf } from "../parse.js";
 import { createMarket, assetUrl, MarketError } from "../market.js";
@@ -58,7 +58,7 @@ const pcCommand = {
       const high = sellers.at(-1)?.platinum;
       const range = low === undefined ? "No current online sell orders" : low === high ? `${low}p` : `${low}p – ${high}p`;
       return {
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: `PRICE CHECK // ${resolved.item.name.toUpperCase()}`,
           description: `${range}\nBased on the current direct-sale listings from online sellers.\n\nFetched ${stamp(snapshot.fetchedAt, "R")} · ${SOURCE_NOTE}`
         })]
@@ -81,7 +81,7 @@ async function marketSubcommand(interaction, env, sub) {
     const rows = await getWatchlist(kv, userId);
     const lines = rows.map(r => `**${r.name}**${r.targetPlatinum ? ` · target ${r.targetPlatinum}p` : ""}`);
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: "MARKET // WATCHLIST",
         description: rows.length === 0
           ? "Your watchlist is empty. Use /market watch to add an item."
@@ -94,7 +94,7 @@ async function marketSubcommand(interaction, env, sub) {
     const items = await market.items();
     const matches = findItems(items, args.query, 10);
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: "MARKET // SEARCH",
         description: matches.length === 0
           ? `No items match "${truncate(args.query, 60)}".`
@@ -111,7 +111,7 @@ async function marketSubcommand(interaction, env, sub) {
     const result = await upsertWatch(kv, userId, { slug: item.slug, name: item.name, targetPlatinum: args.target ?? null });
     if (result === "limit") return { embeds: [errorEmbed(`Your watchlist is full (${WATCHLIST_LIMIT} items). Remove one with /market unwatch.`)] };
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: result === "added" ? "WATCHLIST // ADDED" : "WATCHLIST // UPDATED",
         description: `**${item.name}** is on your watchlist${args.target ? ` with a target of ${args.target}p` : ""}.`
       })]
@@ -122,7 +122,7 @@ async function marketSubcommand(interaction, env, sub) {
     const removed = await removeWatch(kv, userId, item.slug);
     return {
       embeds: [removed
-        ? ordisEmbed({ title: "WATCHLIST // REMOVED", description: `**${item.name}** was removed from your watchlist.` })
+        ? veylEmbed({ title: "WATCHLIST // REMOVED", description: `**${item.name}** was removed from your watchlist.` })
         : errorEmbed(`**${item.name}** is not on your watchlist.`)]
     };
   }
@@ -138,7 +138,7 @@ async function marketSubcommand(interaction, env, sub) {
     ];
     const description = [data.description ? truncate(data.description, 400) : null, data.wikiLink ? `[Wiki](${data.wikiLink})` : null]
       .filter(Boolean).join("\n");
-    const embed = ordisEmbed({ title: data.name.toUpperCase(), description, fields });
+    const embed = veylEmbed({ title: data.name.toUpperCase(), description, fields });
     const thumb = assetUrl(data.thumb);
     if (thumb) embed.thumbnail = { url: thumb };
     return { embeds: [embed] };
@@ -150,7 +150,7 @@ async function marketSubcommand(interaction, env, sub) {
     const lowestSell = top.sell.length ? Math.min(...top.sell.map(o => o.platinum)) : null;
     const highestBuy = top.buy.length ? Math.max(...top.buy.map(o => o.platinum)) : null;
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `MARKET // ${item.name.toUpperCase()}`,
         description: `Fetched ${stamp(top.fetchedAt, "R")}.`,
         fields: [
@@ -163,7 +163,7 @@ async function marketSubcommand(interaction, env, sub) {
   }
 
   return {
-    embeds: [ordisEmbed({
+    embeds: [veylEmbed({
       title: `MARKET // ORDERS · ${item.name.toUpperCase()}`,
       description: `Fetched ${stamp(top.fetchedAt, "R")}.`,
       fields: [

@@ -2,7 +2,7 @@ import { cacheGet, cachePut } from "./storage.js";
 
 export const MARKET_API = "https://api.warframe.market/v2";
 export const MARKET_ASSETS = "https://warframe.market/static/assets/";
-const USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const USER_AGENT = "CephalonVeyl-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const ITEMS_TTL_S = 6 * 60 * 60;
 const ITEM_TTL_S = 60 * 60;
 const TOP_TTL_S = 60;

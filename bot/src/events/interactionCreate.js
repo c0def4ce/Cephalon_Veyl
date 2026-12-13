@@ -35,7 +35,7 @@ export default {
       });
 
       const payload = {
-        embeds: [errorEmbed("ORDIS could not complete that request. The fault has been logged.")],
+        embeds: [errorEmbed("CEPHALON VEYL could not complete that request. The fault has been logged.")],
         flags: MessageFlags.Ephemeral
       };
       try {

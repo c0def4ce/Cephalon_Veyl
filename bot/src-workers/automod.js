@@ -1,7 +1,7 @@
 import { discord, discordOrNull } from "./discord.js";
 import { getGuildSettings, addWarning, saveCase } from "./storage.js";
 import { PERMS } from "./moderation.js";
-import { ordisEmbed, WARNING_COLOUR } from "./commands/embeds.js";
+import { veylEmbed, WARNING_COLOUR } from "./commands/embeds.js";
 
 export const AUTOMOD_ACTIONS = ["delete", "warn", "timeout"];
 
@@ -245,7 +245,7 @@ export async function handleAutomod(env, message, { guildMeta, spam, onDelete, g
 
   let deleted = false;
   try {
-    await discord(env, "DELETE", `/channels/${message.channel_id}/messages/${message.id}`, { reason: "ORDIS auto-moderation" });
+    await discord(env, "DELETE", `/channels/${message.channel_id}/messages/${message.id}`, { reason: "CEPHALON VEYL auto-moderation" });
     deleted = true;
     onDelete?.(message.id);
   } catch {
@@ -256,7 +256,7 @@ export async function handleAutomod(env, message, { guildMeta, spam, onDelete, g
     const until = new Date(Date.now() + timeoutSeconds * 1000).toISOString();
     await discord(env, "PATCH", `/guilds/${message.guild_id}/members/${message.author.id}`, {
       body: { communication_disabled_until: until },
-      reason: "ORDIS auto-moderation"
+      reason: "CEPHALON VEYL auto-moderation"
     }).catch(() => null);
   }
 
@@ -282,7 +282,7 @@ export async function handleAutomod(env, message, { guildMeta, spam, onDelete, g
         ? "Warning recorded"
         : deleted
           ? "Message deleted"
-          : "Delete failed, check ORDIS permissions";
+          : "Delete failed, check CEPHALON VEYL permissions";
     const fields = [
       { name: "MEMBER", value: `<@${message.author.id}>`, inline: true },
       { name: "ACTION", value: actionText, inline: true },
@@ -293,7 +293,7 @@ export async function handleAutomod(env, message, { guildMeta, spam, onDelete, g
     await discord(env, "POST", `/channels/${settings.logChannelId}/messages`, {
       body: {
         allowed_mentions: { parse: [] },
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "AUTO-MODERATION",
           description: caseNumber ? `Case #${caseNumber}` : null,
           colour: WARNING_COLOUR,

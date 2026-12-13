@@ -1,8 +1,8 @@
 {
-  "name": "ordis-bot",
+  "name": "veyl-bot",
   "version": "0.1.0",
   "private": true,
-  "description": "ORDIS — Warframe community companion bot for Discord.",
+  "description": "CEPHALON VEYL — Warframe community companion bot for Discord.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {

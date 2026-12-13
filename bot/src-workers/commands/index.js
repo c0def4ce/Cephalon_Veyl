@@ -1,4 +1,4 @@
-import { ordisEmbed } from "./embeds.js";
+import { veylEmbed } from "./embeds.js";
 import { command } from "../options.js";
 import { utilityCommands } from "./utility.js";
 import { warframeCommand, codaCommand } from "./warframe.js";
@@ -10,7 +10,7 @@ import { moderationCommands } from "./moderation.js";
 import { roleCommands } from "./roles.js";
 
 const helpCommand = {
-  definition: command("help", "List ORDIS commands."),
+  definition: command("help", "List CEPHALON VEYL commands."),
   module: "utility",
   async execute() {
     const groups = new Map();
@@ -19,8 +19,8 @@ const helpCommand = {
       groups.get(module).push(`\`/${definition.name}\` — ${definition.description}`);
     }
     return {
-      embeds: [ordisEmbed({
-        title: "ORDIS // COMMAND INDEX",
+      embeds: [veylEmbed({
+        title: "CEPHALON VEYL // COMMAND INDEX",
         description: "Available commands, grouped by module.",
         fields: [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([moduleName, lines]) => ({
           name: moduleName.toUpperCase(),

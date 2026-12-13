@@ -40,10 +40,10 @@ test("saving auto-moderation persists without Discord role/member lookups", asyn
   };
 
   try {
-    const response = await handleDashboard(new Request(`https://ordis.test/api/dashboard/guilds/${GUILD_ID}`, {
+    const response = await handleDashboard(new Request(`https://veyl.test/api/dashboard/guilds/${GUILD_ID}`, {
       method: "PUT",
       headers: {
-        Cookie: `ordis_session=${SESSION_ID}`,
+        Cookie: `veyl_session=${SESSION_ID}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
@@ -74,10 +74,10 @@ test("dashboard can toggle replacement mode on an existing reaction role", async
   entries.set(key, JSON.stringify({
     "🔥": { roleId: "32345678901234567", channelId: "42345678901234567" }
   }));
-  const response = await handleDashboard(new Request(`https://ordis.test/api/dashboard/guilds/${GUILD_ID}/reaction-roles`, {
+  const response = await handleDashboard(new Request(`https://veyl.test/api/dashboard/guilds/${GUILD_ID}/reaction-roles`, {
     method: "PATCH",
     headers: {
-      Cookie: `ordis_session=${SESSION_ID}`,
+      Cookie: `veyl_session=${SESSION_ID}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ messageId, emoji: "🔥", replaceRoles: true })
@@ -103,7 +103,7 @@ test("normalizeAutomod accepts comma-separated allowed domains inside array entr
 
 test("dashboard HTML script parses cleanly and confirms auto-moderation saves", async () => {
   const { env } = makeEnv();
-  const response = await handleDashboard(new Request("https://ordis.test/dashboard"), env);
+  const response = await handleDashboard(new Request("https://veyl.test/dashboard"), env);
   assert.equal(response.status, 200);
   const html = await response.text();
   const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);

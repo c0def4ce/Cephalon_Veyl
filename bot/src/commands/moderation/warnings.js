@@ -1,5 +1,5 @@
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { discordTimestamp, truncate } from "../../core/format.js";
 import { fail, resolveActors } from "../../modules/moderation/shared.js";
 
@@ -24,7 +24,7 @@ export default {
     const lines = warnings.map(w => `**#${w.id}** · ${discordTimestamp(new Date(w.created_at), "d")} · <@${w.moderator_id}>\n${w.reason}`);
 
     await interaction.editReply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `WARNINGS // ${user.username.toUpperCase()}`,
         description: total === 0
           ? "No active warnings."

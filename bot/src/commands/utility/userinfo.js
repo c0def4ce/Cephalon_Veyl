@@ -1,5 +1,5 @@
 import { InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { discordTimestamp, truncate } from "../../core/format.js";
 
 export default {
@@ -23,7 +23,7 @@ export default {
     const timedOut = member?.communicationDisabledUntil && member.communicationDisabledUntil > new Date();
 
     await interaction.reply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: user.username.toUpperCase(),
         thumbnail: user.displayAvatarURL({ size: 256 }),
         fields: [

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * ORDIS Rich Presence.
+ * CEPHALON VEYL Rich Presence.
  *
- * Sets the "Listening to Ordis" activity on the Discord account signed in to
+ * Sets the "Listening to Cephalon Veyl" activity on the Discord account signed in to
  * the Discord desktop app on this computer. It talks to the local Discord IPC
  * socket directly, so it needs no build tools, no SDK and no bot token.
  *
@@ -29,10 +29,10 @@ const DEFAULTS = {
   type: 2,
   details: "Monitoring the Origin System",
   state: "Please disregard the screaming. Everything is fine.",
-  largeImage: "ordis",
-  largeText: "Ordis",
+  largeImage: "veyl",
+  largeText: "Cephalon Veyl",
   buttonLabel: "Access Orbiter",
-  buttonUrl: "https://ordis.c0def4ce.workers.dev/",
+  buttonUrl: "https://ordis-bot.c0def4ce.workers.dev/",
   showElapsed: true,
   refreshSeconds: 60,
   reconnectSeconds: 15
@@ -41,7 +41,7 @@ const DEFAULTS = {
 const args = new Set(process.argv.slice(2));
 
 function log(message) {
-  console.log(`[ordis-presence] ${message}`);
+  console.log(`[veyl-presence] ${message}`);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -59,7 +59,7 @@ function deferred() {
 function configPath() {
   const index = process.argv.indexOf("--config");
   if (index !== -1 && process.argv[index + 1]) return path.resolve(process.argv[index + 1]);
-  return process.env.ORDIS_PRESENCE_CONFIG || DEFAULT_CONFIG_PATH;
+  return process.env.CEPHALON_VEYL_PRESENCE_CONFIG || DEFAULT_CONFIG_PATH;
 }
 
 function loadConfig() {
@@ -311,7 +311,7 @@ async function run(config) {
       await client.ready.promise;
       await client.setActivity(buildActivity(config, startedAt));
       failures = 0;
-      log('Presence is live. Your profile should say "Listening to Ordis".');
+      log('Presence is live. Your profile should say "Listening to Cephalon Veyl".');
 
       const refresh = setInterval(() => {
         client
@@ -344,7 +344,7 @@ async function test(config) {
     client = new RpcClient(socket, config.clientId);
     await client.ready.promise;
     await client.setActivity(buildActivity(config, Date.now()));
-    log('Discord accepted the presence. It should show "Listening to Ordis" for five seconds.');
+    log('Discord accepted the presence. It should show "Listening to Cephalon Veyl" for five seconds.');
     await sleep(5000);
     await client.setActivity(null).catch(() => {});
     log("Test presence cleared.");
@@ -376,7 +376,7 @@ async function clear(config) {
 
 async function main() {
   if (args.has("--help") || args.has("-h")) {
-    console.log(`ORDIS Rich Presence
+    console.log(`CEPHALON VEYL Rich Presence
 
 Usage:
   node presence/presence.mjs             keep the presence live

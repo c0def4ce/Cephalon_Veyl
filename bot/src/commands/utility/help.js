@@ -1,5 +1,5 @@
 import { SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { truncate } from "../../core/format.js";
 
 export function groupCommandsByModule(commands) {
@@ -15,14 +15,14 @@ export function groupCommandsByModule(commands) {
 export default {
   data: new SlashCommandBuilder()
     .setName("help")
-    .setDescription("List ORDIS commands."),
+    .setDescription("List CEPHALON VEYL commands."),
 
   async execute(interaction) {
     const groups = groupCommandsByModule(interaction.client.commands);
 
     await interaction.reply({
-      embeds: [ordisEmbed({
-        title: "ORDIS // COMMAND INDEX",
+      embeds: [veylEmbed({
+        title: "CEPHALON VEYL // COMMAND INDEX",
         description: "Available commands, grouped by module.",
         fields: groups.map(([moduleName, lines]) => ({
           name: moduleName.toUpperCase(),

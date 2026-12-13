@@ -51,7 +51,7 @@ export async function handleMemberJoin(env, data) {
   if (data.user?.bot) return;
   const settings = await getGuildSettings(env.ORDIS_KV, data.guild_id);
   if (!settings.joinRoleId) return;
-  await grantRole(env, data.guild_id, data.user.id, settings.joinRoleId, "ORDIS join role");
+  await grantRole(env, data.guild_id, data.user.id, settings.joinRoleId, "CEPHALON VEYL join role");
 }
 
 export async function handleReaction(env, data, added) {
@@ -61,7 +61,7 @@ export async function handleReaction(env, data, added) {
   const entry = map[key];
   if (!entry) return;
   if (added) {
-    await grantRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
+    await grantRole(env, data.guild_id, data.user_id, entry.roleId, "CEPHALON VEYL reaction role");
     const rolesToReplace = new Set(
       (Array.isArray(entry.replaceRoleIds) ? entry.replaceRoleIds : [])
         .map(roleId => String(roleId))
@@ -75,8 +75,8 @@ export async function handleReaction(env, data, added) {
       }
     }
     await Promise.all([...rolesToReplace].map(roleId =>
-      revokeRole(env, data.guild_id, data.user_id, roleId, "ORDIS exclusive reaction role")
+      revokeRole(env, data.guild_id, data.user_id, roleId, "CEPHALON VEYL exclusive reaction role")
     ));
   }
-  else await revokeRole(env, data.guild_id, data.user_id, entry.roleId, "ORDIS reaction role");
+  else await revokeRole(env, data.guild_id, data.user_id, entry.roleId, "CEPHALON VEYL reaction role");
 }

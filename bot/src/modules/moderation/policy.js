@@ -30,13 +30,13 @@ export function evaluateModeration({
     return verdict(false, "You do not have the permission needed for this action.");
   }
   if (botHasPermission === false) {
-    return verdict(false, "ORDIS lacks the Discord permission needed for this action.");
+    return verdict(false, "CEPHALON VEYL lacks the Discord permission needed for this action.");
   }
   if (targetId === moderatorId) {
     return verdict(false, "You cannot moderate yourself.");
   }
   if (targetId === botId) {
-    return verdict(false, "ORDIS cannot moderate itself.");
+    return verdict(false, "CEPHALON VEYL cannot moderate itself.");
   }
   if (targetId === ownerId) {
     return verdict(false, "The server owner cannot be moderated.");
@@ -46,7 +46,7 @@ export function evaluateModeration({
       return verdict(false, "Your highest role must be above the target's highest role.");
     }
     if (botTop <= targetTop) {
-      return verdict(false, "ORDIS's highest role must be above the target's highest role.");
+      return verdict(false, "CEPHALON VEYL's highest role must be above the target's highest role.");
     }
   }
   return verdict(true);

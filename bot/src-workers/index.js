@@ -22,7 +22,7 @@ async function runCommand(command, interaction, env) {
   try {
     data = await command.execute(interaction, env);
   } catch {
-    data = { content: "ORDIS could not complete that request." };
+    data = { content: "CEPHALON VEYL could not complete that request." };
   }
   await interactionFollowUp(interaction, data);
 }
@@ -38,7 +38,7 @@ async function runAutocomplete(command, interaction, env) {
 
 const WORLDSTATE_URL = "https://api.warframestat.us/pc";
 const WORLDSTATE_CACHE_SECONDS = 30;
-const WFM_USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const WFM_USER_AGENT = "CephalonVeyl-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 const RELICS_URL = "https://drops.warframestat.us/data/relics.json";
 const RELICS_ASSET_PATH = "/assets/market/relics.json";
 const RIVEN_STATS_URL = "https://api.warframestat.us/pc/rivens";
@@ -202,7 +202,7 @@ export default {
       const marketFeedAge = Date.now() - new Date(marketFeed?.updatedAt || 0).getTime();
       return json({
         status: "ok",
-        service: "ORDIS",
+        service: "CEPHALON VEYL",
         worldStateSource: WORLDSTATE_URL,
         gateway,
         marketFeed: {
@@ -220,7 +220,7 @@ export default {
 
       try {
         const upstream = await fetch(WORLDSTATE_URL, {
-          headers: { Accept: "application/json", "User-Agent": "ORDIS-Companion/1.0" },
+          headers: { Accept: "application/json", "User-Agent": "CephalonVeyl-Companion/1.0" },
           cf: { cacheTtl: WORLDSTATE_CACHE_SECONDS, cacheEverything: true }
         });
         if (!upstream.ok) return json({ error: "World-state source unavailable", status: upstream.status }, 502);
@@ -352,10 +352,9 @@ export default {
     if (url.pathname === "/api/market/top") {
       const slug = url.searchParams.get("slug") || "";
       if (!/^[a-z0-9_-]{1,120}$/i.test(slug)) return json({ error: "A valid market item slug is required" }, 400);
-      if (!env.MARKET_RELAY_URL || !env.MARKET_RELAY_TOKEN) return json({ error: "Market relay is not connected yet" }, 503);
       try {
-        const relayUrl = `${env.MARKET_RELAY_URL.replace(/\/+$/, "")}/top?slug=${encodeURIComponent(slug)}`;
-        return await proxyJson(relayUrl, { cacheSeconds: 30, headers: { Authorization: `Bearer ${env.MARKET_RELAY_TOKEN}` } });
+        const quote = await createMarket(env).topOrders(slug);
+        return json(quote, 200, { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" });
       } catch {
         return json({ error: "Live market orders are temporarily unavailable" }, 502);
       }

@@ -1,5 +1,5 @@
 import { InteractionContextType, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { discordTimestamp } from "../../core/format.js";
 
 export default {
@@ -18,7 +18,7 @@ export default {
     const isAdmin = permissions.has(PermissionFlagsBits.Administrator);
 
     await interaction.reply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: role.name.toUpperCase(),
         colour: role.color || undefined,
         fields: [

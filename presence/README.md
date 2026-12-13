@@ -1,8 +1,8 @@
-# ORDIS Rich Presence
+# CEPHALON VEYL Rich Presence
 
 Shows this card on the Discord account signed in to the Discord desktop app on this computer:
 
-> **Listening to Ordis**  
+> **Listening to Cephalon Veyl**  
 > **Monitoring the Origin System**  
 > Please disregard the screaming. Everything is fine.  
 > Access Orbiter
@@ -45,10 +45,10 @@ The card's image comes from the Discord application's Rich Presence art assets, 
 from a URL in the code.
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and
-   select the ORDIS application.
-2. Go to **Rich Presence** (or **Game Assets**) and upload `ordis_main.png` from the
-   project root. It is already 1024x1024, which meets the 512x512 minimum.
-3. Name the asset key `ordis` (lowercase, no extension).
+   select the CEPHALON VEYL application.
+2. Go to **Rich Presence** (or **Game Assets**) and upload `assets/Cephalon_Veyl.png` from
+   the project root. It is already 1024x1024, which meets the 512x512 minimum.
+3. Name the asset key `veyl` (lowercase, no extension).
 4. Wait a few minutes for Discord to process it, then restart the presence script.
 
 If no image appears, the key is missing or still processing. To use a different key,
@@ -60,7 +60,7 @@ Edit `presence/config.json`:
 
 | Field | Meaning |
 | --- | --- |
-| `clientId` | Discord application ID. Leave as-is for ORDIS. |
+| `clientId` | Discord application ID. Leave as-is for CEPHALON VEYL. |
 | `type` | Activity type. `2` is Listening, `0` Playing, `3` Watching. |
 | `details` | First line, up to 128 characters. |
 | `state` | Second line, up to 128 characters. |

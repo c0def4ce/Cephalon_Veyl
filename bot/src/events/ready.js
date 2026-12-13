@@ -13,7 +13,7 @@ export default {
     for (const guild of client.guilds.cache.values()) {
       context.repositories.guilds.upsertGuild({ id: guild.id, name: guild.name });
     }
-    context.logger.info("ORDIS relay online", {
+    context.logger.info("CEPHALON VEYL relay online", {
       bot: client.user.tag,
       guilds: client.guilds.cache.size,
       commands: client.commands.size

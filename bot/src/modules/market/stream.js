@@ -62,7 +62,7 @@ export function startMarketStream({
           Authorization: `Bearer ${pushToken || await getPushToken()}`,
           Accept: "application/json",
           "Content-Type": "application/json",
-          "User-Agent": "ORDIS-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)"
+          "User-Agent": "CephalonVeyl-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)"
         },
         body: JSON.stringify({ orders, connected, sentAt: new Date(now()).toISOString() }),
         signal: AbortSignal.timeout(10_000)
@@ -130,7 +130,7 @@ export function startMarketStream({
     try {
       current = new WebSocketImpl(WFM_SOCKET_URL, "wfm", {
         headers: {
-          "User-Agent": "ORDIS-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)"
+          "User-Agent": "CephalonVeyl-Companion/0.4 (+https://ordis-bot.c0def4ce.workers.dev/)"
         }
       });
       socket = current;
@@ -153,7 +153,7 @@ export function startMarketStream({
       try {
         current.send(JSON.stringify({
           route: SUBSCRIBE_ROUTE,
-          id: `ordis-new-orders-${socketSequence}`,
+          id: `veyl-new-orders-${socketSequence}`,
           payload: { platform: "pc", crossplay: true }
         }));
       } catch (error) {
@@ -229,7 +229,7 @@ export function startMarketStream({
       reconnectTimer = null;
       flushTimer = null;
       heartbeatTimer = null;
-      socket?.close(1000, "ORDIS shutting down");
+      socket?.close(1000, "CEPHALON VEYL shutting down");
       socket = null;
       state.connected = false;
     }

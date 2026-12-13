@@ -1,5 +1,5 @@
 import { ChannelType, InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { discordTimestamp, truncate } from "../../core/format.js";
 
 const TYPE_LABELS = {
@@ -39,7 +39,7 @@ export default {
     }
 
     await interaction.reply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `#${channel.name ?? "unknown"}`.toUpperCase(),
         fields
       })]

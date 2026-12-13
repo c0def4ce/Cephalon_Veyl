@@ -1,6 +1,6 @@
 import { discord } from "./discord.js";
 import { getGuildSettings } from "./storage.js";
-import { ordisEmbed } from "./commands/embeds.js";
+import { veylEmbed } from "./commands/embeds.js";
 
 export const LOG_EVENTS = Object.freeze({
   messageDelete: "Message deleted",
@@ -38,7 +38,7 @@ export async function logMessageDelete(env, cache, data) {
   if (!eventEnabled(settings, "messageDelete")) return;
   const cached = cache.get(data.id);
   cache.delete(data.id);
-  await postLog(env, data.guild_id, ordisEmbed({
+  await postLog(env, data.guild_id, veylEmbed({
     title: "MESSAGE DELETED",
     description: `In <#${data.channel_id}>`,
     colour: 0xd47d78,
@@ -58,7 +58,7 @@ export async function logMessageEdit(env, cache, data) {
 
   const settings = await getGuildSettings(env.ORDIS_KV, data.guild_id);
   if (!eventEnabled(settings, "messageEdit")) return;
-  await postLog(env, data.guild_id, ordisEmbed({
+  await postLog(env, data.guild_id, veylEmbed({
     title: "MESSAGE EDITED",
     description: `By <@${data.author.id}> in <#${data.channel_id}>`,
     colour: 0xd8b77c,
@@ -73,7 +73,7 @@ export async function logMemberJoin(env, data) {
   if (data.user?.bot) return;
   const settings = await getGuildSettings(env.ORDIS_KV, data.guild_id);
   if (!eventEnabled(settings, "memberJoin")) return;
-  await postLog(env, data.guild_id, ordisEmbed({
+  await postLog(env, data.guild_id, veylEmbed({
     title: "MEMBER JOINED",
     description: `<@${data.user.id}> joined the server.`,
     fields: [{ name: "ACCOUNT", value: data.user.username ?? data.user.id, inline: true }]
@@ -84,7 +84,7 @@ export async function logMemberLeave(env, data) {
   if (data.user?.bot) return;
   const settings = await getGuildSettings(env.ORDIS_KV, data.guild_id);
   if (!eventEnabled(settings, "memberLeave")) return;
-  await postLog(env, data.guild_id, ordisEmbed({
+  await postLog(env, data.guild_id, veylEmbed({
     title: "MEMBER LEFT",
     description: `${data.user.username ?? data.user.id} (<@${data.user.id}>) left or was removed.`,
     colour: 0xd8b77c
@@ -94,7 +94,7 @@ export async function logMemberLeave(env, data) {
 export async function logBan(env, data, banned) {
   const settings = await getGuildSettings(env.ORDIS_KV, data.guild_id);
   if (!eventEnabled(settings, "bans")) return;
-  await postLog(env, data.guild_id, ordisEmbed({
+  await postLog(env, data.guild_id, veylEmbed({
     title: banned ? "USER BANNED" : "BAN LIFTED",
     description: `<@${data.user.id}> (${data.user.username ?? data.user.id}) ${banned ? "was banned" : "was unbanned"}.`,
     colour: banned ? 0xd47d78 : 0x69d4dc,

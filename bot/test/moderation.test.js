@@ -48,7 +48,7 @@ test("parseDuration accepts short units and rejects bad input", () => {
 
 test("policy requires moderator permission and bot permission", () => {
   assert.equal(evaluateModeration(baseInput({ moderatorHasPermission: false })).ok, false);
-  assert.match(evaluateModeration(baseInput({ botHasPermission: false })).message, /ORDIS lacks/);
+  assert.match(evaluateModeration(baseInput({ botHasPermission: false })).message, /CEPHALON VEYL lacks/);
   assert.equal(evaluateModeration(baseInput({ botHasPermission: null })).ok, true);
 });
 
@@ -61,7 +61,7 @@ test("policy blocks self, bot, and owner targets", () => {
 test("policy enforces role hierarchy for moderator and bot", () => {
   assert.match(evaluateModeration(baseInput({ moderatorTop: 5, targetTop: 5 })).message, /Your highest role/);
   assert.match(evaluateModeration(baseInput({ moderatorTop: 4, targetTop: 5 })).message, /Your highest role/);
-  assert.match(evaluateModeration(baseInput({ botTop: 5, targetTop: 5 })).message, /ORDIS's highest role/);
+  assert.match(evaluateModeration(baseInput({ botTop: 5, targetTop: 5 })).message, /CEPHALON VEYL's highest role/);
   assert.equal(evaluateModeration(baseInput({ moderatorTop: 6, botTop: 6, targetTop: 5 })).ok, true);
 });
 

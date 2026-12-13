@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e9edf2">
-  <meta name="description" content="ORDIS — a Warframe companion dashboard for world state, markets and community activity.">
-  <title>ORDIS — Operator Companion</title>
+  <meta name="description" content="Cephalon Veyl — a Warframe companion dashboard for world state, markets and community activity.">
+  <title>Cephalon Veyl — Operator Companion</title>
   <script>
     (function () {
       try {
-        var saved = JSON.parse(localStorage.getItem("ordis.state.v1") || "null");
+        var saved = JSON.parse(localStorage.getItem("cephalonVeyl.state.v1") || localStorage.getItem("ordis.state.v1") || "null");
         var theme = saved && saved.prefs && saved.prefs.theme === "dark" ? "dark" : "light";
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -19,7 +19,7 @@
       }
     })();
   </script>
-  <link rel="icon" href="ordis-cursor.svg" type="image/svg+xml">
+  <link rel="icon" href="veyl-cursor.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -27,9 +27,9 @@
   <div class="orbiter-ambient" aria-hidden="true"></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="ORDIS home" data-view="Overview">
-        <span class="brand-frame"><img class="brand-image" src="assets/warframe/prime/cephalon-ordis.png" alt="" width="34" height="34"></span>
-        <span class="brand-copy"><strong>ORDIS</strong><small>ORBITER CEPHALON</small></span>
+      <a class="brand" href="#" aria-label="Cephalon Veyl home" data-view="Overview">
+        <span class="brand-frame"><img class="brand-image" src="assets/Cephalon_Veyl.png" alt="" width="34" height="34"></span>
+        <span class="brand-copy"><strong>Cephalon Veyl</strong><small>ORBITER CEPHALON</small></span>
       </a>
 
       <div class="sidebar-label">NAVIGATION // OPERATIONS</div>
@@ -62,7 +62,7 @@
           <img src="assets/warframe/prime/syndicate-loka.png" alt="New Loka" title="New Loka">
         </div>
         <div class="connection"><span class="pulse-dot"></span><span>ORBITER SYSTEMS NOMINAL</span></div>
-        <div class="sidebar-version">ORDIS INTERFACE <span>PRIME // CLOUD RELAY</span></div>
+        <div class="sidebar-version">CEPHALON VEYL INTERFACE <span>PRIME // CLOUD RELAY</span></div>
       </div>
     </aside>
 
@@ -73,7 +73,7 @@
         <div class="hud-telemetry" id="hudTelemetry" aria-label="Quick Star Chart telemetry"></div>
         <div class="topbar-actions">
           <div class="audio-controls">
-            <button class="hud-pill" id="sfxIntroBtn" type="button" title="Play Ordis wake-up transmission">
+            <button class="hud-pill" id="sfxIntroBtn" type="button" title="Play Cephalon Veyl wake-up transmission">
               <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
               <span id="sfxIntroLabel">WAKE UP, TENNO</span>
             </button>
@@ -110,16 +110,16 @@
           <div class="orbiter-backdrop" aria-hidden="true"></div>
           <div class="hero-grid" aria-hidden="true"></div>
           <div class="hero-content">
-            <div class="hero-kicker"><span class="tiny-diamond"></span> ORDIS // BRIDGE TRANSMISSION</div>
+            <div class="hero-kicker"><span class="tiny-diamond"></span> CEPHALON VEYL // BRIDGE TRANSMISSION</div>
             <h2>“Operator, <span>all systems</span><br>are functioning.”</h2>
             <p>Your Orbiter companion relay is standing by. Inspect Star Chart rotations, monitor Warframe.market orders, and command your Discord relay.</p>
             <div class="hero-actions">
               <button class="primary-button" type="button" data-view="World State">STAR CHART INTEL <span>↗</span></button>
-              <button class="ghost-gold-button" type="button" data-action="play-intro">ORDIS TRANSMISSION <span>▶</span></button>
+              <button class="ghost-gold-button" type="button" data-action="play-intro">CEPHALON VEYL TRANSMISSION <span>▶</span></button>
             </div>
           </div>
-          <div class="ordis-holo" aria-hidden="true">
-            <img class="hero-image" src="ordis_main.png" alt="ORDIS system unit" width="1024" height="1024">
+          <div class="veyl-holo" aria-hidden="true">
+            <img class="hero-image" src="assets/Cephalon_Veyl.png" alt="Cephalon Veyl system unit" width="1024" height="1024">
           </div>
         </section>
 
@@ -127,7 +127,7 @@
           <article class="metric-card"><div class="metric-top"><span>ACTIVE WORLD EVENTS</span><span class="metric-icon"></span></div><div class="metric-value" id="worldEventCount">00</div><div class="metric-foot"><span class="status-text">LIVE TELEMETRY</span><span>Origin System</span></div></article>
           <article class="metric-card"><div class="metric-top"><span>WATCHLIST ITEMS</span><span class="metric-icon"></span></div><div class="metric-value" id="watchlistCount">00</div><div class="metric-foot"><span class="accent-text">Saved locally</span><span>Market orders</span></div></article>
           <article class="metric-card"><div class="metric-top"><span>RIVEN MARKET DATA</span><span class="metric-icon"></span></div><div class="metric-value">PC</div><div class="metric-foot"><span class="accent-text">Weekly trade stats</span><span>Live contracts</span></div></article>
-          <article class="metric-card"><div class="metric-top"><span>ORDIS COMMUNITY</span><span class="metric-icon"></span></div><div class="metric-value"><a href="https://discord.gg/4m3Ya3Yqz9" target="_blank" rel="noopener noreferrer" aria-label="Join the ORDIS Discord community">JOIN</a></div><div class="metric-foot"><span class="accent-text">Clan &amp; Bot Relay</span><span>Discord invite</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>CEPHALON VEYL COMMUNITY</span><span class="metric-icon"></span></div><div class="metric-value"><a href="https://discord.gg/4m3Ya3Yqz9" target="_blank" rel="noopener noreferrer" aria-label="Join the Cephalon Veyl Discord community">JOIN</a></div><div class="metric-foot"><span class="accent-text">Clan &amp; Bot Relay</span><span>Discord invite</span></div></article>
         </section>
 
         <section class="dashboard-grid">
@@ -166,7 +166,7 @@
           </article>
         </section>
 
-        <footer class="footer"><span>ORDIS // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION · WARFRAME ASSETS © DIGITAL EXTREMES</span></footer>
+        <footer class="footer"><span>CEPHALON VEYL // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION · WARFRAME ASSETS © DIGITAL EXTREMES</span></footer>
       </div>
     </main>
   </div>

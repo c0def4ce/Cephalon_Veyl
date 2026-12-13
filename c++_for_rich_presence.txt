@@ -10,7 +10,7 @@ void UpdatePresence(discordpp::Client* client)
 
     discordpp::ActivityButton button1;
     button1.SetLabel("Access Orbiter");
-    button1.SetUrl("https://ordis.c0def4ce.workers.dev/");
+    button1.SetUrl("https://ordis-bot.c0def4ce.workers.dev/");
     activity.AddButton(button1);
 
     client->UpdateRichPresence(activity, [](discordpp::ClientResult result) {

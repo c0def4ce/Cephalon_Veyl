@@ -1,4 +1,4 @@
-' Starts the ORDIS presence without a console window.
+' Starts the Cephalon Veyl presence without a console window.
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
 folder = fso.GetParentFolderName(WScript.ScriptFullName)

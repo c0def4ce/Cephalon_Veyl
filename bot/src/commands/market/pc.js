@@ -1,5 +1,5 @@
 import { InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { errorEmbed, ordisEmbed, WARNING_COLOUR } from "../../core/embeds.js";
+import { errorEmbed, veylEmbed, WARNING_COLOUR } from "../../core/embeds.js";
 import { discordTimestamp } from "../../core/format.js";
 import { MarketNotFoundError, MarketUnavailableError } from "../../modules/market/client.js";
 import { findItems, resolveItem } from "../../modules/market/search.js";
@@ -48,7 +48,7 @@ export default {
       const high = sellers.at(-1)?.platinum;
       const saleRange = low === undefined ? "No current online sell orders" : low === high ? `${low}p` : `${low}p – ${high}p`;
 
-      return interaction.editReply({ embeds: [ordisEmbed({
+      return interaction.editReply({ embeds: [veylEmbed({
         title: `PRICE CHECK // ${match.item.name.toUpperCase()}`,
         description: `${saleRange}\nBased on the current direct-sale listings from online sellers.\n\nFetched ${discordTimestamp(new Date(snapshot.fetchedAt), "R")} · ${snapshot.stale ? "Showing cached data because the market is unavailable." : SOURCE}`,
         colour: snapshot.stale ? WARNING_COLOUR : undefined

@@ -10,8 +10,8 @@ const OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize";
 const OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token";
 const API = "https://discord.com/api/v10";
 const SESSION_TTL_S = 12 * 60 * 60;
-const STATE_COOKIE = "ordis_oauth_state";
-const SESSION_COOKIE = "ordis_session";
+const STATE_COOKIE = "veyl_oauth_state";
+const SESSION_COOKIE = "veyl_session";
 const MANAGE_GUILD = 1n << 5n;
 const ADMINISTRATOR = 1n << 3n;
 const TEXT_CHANNEL = 0;
@@ -217,7 +217,7 @@ async function apiGuild(request, env, guildId) {
     discordOrNull(env, "GET", `/guilds/${guildId}/members/${env.DISCORD_CLIENT_ID}`),
     gatewayStatus(env)
   ]);
-  if (!guild || !me) return json({ error: "ORDIS is not in that server." }, 404);
+  if (!guild || !me) return json({ error: "CEPHALON VEYL is not in that server." }, 404);
 
   const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
   const settings = await getGuildSettings(env.ORDIS_KV, guildId);
@@ -267,7 +267,7 @@ async function apiSaveSettings(request, env, guildId) {
     const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
     const role = roles.get(body.joinRoleId);
     if (!role || role.managed || body.joinRoleId === guildId || role.position >= botTop) {
-      return json({ error: "That role cannot be given by ORDIS." }, 400);
+      return json({ error: "That role cannot be given by CEPHALON VEYL." }, 400);
     }
   }
 
@@ -279,7 +279,7 @@ async function apiSaveSettings(request, env, guildId) {
     const { roles, me } = await botAccess();
     const botBits = await botPermissionsIn(env, guildId, channel, me, roles);
     if ((botBits & VIEW_CHANNEL) !== VIEW_CHANNEL || (botBits & SEND_MESSAGES) !== SEND_MESSAGES) {
-      return json({ error: "ORDIS needs View Channel and Send Messages in that channel." }, 400);
+      return json({ error: "CEPHALON VEYL needs View Channel and Send Messages in that channel." }, 400);
     }
   }
 
@@ -303,7 +303,7 @@ async function apiSaveSettings(request, env, guildId) {
         }
         const botBits = await botPermissionsIn(env, guildId, channel, me, roles);
         if ((botBits & VIEW_CHANNEL) !== VIEW_CHANNEL || (botBits & SEND_MESSAGES) !== SEND_MESSAGES) {
-          return json({ error: "ORDIS needs View Channel and Send Messages in each notification channel." }, 400);
+          return json({ error: "CEPHALON VEYL needs View Channel and Send Messages in each notification channel." }, 400);
         }
       }
     }
@@ -428,7 +428,7 @@ async function apiReactionRolesWrite(request, env, guildId) {
   const role = roles.get(roleId);
   const botTop = Math.max(0, ...me.roles.map(id => roles.get(id)?.position ?? 0));
   if (!role || role.managed || roleId === guildId || role.position >= botTop) {
-    return json({ error: "ORDIS cannot give that role." }, 400);
+    return json({ error: "CEPHALON VEYL cannot give that role." }, 400);
   }
   const replaceRoleIds = [...new Set((Array.isArray(body.replaceRoleIds) ? body.replaceRoleIds : [])
     .map(String)
@@ -436,7 +436,7 @@ async function apiReactionRolesWrite(request, env, guildId) {
   for (const replaceRoleId of replaceRoleIds) {
     const replaceRole = roles.get(replaceRoleId);
     if (!replaceRole || replaceRole.managed || replaceRoleId === guildId || replaceRole.position >= botTop) {
-      return json({ error: "ORDIS cannot remove one of the selected replacement roles." }, 400);
+      return json({ error: "CEPHALON VEYL cannot remove one of the selected replacement roles." }, 400);
     }
   }
   const message = await discordOrNull(env, "GET", `/channels/${channelId}/messages/${messageId}`);
@@ -445,7 +445,7 @@ async function apiReactionRolesWrite(request, env, guildId) {
   try {
     await discord(env, "PUT", `/channels/${channelId}/messages/${messageId}/reactions/${emojiPathSegment(emoji)}/@me`);
   } catch {
-    return json({ error: "ORDIS could not add that emoji. Check it is a standard emoji or one from this server, and that ORDIS can add reactions." }, 400);
+    return json({ error: "CEPHALON VEYL could not add that emoji. Check it is a standard emoji or one from this server, and that CEPHALON VEYL can add reactions." }, 400);
   }
 
   await setReactionRole(env.ORDIS_KV, guildId, messageId, emojiKey(emoji), {
@@ -494,7 +494,7 @@ const BOT_ADDED_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ORDIS // Added</title>
+<title>CEPHALON VEYL // Added</title>
 <style>
 body{margin:0;background:radial-gradient(ellipse at 80% 0%,rgba(56,228,245,.12),transparent 42%),#1d2228;color:#1d2228;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{max-width:520px;margin:20px;padding:28px;border:1px solid #c89e3c;background:#f5f6f8;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
@@ -504,7 +504,7 @@ p{color:#4e5864;line-height:1.5}a{color:#008fa1;font-weight:600}
 </head>
 <body>
 <main>
-<h1>ORDIS IS READY</h1>
+<h1>CEPHALON VEYL IS READY</h1>
 <p>The bot was added to your server. Sign in to the dashboard to configure reaction roles, logging and auto-moderation.</p>
 <p><a href="/dashboard">Open the dashboard</a></p>
 </main>
@@ -516,7 +516,7 @@ const BOT_ADD_FAILED_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ORDIS // Install not finished</title>
+<title>CEPHALON VEYL // Install not finished</title>
 <style>
 body{margin:0;background:radial-gradient(ellipse at 80% 0%,rgba(56,228,245,.12),transparent 42%),#1d2228;color:#1d2228;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
 main{max-width:560px;margin:20px;padding:28px;border:1px solid #c89e3c;background:#f5f6f8;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
@@ -539,7 +539,7 @@ const DASHBOARD_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ORDIS // Server Settings</title>
+<title>CEPHALON VEYL // Server Settings</title>
 <style>
 :root{--bg:#232830;--panel:#f5f6f8;--panel-alt:#ebedf1;--line:#cfd5dd;--text:#1d2228;--muted:#58626e;--cyan:#00a8bd;--cyan-glow:#4ce4f5;--gold:#c59b38;--red:#b84640}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 0%,rgba(76,228,245,.12),transparent 40%),linear-gradient(180deg,#252b33,#1b2027);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh}
@@ -568,7 +568,7 @@ select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-col
 </style>
 </head>
 <body>
-<header><strong>ORDIS // SERVER SETTINGS</strong><span id="who"></span></header>
+<header><strong>CEPHALON VEYL // SERVER SETTINGS</strong><span id="who"></span></header>
 <main id="app"><p class="muted">Loading…</p></main>
 <script>
 (function () {
@@ -605,7 +605,7 @@ select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-col
   function showLogin() {
     app.replaceChildren();
     var panel = el("div", undefined, "panel");
-    panel.appendChild(el("p", "Sign in with Discord to manage ORDIS in servers where you have Manage Server."));
+    panel.appendChild(el("p", "Sign in with Discord to manage CEPHALON VEYL in servers where you have Manage Server."));
     var link = el("a", "Sign in with Discord");
     link.href = "/auth/login";
     panel.appendChild(link);
@@ -632,7 +632,7 @@ select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-col
         open.href = "/dashboard/guilds/" + g.id;
         row.appendChild(open);
       } else {
-        row.appendChild(el("span", "ORDIS not added", "muted"));
+        row.appendChild(el("span", "CEPHALON VEYL not added", "muted"));
       }
       panel.appendChild(row);
     });
@@ -907,7 +907,7 @@ select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-col
     var config = data.notifications || { categories: [], channels: {} };
     var panel = el("div", undefined, "panel");
     panel.appendChild(el("h3", "Notifications and world-state routing"));
-    panel.appendChild(el("p", "Choose a channel for each feed. ORDIS posts only when something changes, not on every check. Leave a feed on Off to disable it.", "muted"));
+    panel.appendChild(el("p", "Choose a channel for each feed. CEPHALON VEYL posts only when something changes, not on every check. Leave a feed on Off to disable it.", "muted"));
 
     var channelOptions = data.textChannels.map(function (c) { return { id: c.id, name: "#" + c.name }; });
     var selects = {};
@@ -1047,7 +1047,7 @@ select:focus,input:focus,textarea:focus{outline:1px solid var(--cyan);border-col
         })
       }).then(function (res) {
         status.className = res.status === 200 ? "ok" : "error";
-        status.textContent = res.status === 200 ? "Added. ORDIS has reacted to the message." : ((res.body && res.body.error) || "Could not add reaction role.");
+        status.textContent = res.status === 200 ? "Added. CEPHALON VEYL has reacted to the message." : ((res.body && res.body.error) || "Could not add reaction role.");
         if (res.status === 200) {
           messageInput.value = "";
           emojiInput.value = "";

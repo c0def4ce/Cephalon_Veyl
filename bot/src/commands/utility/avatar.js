@@ -1,5 +1,5 @@
 import { InteractionContextType, SlashCommandBuilder } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -15,7 +15,7 @@ export default {
     const url = user.displayAvatarURL({ size: 1024 });
 
     await interaction.reply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `${user.username.toUpperCase()} // AVATAR`,
         description: `[Open full size](${url})`,
         image: url

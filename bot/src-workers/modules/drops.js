@@ -1,5 +1,5 @@
 export const DROPS_SEARCH_URL = "https://api.warframestat.us/drops/search/";
-const USER_AGENT = "ORDIS-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
+const USER_AGENT = "CephalonVeyl-Companion/0.3 (+https://ordis-bot.c0def4ce.workers.dev/)";
 export const MAX_DROP_QUERY_LENGTH = 80;
 const REFINEMENT_SUFFIX = /\s*\((?:Intact|Exceptional|Flawless|Radiant)\)\s*$/i;
 

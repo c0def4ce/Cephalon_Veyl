@@ -25,7 +25,7 @@ export function startMarketRelay({ market, token, host = "127.0.0.1", port = 878
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || "/", "http://localhost");
     if (url.pathname === "/health" && request.method === "GET") {
-      return sendJson(response, 200, { status: "ok", service: "ORDIS market relay" });
+      return sendJson(response, 200, { status: "ok", service: "CEPHALON VEYL market relay" });
     }
     if (request.method !== "GET") return sendJson(response, 405, { error: "Method not allowed" });
     if (!authorized(request, token)) return sendJson(response, 401, { error: "Unauthorized" });

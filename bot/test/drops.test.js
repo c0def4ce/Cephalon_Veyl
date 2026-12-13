@@ -60,7 +60,7 @@ test("searchDrops queries the WFCD drop endpoint and groups its rows", async () 
   });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.warframestat.us/drops/search/Condition%20Overload");
-  assert.match(calls[0].options.headers["User-Agent"], /ORDIS/);
+  assert.match(calls[0].options.headers["User-Agent"], /CephalonVeyl/);
   assert.equal(result.query, "Condition Overload");
   assert.equal(result.items.length, 3);
 });
@@ -89,13 +89,13 @@ test("/where renders grouped drop chances", async () => {
 });
 
 test("the drops API rejects short queries and returns grouped results", async () => {
-  const invalid = await worker.fetch(new Request("https://ordis.test/api/drops?item=a"), {}, {});
+  const invalid = await worker.fetch(new Request("https://veyl.test/api/drops?item=a"), {}, {});
   assert.equal(invalid.status, 400);
 
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify(ROWS), { status: 200 });
   try {
-    const response = await worker.fetch(new Request("https://ordis.test/api/drops?item=Condition%20Overload"), {}, {});
+    const response = await worker.fetch(new Request("https://veyl.test/api/drops?item=Condition%20Overload"), {}, {});
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
     const body = await response.json();

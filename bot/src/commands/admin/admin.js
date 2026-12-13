@@ -1,6 +1,6 @@
 import { InteractionContextType, SlashCommandBuilder, PermissionFlagsBits } from "discord.js";
-import { errorEmbed, ordisEmbed } from "../../core/embeds.js";
-import { checkAdminRole, resolveActors, ensureOrdislCategory } from "../../modules/moderation/shared.js";
+import { errorEmbed, veylEmbed } from "../../core/embeds.js";
+import { checkAdminRole, resolveActors, ensureVeylCategory } from "../../modules/moderation/shared.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -25,22 +25,22 @@ export default {
     try {
       await channel.send({
         allowedMentions: { parse: [] },
-        embeds: [ordisEmbed({
-          title: "ORDIS // ANNOUNCE",
+        embeds: [veylEmbed({
+          title: "CEPHALON VEYL // ANNOUNCE",
           description: `**${interaction.user.username}** issued an announcement:`,
           fields: [{ name: "MESSAGE", value: message, inline: false }],
           timestamp: new Date()
         })]
       });
-      return interaction.editReply({ embeds: [ordisEmbed({ title: "ANNOUNCEMENT SENT", description: `Message sent to ${channel}.` })] });
+      return interaction.editReply({ embeds: [veylEmbed({ title: "ANNOUNCEMENT SENT", description: `Message sent to ${channel}.` })] });
     } catch (err) {
       context.logger.warn("Announce failed", { error: err });
       return interaction.editReply({ embeds: [errorEmbed("Failed to send message to the selected channel.")] });
     }
   },
 
-  /** Organize ORDIS category channels */
-  async organizeOrdislCategory(interaction, context) {
+  /** Organize CEPHALON VEYL category channels */
+  async organizeVeylCategory(interaction, context) {
     await interaction.deferReply();
     const actors = await resolveActors(interaction);
 
@@ -49,9 +49,9 @@ export default {
     if (adminCheck) return interaction.editReply({ embeds: [errorEmbed(adminCheck)] });
 
     const guild = interaction.guild;
-    const category = await ensureOrdislCategory(guild);
+    const category = await ensureVeylCategory(guild);
     if (!category) {
-      return interaction.editReply({ embeds: [errorEmbed("Failed to create ORDIS category. Check logs.")] });
+      return interaction.editReply({ embeds: [errorEmbed("Failed to create CEPHALON VEYL category. Check logs.")] });
     }
 
     const channelNames = [
@@ -73,9 +73,9 @@ export default {
     }
 
     return interaction.editReply({
-      embeds: [ordisEmbed({
-        title: "ORDIS // CATEGORY ORGANIZED",
-        description: `ORDIS category created/verified with 11 channels.`,
+      embeds: [veylEmbed({
+        title: "CEPHALON VEYL // CATEGORY ORGANIZED",
+        description: `CEPHALON VEYL category created/verified with 11 channels.`,
         fields: [
           { name: "CATEGORY", value: category.name, inline: true },
           { name: "CHANNELS", value: Object.keys(results).join(", "), inline: false }

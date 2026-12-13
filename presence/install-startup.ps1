@@ -1,14 +1,14 @@
 param([switch]$Remove)
 
 $startup = [Environment]::GetFolderPath("Startup")
-$link = Join-Path $startup "ORDIS Rich Presence.lnk"
+$link = Join-Path $startup "Cephalon Veyl Rich Presence.lnk"
 
 if ($Remove) {
   if (Test-Path $link) {
     Remove-Item $link
-    Write-Host "Removed ORDIS Rich Presence from startup."
+    Write-Host "Removed Cephalon Veyl Rich Presence from startup."
   } else {
-    Write-Host "ORDIS Rich Presence is not in startup."
+    Write-Host "Cephalon Veyl Rich Presence is not in startup."
   }
   exit 0
 }
@@ -20,8 +20,8 @@ $shortcut.TargetPath = "wscript.exe"
 $shortcut.Arguments = '"' + $vbs + '"'
 $shortcut.WorkingDirectory = $PSScriptRoot
 $shortcut.WindowStyle = 7
-$shortcut.Description = "ORDIS Discord Rich Presence"
+$shortcut.Description = "Cephalon Veyl Discord Rich Presence"
 $shortcut.Save()
 
-Write-Host "ORDIS Rich Presence will start with Windows."
+Write-Host "Cephalon Veyl Rich Presence will start with Windows."
 Write-Host "Shortcut: $link"

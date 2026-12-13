@@ -1,18 +1,18 @@
 import { SlashCommandBuilder, version as discordJsVersion } from "discord.js";
-import { ordisEmbed } from "../../core/embeds.js";
+import { veylEmbed } from "../../core/embeds.js";
 import { formatDuration } from "../../core/format.js";
 
 export default {
   data: new SlashCommandBuilder()
     .setName("botinfo")
-    .setDescription("Show ORDIS runtime information."),
+    .setDescription("Show CEPHALON VEYL runtime information."),
 
   async execute(interaction, context) {
     const client = interaction.client;
 
     await interaction.reply({
-      embeds: [ordisEmbed({
-        title: "ORDIS // SYSTEM STATUS",
+      embeds: [veylEmbed({
+        title: "CEPHALON VEYL // SYSTEM STATUS",
         fields: [
           { name: "SERVERS", value: String(client.guilds.cache.size), inline: true },
           { name: "COMMANDS", value: String(client.commands.size), inline: true },

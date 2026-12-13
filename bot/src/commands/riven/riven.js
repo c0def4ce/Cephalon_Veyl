@@ -1,5 +1,5 @@
 import { InteractionContextType, MessageFlags, SlashCommandBuilder } from "discord.js";
-import { errorEmbed, ordisEmbed, WARNING_COLOUR } from "../../core/embeds.js";
+import { errorEmbed, veylEmbed, WARNING_COLOUR } from "../../core/embeds.js";
 import { truncate } from "../../core/format.js";
 import { MarketUnavailableError } from "../../modules/market/client.js";
 import { findItems, resolveItem } from "../../modules/market/search.js";
@@ -8,7 +8,7 @@ import { RIVEN_WATCH_LIMIT } from "../../modules/riven/repository.js";
 const MAX_PLATINUM = 900_000;
 const MAX_POSITIVE_STATS = 3;
 const SOURCE_NOTE = "Reference data: warframe.market public API · not affiliated with warframe.market";
-const ALERTS_NOTE = "Listing alerts are not available yet. warframe.market's public v2 API does not provide riven auction listings, so ORDIS cannot match listings to your entries. Your entries are saved and will be used once a listing source is available.";
+const ALERTS_NOTE = "Listing alerts are not available yet. warframe.market's public v2 API does not provide riven auction listings, so CEPHALON VEYL cannot match listings to your entries. Your entries are saved and will be used once a listing source is available.";
 
 async function reference(interaction, load) {
   try {
@@ -83,7 +83,7 @@ export default {
       if (!weapons) return;
       const matches = findItems(weapons.data, interaction.options.getString("query", true), 10);
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "RIVEN // WEAPONS",
           description: matches.length === 0
             ? "No riven weapons match that name."
@@ -98,7 +98,7 @@ export default {
       if (!attributes) return;
       const matches = findItems(attributes.data, interaction.options.getString("query", true), 10);
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "RIVEN // STATS",
           description: matches.length === 0
             ? "No riven stats match that name."
@@ -155,7 +155,7 @@ export default {
       }
 
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "RIVEN // TRACKING SAVED",
           description: `Entry #${id} saved for **${weapon.name}**.`,
           fields: [
@@ -175,7 +175,7 @@ export default {
         return `**#${r.id}** ${r.weapon_name} · ${stats}${r.max_price ? ` · max ${r.max_price}p` : ""}${r.note ? ` · ${r.note}` : ""}`;
       });
       return interaction.editReply({
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: "RIVEN // TRACKED",
           description: rows.length === 0
             ? "You are not tracking any rivens. Use /riven track to add one."
@@ -189,14 +189,14 @@ export default {
       const removed = context.repositories.riven.remove(userId, id);
       return interaction.editReply({
         embeds: [removed
-          ? ordisEmbed({ title: "RIVEN // UNTRACKED", description: `Entry #${id} was removed.` })
+          ? veylEmbed({ title: "RIVEN // UNTRACKED", description: `Entry #${id} was removed.` })
           : errorEmbed(`No tracked entry #${id} belongs to you.`)]
       });
     }
 
     const count = context.repositories.riven.list(userId).length;
     return interaction.editReply({
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: "RIVEN // ALERT STATUS",
         description: ALERTS_NOTE,
         colour: WARNING_COLOUR,

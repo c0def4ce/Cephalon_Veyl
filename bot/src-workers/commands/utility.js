@@ -1,4 +1,4 @@
-import { ordisEmbed } from "./embeds.js";
+import { veylEmbed } from "./embeds.js";
 import { discord } from "../discord.js";
 import { command, user, role, channel } from "../options.js";
 
@@ -41,11 +41,11 @@ function avatarUrl(u, size = 1024) {
 }
 
 const pingCommand = {
-  definition: command("ping", "Check the ORDIS relay connection."),
+  definition: command("ping", "Check the CEPHALON VEYL relay connection."),
   module: "utility",
   async execute() {
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: "RELAY ONLINE",
         description: "Cephalon link is stable.",
         fields: [{ name: "INTERACTION PATH", value: "Cloudflare edge", inline: true }]
@@ -55,12 +55,12 @@ const pingCommand = {
 };
 
 const botinfoCommand = {
-  definition: command("botinfo", "Show ORDIS runtime information."),
+  definition: command("botinfo", "Show CEPHALON VEYL runtime information."),
   module: "utility",
   async execute(interaction, env) {
     return {
-      embeds: [ordisEmbed({
-        title: "ORDIS // SYSTEM STATUS",
+      embeds: [veylEmbed({
+        title: "CEPHALON VEYL // SYSTEM STATUS",
         fields: [
           { name: "RUNTIME", value: "Cloudflare Workers", inline: true },
           { name: "STORAGE", value: "Cloudflare KV", inline: true },
@@ -83,7 +83,7 @@ const serverinfoCommand = {
     ]);
     const icon = guild.icon ? `https://cdn.discordapp.com/icons/${guildId}/${guild.icon}.png?size=256` : null;
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: guild.name.toUpperCase(),
         fields: [
           { name: "SERVER ID", value: guild.id, inline: true },
@@ -113,7 +113,7 @@ const userinfoCommand = {
     const timedOut = member?.communication_disabled_until && new Date(member.communication_disabled_until) > new Date();
 
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: target.username.toUpperCase(),
         fields: [
           { name: "USER ID", value: target.id, inline: true },
@@ -137,7 +137,7 @@ const avatarCommand = {
     const userId = optionValue(interaction, "user") ?? interaction.member.user.id;
     const target = resolvedOf(interaction, "users", userId) ?? interaction.member.user;
     const url = avatarUrl(target);
-    const embed = ordisEmbed({
+    const embed = veylEmbed({
       title: `${target.username.toUpperCase()} // AVATAR`,
       description: `[Open full size](${url})`
     });
@@ -163,7 +163,7 @@ const roleinfoCommand = {
     const hex = target.color ? `#${target.color.toString(16).padStart(6, "0")}` : "#000000";
 
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: target.name.toUpperCase(),
         colour: target.color || undefined,
         fields: [
@@ -201,7 +201,7 @@ const channelinfoCommand = {
     if (typeof target.nsfw === "boolean") fields.push({ name: "NSFW", value: target.nsfw ? "Yes" : "No", inline: true });
     if ("topic" in target) fields.push({ name: "TOPIC", value: truncate(target.topic || "None"), inline: false });
 
-    return { embeds: [ordisEmbed({ title: `#${target.name ?? "unknown"}`.toUpperCase(), fields })] };
+    return { embeds: [veylEmbed({ title: `#${target.name ?? "unknown"}`.toUpperCase(), fields })] };
   }
 };
 

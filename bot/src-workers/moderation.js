@@ -1,7 +1,7 @@
 import { discord, discordOrNull } from "./discord.js";
 import { getGuildSettings, saveCase } from "./storage.js";
 import { evaluateModeration } from "../src/modules/moderation/policy.js";
-import { ordisEmbed, errorEmbed } from "./commands/embeds.js";
+import { veylEmbed, errorEmbed } from "./commands/embeds.js";
 
 export const PERMS = Object.freeze({
   KickMembers: 1n << 1n,
@@ -134,7 +134,7 @@ export async function checkChannelAction(env, actors, channel, permission) {
     overwrites: channel.permission_overwrites
   });
   if ((botPerms & PERMS.ViewChannel) !== PERMS.ViewChannel || (botPerms & PERMS.SendMessages) !== PERMS.SendMessages) {
-    return "ORDIS lacks View Channel or Send Messages in that channel.";
+    return "CEPHALON VEYL lacks View Channel or Send Messages in that channel.";
   }
   const userPerms = channelPermissions({
     guildId: actors.guildId,
@@ -156,7 +156,7 @@ export async function recordCase(env, guildId, { action, targetId, targetText, m
     await discord(env, "POST", `/channels/${settings.logChannelId}/messages`, {
       body: {
         allowed_mentions: { parse: [] },
-        embeds: [ordisEmbed({
+        embeds: [veylEmbed({
           title: `CASE ${caseNumber} // ${action.toUpperCase()}`,
           fields: [
             { name: "TARGET", value: targetText, inline: true },
@@ -176,7 +176,7 @@ export function reasonFor(interaction, reason) {
 }
 
 export function succeed(title, description, fields = []) {
-  return { allowed_mentions: { parse: [] }, embeds: [ordisEmbed({ title, description, fields })] };
+  return { allowed_mentions: { parse: [] }, embeds: [veylEmbed({ title, description, fields })] };
 }
 
 export function fail(message) {

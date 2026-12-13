@@ -1,4 +1,4 @@
-import { ordisEmbed } from "./embeds.js";
+import { veylEmbed } from "./embeds.js";
 import { command, user, str, int, channel, MEMBER_PERMS, REASON_MAX } from "../options.js";
 import { argsOf } from "../parse.js";
 import { discord, discordOrNull } from "../discord.js";
@@ -82,7 +82,7 @@ const unbanCommand = {
   async execute(interaction, env) {
     const actors = await loadActors(env, interaction);
     if (!hasPermission(actors.moderator.perms, PERMS.BanMembers)) return fail("You do not have the permission needed for this action.");
-    if (!hasPermission(actors.bot.perms, PERMS.BanMembers)) return fail("ORDIS lacks the Discord permission needed for this action.");
+    if (!hasPermission(actors.bot.perms, PERMS.BanMembers)) return fail("CEPHALON VEYL lacks the Discord permission needed for this action.");
 
     const args = argsOf(interaction);
     const userId = String(args.user_id).trim();
@@ -272,7 +272,7 @@ const warningsCommand = {
     const lines = latest.map(w => `**#${w.id}** · ${stamp(w.createdAt, "d")} · <@${w.moderatorId}>\n${w.reason}`);
 
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `WARNINGS // ${name.toUpperCase()}`,
         description: active.length === 0
           ? "No active warnings."

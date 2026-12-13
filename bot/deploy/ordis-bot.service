@@ -1,5 +1,5 @@
 [Unit]
-Description=ORDIS Discord bot
+Description=CEPHALON VEYL Discord bot
 After=network-online.target
 Wants=network-online.target
 

@@ -1,4 +1,4 @@
-import { ordisEmbed, WARNING_COLOUR } from "./embeds.js";
+import { veylEmbed, WARNING_COLOUR } from "./embeds.js";
 import {
   alertViews,
   archonHuntView,
@@ -17,7 +17,7 @@ const SOURCE_NOTE = "Source: warframestat.us community API · not an official Di
 const NONE = "No active";
 
 function present(title, description, fields = []) {
-  return ordisEmbed({
+  return veylEmbed({
     title,
     description,
     fields: [...fields, { name: "SOURCE", value: SOURCE_NOTE, inline: false }]
@@ -88,7 +88,7 @@ const renderers = {
 
   nightwave(data, now) {
     const nightwave = nightwaveView(data, now);
-    if (!nightwave) return ordisEmbed({ title: "WORLD STATE // NIGHTWAVE", description: "Nightwave data is unavailable right now.", colour: WARNING_COLOUR });
+    if (!nightwave) return veylEmbed({ title: "WORLD STATE // NIGHTWAVE", description: "Nightwave data is unavailable right now.", colour: WARNING_COLOUR });
     return present(`WORLD STATE // NIGHTWAVE · SEASON ${nightwave.season}`, list(nightwave.challenges,
       c => `**${c.title}**${c.isElite ? " · Elite" : ""} · ${c.reputation} rep\n${c.description ?? ""}\nEnds ${discordTimestamp(c.expiry, "R")}`,
       `${NONE} challenges.`));
@@ -128,7 +128,7 @@ export const warframeCommand = {
     try {
       data = await fetchWorldState();
     } catch {
-      return { embeds: [ordisEmbed({ title: "ORDIS // FAULT", description: "The world-state source is unavailable right now. Try again shortly.", colour: WARNING_COLOUR })] };
+      return { embeds: [veylEmbed({ title: "CEPHALON VEYL // FAULT", description: "The world-state source is unavailable right now. Try again shortly.", colour: WARNING_COLOUR })] };
     }
     return { embeds: [render(data, Date.now())] };
   }
@@ -146,7 +146,7 @@ export const codaCommand = {
   async execute() {
     const rotation = codaRotation();
     return {
-      embeds: [ordisEmbed({
+      embeds: [veylEmbed({
         title: `ELEANOR // CODA ROTATION ${rotation.batch}`,
         description: `Eleanor is selling **Batch ${rotation.batch}** at the Höllvania Central Mall. The batch changes to **Batch ${rotation.nextBatch}** ${discordTimestamp(rotation.nextRotation, "R")}.`,
         fields: [

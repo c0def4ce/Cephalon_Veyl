@@ -1,6 +1,6 @@
 # Warframe image assets
 
-These image files are item icons from Warframe's Public Export. Digital Extremes owns Warframe and its game artwork; ORDIS is an unofficial fan project and is not endorsed by Digital Extremes.
+These image files are item icons from Warframe's Public Export. Digital Extremes owns Warframe and its game artwork; CEPHALON VEYL is an unofficial fan project and is not endorsed by Digital Extremes.
 
 The item names and image filenames were resolved through the WarframeStatus item catalogue. Images were downloaded from `https://cdn.warframestat.us/img/` and are kept locally so the dashboard does not request each icon at runtime.
 
@@ -46,4 +46,4 @@ Interface artwork:
 | Archon Hunt and Nightwave | `ui/ArchonHunter.png`, `ui/Nightwave.png` | [WarframeStatus public image catalogue](https://docs.warframestat.us/) |
 | Orbiter corridor screenshot | `ui/orbiter-interior.jpg` | [Warframe Wiki, Orbiter](https://wiki.warframe.com/w/Orbiter) |
 
-Warframe and all game artwork remain the property of Digital Extremes. Assets are used under the Warframe fan content policy; ORDIS is unofficial and is not endorsed by Digital Extremes. See the policy links above for current requirements.
+Warframe and all game artwork remain the property of Digital Extremes. Assets are used under the Warframe fan content policy; CEPHALON VEYL is unofficial and is not endorsed by Digital Extremes. See the policy links above for current requirements.
