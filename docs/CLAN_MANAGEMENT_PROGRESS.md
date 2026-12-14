@@ -1,0 +1,90 @@
+﻿# Cephalon Veyl – Clan Management Progress
+
+## Stage 1 – Database foundation (complete)
+
+**Status:** implemented locally, not deployed.
+
+### Delivered
+- Added D1 binding `CLAN_DB` in `wrangler.toml` (`database_name=cephalon-veyl-clan`, `migrations_dir=bot/migrations`). Existing `ORDIS_KV`, `GATEWAY`, assets, vars, triggers unchanged.
+- Added SQL migration `bot/migrations/0001_clan_management.sql` (D1/SQLite) creating:
+  - `clan_members` (PK: `guild_id, discord_user_id`; guild-scoped status/rank/timestamps)
+  - `warframe_accounts` (guild-scoped; normalized IGN; active-link uniqueness enforced)
+  - `link_challenges` (stores SHA-256 hash only, no plaintext code; expiry/status/observer fields)
+  - `clan_ranks` (guild-scoped rank key/name/position/Discord role mapping; one default per guild)
+  - `clan_permissions` (guild+rank+permission key; FK to rank)
+  - `clan_audit_log` (actor/target/action/details_json, indexed for guild/time/target/actor lookups)
+  - `clan_applications` (one open application per Discord user per guild)
+
+### Constraints / indexes
+- Guild isolation: every table is keyed/indexed by `guild_id`; guilds operate independently.
+- Discord identity uniqueness: `clan_members` primary key `(guild_id, discord_user_id)`.
+- Linked Warframe identity uniqueness (active only): partial unique indexes on
+  - `(guild_id, discord_user_id) WHERE status='linked'`
+  - `(guild_id, warframe_ign_normalized) WHERE status='linked'`
+- One pending challenge per user/guild; one open application per user/guild (partial unique indexes).
+- Historical/unlinked rows do not block relinking (verified by constraint test).
+- All data-access code added in later stages must use parameterised D1 queries (`prepare(...).bind(...).run/all/first`), never string-interpolated user input.
+
+### Tests
+- Migration applies cleanly on `node:sqlite` (D1-compatible SQLite): all 7 tables created.
+- Constraint smoke test passed (6/6): duplicate active linked account rejected; duplicate active IGN rejected; duplicate pending challenge rejected; duplicate open application rejected; guild scoping independent; unlinked history allows relink.
+- Existing bot test suite: `npm --prefix bot test` → 71 pass, 0 fail.
+
+### Outstanding setup (requires explicit approval before running)
+The D1 database is not created remotely and `database_id` is a placeholder. Run:
+1. `npx wrangler d1 create cephalon-veyl-clan`
+2. Copy the returned `database_id` into `wrangler.toml` (`[[d1_databases]] database_id`).
+3. Apply migration locally (safe): `npx wrangler d1 migrations apply cephalon-veyl-clan --local`
+4. Apply migration remotely only with explicit approval: `npx wrangler d1 migrations apply cephalon-veyl-clan --remote`
+
+No remote resources were created/modified and no deploy was performed.
+
+## Stage 2 – Account linking (complete, local)
+
+**Status:** implemented locally, not deployed.
+
+### Delivered
+- `bot/src-workers/clan.js`: D1-backed clan store (parameterised queries/binds; node:sqlite test fallback). Crypto-random challenge code (`VEYL-XXXX-XXXX`), SHA-256 hash stored (plaintext never stored), 15-minute expiry. Normalizes/validates IGN + platform.
+- `/link start ign platform` (ephemeral): creates pending challenge (guild+user scoped), blocks invalid input / existing active link / IGN already linked in guild / duplicate pending, stores hash+expiry, audits `link.challenge_created`, shows code privately with in-game clan-chat instructions and no-credentials warning.
+- `/link status` (ephemeral): shows linked account or pending challenge + expiry/next step; expires stale pending challenges.
+- `/link cancel` (ephemeral): cancels pending challenge and audits `link.challenge_cancelled`.
+- `/clan verify member ign platform` (ephemeral, officer-witnessed): server-side auth (Discord Manage Server/Manage Roles/Admin, or DB `clan.verify` permission). Blocks self-verify, requires pending unexpired challenge, exact IGN+platform match, no conflicting active link. Atomically consumes challenge, inserts linked `warframe_accounts` row, upserts verified `clan_members` row, writes `clan_audit_log` `link.verified` with officer + method `in_game_clan_chat_challenge`.
+- Commands registered in `bot/src-workers/commands/index.js`.
+
+### Tests
+- Added `bot/test/clan-link.test.js` (11 tests): code/hash/expiry, status, cancel, duplicate pending, self-approval blocked, wrong IGN/platform rejected, expired blocked, conflicting links prevented, successful verification side effects + audit/officer.
+- Full suite: `npm --prefix bot test` → 82 pass, 0 fail.
+
+### Outstanding setup / notes
+- D1 still not provisioned remotely; `wrangler.toml` `database_id` remains placeholder (see Stage 1). No deploy/push performed.
+- Before `/link`/`/clan verify` work in a live Worker, D1 must be created/applied and bot commands re-registered (`node bot/src-workers/register-commands.mjs` with env vars) after approval.
+- Stage 2 uses Discord Manage Server/Manage Roles/Admin as bootstrap verifier authority; Stage 3 will add configurable clan ranks/permission mappings and role assignment.
+
+## Stage 3 – Clan administration (complete, local)
+
+**Status:** implemented locally, not deployed.
+
+### Delivered
+- `bot/src-workers/clan.js`: extended D1 store (parameterised queries only) with rank CRUD/list, rank permission mapping, roster/member lookup, audit log query, and admin operations: `setMemberRank`, `suspendMember`, `reinstateMember`, `removeMember`, `logAudit`.
+- `bot/src-workers/commands/clan.js`: expanded `/clan` subcommands:
+  - `roster [status] [limit]`, `member` (view records)
+  - `promote` / `demote` (set rank key; validates rank exists; blocks self-change)
+  - `suspend`, `reinstate`, `remove` (reason recorded; block self-suspend/remove)
+  - `audit [member] [limit]`
+  - `rank-list`, `rank-set` (name/position/Discord role/default), `rank-perm` (allow/revoke `clan.*` keys)
+- Permission model: server-side checks require Discord Administrator/Manage Guild (and Manage Roles for relevant flows) OR configured DB clan permission (`clan.verify`, `clan.manage_members`, `clan.manage_ranks`). No self-verify / no self-rank-change / no self-suspend/remove.
+- Discord role sync (reuses existing `grantRole`/`revokeRole` + `loadActors`/permission checks): checks bot Manage Roles + role hierarchy before role mutation; syncs mapped rank role on promote/demote; removes mapped rank role on suspend/remove; restores mapped rank role on reinstate; assigns default rank role on verify when configured.
+- Audit: rank upsert/permission changes, rank changes, suspend, reinstate, remove, and verification are recorded in `clan_audit_log` (actor/target/action/details JSON).
+- Removal semantics: marks Cephalon Veyl member removed, unlinks active Warframe account record, removes mapped Discord rank role. Response explicitly states this does **not** kick the player from the Warframe clan in-game.
+
+### Tests
+- Added `bot/test/clan-admin.test.js` (6 tests): rank upsert/list/permission, guild-scoped roster/member lookup, rank change+audit, suspend/reinstate+audit, remove+unlink+audit semantics, permission mapping checks.
+- Full suite: `npm --prefix bot test` → 88 pass, 0 fail.
+
+### Outstanding setup / notes
+- D1 still not provisioned remotely; `wrangler.toml` `database_id` remains placeholder (Stage 1). No deploy/push/remote-resource changes performed.
+- Live use requires (explicit approval): create/apply D1 migration, then re-register Discord commands because `/clan` subcommands changed.
+- Stage 4 should add interactive component/modal handling and dashboard integration; current Stage 3 commands are slash-command based and safe server-side.
+
+## Next stage (Stage 4 – Interactive Discord and dashboard)
+Extend the existing HTTP interaction handler for component/button/select/modal interactions (keep signature verification). Add interactive verification approval/rejection, recruitment review, member administration, and integrate into existing dashboard without replacing current features/design. Do not duplicate existing moderation/role management functionality.

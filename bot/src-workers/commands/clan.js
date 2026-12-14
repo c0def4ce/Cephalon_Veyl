@@ -1,0 +1,383 @@
+import { veylEmbed, errorEmbed } from "./embeds.js";
+import { command, sub, str, user, int, role } from "../options.js";
+import { subcommandOf, argsOf } from "../parse.js";
+import { createClanStore, platformLabel, isValidIgn, normalizePlatform, CLAN_PERMS } from "../clan.js";
+import { hasPermission as hasDiscordPerm, PERMS, loadActors } from "../moderation.js";
+import { grantRole, revokeRole } from "../roles.js";
+import { stamp } from "./utility.js";
+
+const PLATFORM_CHOICES = [
+  { name: "PC", value: "pc" },
+  { name: "PlayStation", value: "psn" },
+  { name: "Xbox", value: "xbox" },
+  { name: "Nintendo Switch", value: "switch" },
+  { name: "Mobile", value: "mobile" }
+];
+const STATUS_CHOICES = ["verified","pending","suspended","removed"].map(v => ({ name: v, value: v }));
+const PERM_CHOICES = Object.values(CLAN_PERMS).map(v => ({ name: v, value: v }));
+
+function ensureGuild(interaction) {
+  if (!interaction.guild_id) return "This command can only be used in a server.";
+  return null;
+}
+function actorIdOf(interaction) { return interaction.member?.user?.id ?? interaction.user?.id; }
+
+async function hasClanAuthority(interaction, store, guildId, actorId, permKey) {
+  const perms = BigInt(interaction.member?.permissions || 0);
+  if (hasDiscordPerm(perms, PERMS.Administrator) || hasDiscordPerm(perms, PERMS.ManageGuild)) return true;
+  if ((permKey === CLAN_PERMS.VERIFY || permKey === CLAN_PERMS.MANAGE_MEMBERS || permKey === CLAN_PERMS.MANAGE_RANKS) && hasDiscordPerm(perms, PERMS.ManageRoles)) return true;
+  return await store.hasClanPermission(guildId, actorId, permKey);
+}
+
+function canManageDiscordRole(actors, roleId) {
+  const target = actors.roles.get(roleId);
+  if (!target) return { ok: false, message: "That Discord role does not exist in this server." };
+  if (roleId === actors.guildId) return { ok: false, message: "The @everyone role cannot be used as a clan rank role." };
+  if (target.managed) return { ok: false, message: "That Discord role is managed by an integration and cannot be assigned." };
+  if (target.position >= actors.bot.top) return { ok: false, message: "Cephalon Veyl's highest role must be above that Discord role." };
+  if (actors.moderator.id !== actors.guild.owner_id && target.position >= actors.moderator.top) {
+    return { ok: false, message: "Your highest role must be above that Discord role." };
+  }
+  return { ok: true, role: target };
+}
+
+async function syncRankRoles(env, guildId, targetDiscordUserId, { removeRoleIds = [], addRoleId = null }, reason) {
+  const uniqueRemove = [...new Set(removeRoleIds.filter(Boolean).filter(id => id !== addRoleId))];
+  for (const rid of uniqueRemove) {
+    try { await revokeRole(env, guildId, targetDiscordUserId, rid, reason); } catch { /* ignore missing role state */ }
+  }
+  if (addRoleId) await grantRole(env, guildId, targetDiscordUserId, addRoleId, reason);
+}
+
+function memberFields(member) {
+  const fields = [
+    { name: "DISCORD MEMBER", value: `<@${member.discord_user_id}>`, inline: true },
+    { name: "STATUS", value: member.status, inline: true },
+    { name: "RANK", value: member.rank_name ? `${member.rank_name} (${member.rank_key})` : (member.rank_key || "None"), inline: true }
+  ];
+  if (member.warframe_ign) fields.push({ name: "WARFRAME IGN", value: `**${member.warframe_ign}** (${platformLabel(member.platform)})`, inline: true });
+  return fields;
+}
+
+const clanCommand = {
+  definition: command("clan", "Warframe clan management.", {
+    options: [
+      sub("verify", "Confirm a member's in-game Warframe link challenge (officer-witnessed).", [
+        user("member", "Discord member to verify.", true),
+        str("ign", "The exact Warframe IGN you witnessed in clan chat.", { required: true, minLength: 2, maxLength: 32 }),
+        { type: 3, name: "platform", description: "Platform you witnessed for that IGN.", required: true, choices: PLATFORM_CHOICES }
+      ]),
+      sub("roster", "List clan members registered with Cephalon Veyl.", [
+        { type: 3, name: "status", description: "Filter by status.", required: false, choices: STATUS_CHOICES },
+        int("limit", "Max members to show (1-25).", { min: 1, max: 25 })
+      ]),
+      sub("member", "Show a clan member's Cephalon Veyl record.", [user("member", "Discord member to view.", true)]),
+      sub("promote", "Set a member's clan rank (and sync mapped Discord role).", [
+        user("member", "Discord member.", true),
+        str("rank", "Rank key (see /clan rank-list).", { required: true, minLength: 1, maxLength: 32 }),
+        str("reason", "Reason (audit log).", { maxLength: 200 })
+      ]),
+      sub("demote", "Set a member's clan rank (and sync mapped Discord role).", [
+        user("member", "Discord member.", true),
+        str("rank", "Rank key (see /clan rank-list).", { required: true, minLength: 1, maxLength: 32 }),
+        str("reason", "Reason (audit log).", { maxLength: 200 })
+      ]),
+      sub("suspend", "Suspend a member's Cephalon Veyl clan access (no Warframe kick).", [
+        user("member", "Discord member to suspend.", true),
+        str("reason", "Reason (audit log).", { maxLength: 200 })
+      ]),
+      sub("reinstate", "Reinstate a suspended/removed Cephalon Veyl member record.", [
+        user("member", "Discord member to reinstate.", true),
+        str("reason", "Reason (audit log).", { maxLength: 200 })
+      ]),
+      sub("remove", "Remove Cephalon Veyl membership/Discord access (no Warframe kick).", [
+        user("member", "Discord member to remove.", true),
+        str("reason", "Reason (audit log).", { maxLength: 200 })
+      ]),
+      sub("audit", "Show recent clan audit log entries.", [
+        user("member", "Filter by target member.", false),
+        int("limit", "Max entries (1-15).", { min: 1, max: 15 })
+      ]),
+      sub("rank-list", "List configured clan ranks."),
+      sub("rank-set", "Create/update a clan rank and optional Discord role mapping.", [
+        str("key", "Rank key (slug, e.g. officer).", { required: true, minLength: 1, maxLength: 32 }),
+        str("name", "Display name.", { required: true, minLength: 1, maxLength: 64 }),
+        int("position", "Seniority (higher = more senior).", { min: 0, max: 999 }),
+        role("discord_role", "Discord role to map/sync for this rank.", false),
+        { type: 5, name: "default", description: "Make this the default rank for newly verified members.", required: false }
+      ]),
+      sub("rank-perm", "Grant or revoke a clan permission for a rank.", [
+        str("rank", "Rank key.", { required: true, minLength: 1, maxLength: 32 }),
+        { type: 3, name: "permission", description: "Permission key.", required: true, choices: PERM_CHOICES },
+        { type: 5, name: "allowed", description: "Allow (true) or revoke (false).", required: true }
+      ])
+    ]
+  }),
+  module: "clan",
+  ephemeral: () => true,
+  async execute(interaction, env) {
+    const guildErr = ensureGuild(interaction);
+    if (guildErr) return { embeds: [errorEmbed(guildErr)] };
+    if (!env.CLAN_DB) return { embeds: [errorEmbed("Clan database (CLAN_DB) is not configured. A server admin must provision the D1 database.")] };
+
+    const store = createClanStore(env.CLAN_DB);
+    const guildId = interaction.guild_id;
+    const actorId = actorIdOf(interaction);
+    const subName = subcommandOf(interaction);
+    const args = argsOf(interaction);
+
+    if (subName === "verify") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.VERIFY);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to verify clan links. Requires Manage Server/Manage Roles or clan.verify permission.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const observedIgn = String(args.ign || "").trim();
+      const observedPlatform = String(args.platform || "").trim().toLowerCase();
+      if (!targetDiscordUserId) return { embeds: [errorEmbed("A member to verify is required.")] };
+      if (targetDiscordUserId === actorId) return { embeds: [errorEmbed("You cannot verify your own Warframe link challenge. Another authorised officer must witness and confirm it.")] };
+      if (!isValidIgn(observedIgn) || !normalizePlatform(observedPlatform)) return { embeds: [errorEmbed("Provide the exact witnessed IGN and a valid platform.")] };
+      const result = await store.verifyLinkChallenge(guildId, actorId, { targetDiscordUserId, observedIgn, observedPlatform });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+
+      let roleNote = "No default rank role configured.";
+      try {
+        const def = await store.getDefaultRank(guildId);
+        if (def) {
+          await store.setMemberRank(guildId, actorId, targetDiscordUserId, def.rank_key);
+          if (def.discord_role_id) {
+            const actors = await loadActors(env, interaction);
+            const check = canManageDiscordRole(actors, def.discord_role_id);
+            if (check.ok && hasDiscordPerm(actors.bot.permissions, PERMS.ManageRoles)) {
+              await grantRole(env, guildId, targetDiscordUserId, def.discord_role_id, "Cephalon Veyl: verified clan link (default rank)");
+              roleNote = `Default rank **${def.name}** assigned (<@&${def.discord_role_id}>).`;
+            } else {
+              roleNote = `Default rank **${def.name}** recorded, but Discord role not assigned: ${!hasDiscordPerm(actors.bot.permissions, PERMS.ManageRoles) ? "bot lacks Manage Roles" : check.message}`;
+            }
+          } else {
+            roleNote = `Default rank **${def.name}** recorded (no Discord role mapped).`;
+          }
+        }
+      } catch (e) {
+        roleNote = `Verification saved, but default rank/role sync failed: ${String(e?.message || e).slice(0, 200)}`;
+      }
+      return { embeds: [veylEmbed({ title: "WARFRAME LINK // VERIFIED", description: "The in-game challenge was confirmed by an authorised officer. The Discord account is now linked to the witnessed Warframe identity.", fields: [
+        { name: "DISCORD MEMBER", value: `<@${result.linked.discordUserId}>`, inline: true },
+        { name: "WARFRAME IGN", value: `**${result.linked.warframeIgn}**`, inline: true },
+        { name: "PLATFORM", value: platformLabel(result.linked.platform), inline: true },
+        { name: "VERIFIED BY", value: `<@${result.linked.verifiedByDiscordUserId}>`, inline: true },
+        { name: "VERIFIED AT", value: stamp(result.linked.verifiedAt), inline: true },
+        { name: "METHOD", value: "In-game clan chat challenge (officer-witnessed)", inline: false },
+        { name: "RANK / ROLE", value: roleNote, inline: false }
+      ] })] };
+    }
+
+    if (subName === "rank-set") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_RANKS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to manage clan ranks.")] };
+      const key = String(args.key || "").trim().toLowerCase();
+      const name = String(args.name || "").trim();
+      const position = Number(args.position ?? 0);
+      const discordRoleId = args.discord_role ? String(args.discord_role) : null;
+      const isDefault = Boolean(args.default);
+      if (discordRoleId) {
+        const actors = await loadActors(env, interaction);
+        const check = canManageDiscordRole(actors, discordRoleId);
+        if (!check.ok) return { embeds: [errorEmbed(check.message)] };
+      }
+      const res = await store.upsertRank(guildId, { key, name, position, discordRoleId, isDefault });
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      await store.logAudit(guildId, { actorId, targetId: null, action: "clan.rank_upserted", details: { key: res.rank.rank_key, name: res.rank.name, position: res.rank.position, discordRoleId: res.rank.discord_role_id, isDefault: Boolean(res.rank.is_default) } });
+      return { embeds: [veylEmbed({ title: "CLAN RANK SAVED", fields: [
+        { name: "KEY", value: res.rank.rank_key, inline: true }, { name: "NAME", value: res.rank.name, inline: true },
+        { name: "POSITION", value: String(res.rank.position), inline: true }, { name: "DISCORD ROLE", value: res.rank.discord_role_id ? `<@&${res.rank.discord_role_id}>` : "None", inline: true },
+        { name: "DEFAULT", value: res.rank.is_default ? "Yes" : "No", inline: true }
+      ] })] };
+    }
+
+    if (subName === "rank-perm") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_RANKS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to manage clan rank permissions.")] };
+      const rankKey = String(args.rank || "").trim().toLowerCase();
+      const permission = String(args.permission || "").trim();
+      const allow = Boolean(args.allowed);
+      const res = await store.setRankPermission(guildId, rankKey, permission, allow);
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      await store.logAudit(guildId, { actorId, targetId: null, action: "clan.rank_permission_set", details: { rankKey, permission, allowed: allow } });
+      return { embeds: [veylEmbed({ title: "CLAN RANK PERMISSION UPDATED", description: `Rank \`${rankKey}\` → \`${permission}\`: **${allow ? "allowed" : "revoked"}**` })] };
+    }
+
+    if (subName === "rank-list") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_RANKS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view clan rank configuration.")] };
+      const ranks = await store.listRanks(guildId);
+      if (!ranks.length) return { embeds: [veylEmbed({ title: "CLAN RANKS", description: "No clan ranks configured. Use `/clan rank-set` to create one." })] };
+      const lines = [];
+      for (const r of ranks) {
+        const perms = await store.listRankPermissions(guildId, r.rank_key);
+        const allow = perms.filter(p => p.allowed).map(p => p.permission_key);
+        lines.push(`**${r.name}** (\`${r.rank_key}\`) pos=${r.position}${r.is_default ? " [default]" : ""}${r.discord_role_id ? ` role=<@&${r.discord_role_id}>` : " role=none"} members=${r.member_count}${allow.length ? ` perms=${allow.join(",")}` : ""}`);
+      }
+      return { embeds: [veylEmbed({ title: "CLAN RANKS", description: lines.join("\n").slice(0, 3900) })] };
+    }
+
+    if (subName === "roster") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view the clan roster.")] };
+      const status = args.status ? String(args.status) : null;
+      const limit = Number(args.limit ?? 20);
+      const members = await store.listMembers(guildId, { status, limit });
+      if (!members.length) return { embeds: [veylEmbed({ title: "CLAN ROSTER", description: status ? `No members with status \`${status}\`.` : "No clan members registered yet." })] };
+      const lines = members.map(m => `- <@${m.discord_user_id}>${m.warframe_ign ? ` — **${m.warframe_ign}** (${platformLabel(m.platform)})` : ""}${m.rank_name ? ` [${m.rank_name}]` : (m.rank_key ? ` [${m.rank_key}]` : "")} — \`${m.status}\``);
+      return { embeds: [veylEmbed({ title: "CLAN ROSTER", description: lines.join("\n").slice(0, 3900), fields: [{ name: "COUNT", value: String(members.length), inline: true }] })] };
+    }
+
+    if (subName === "member") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view clan member records.")] };
+      const member = await store.getMember(guildId, String(args.member || ""));
+      if (!member) return { embeds: [errorEmbed("That member is not registered in Cephalon Veyl.")] };
+      const fields = memberFields(member);
+      if (member.link_verified_at) fields.push({ name: "LINK VERIFIED", value: stamp(member.link_verified_at), inline: true });
+      if (member.updated_at) fields.push({ name: "UPDATED", value: stamp(member.updated_at), inline: true });
+      return { embeds: [veylEmbed({ title: "CLAN MEMBER", fields })] };
+    }
+
+    if (subName === "promote" || subName === "demote") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to manage clan member ranks.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const rankKey = String(args.rank || "").trim().toLowerCase();
+      const reason = String(args.reason || "").trim() || null;
+      if (!targetDiscordUserId) return { embeds: [errorEmbed("A member is required.")] };
+      if (targetDiscordUserId === actorId) return { embeds: [errorEmbed("You cannot change your own clan rank.")] };
+      const before = await store.getMember(guildId, targetDiscordUserId);
+      if (!before) return { embeds: [errorEmbed("That member is not registered in Cephalon Veyl.")] };
+      const newRank = await store.getRank(guildId, rankKey);
+      if (!newRank) return { embeds: [errorEmbed("That rank does not exist. Create it first with /clan rank-set.")] };
+
+      const newRoleId = newRank.discord_role_id || null;
+      const oldRoleId = before.rank_discord_role_id || null;
+      if (newRoleId || oldRoleId) {
+        const actors = await loadActors(env, interaction);
+        if (!hasDiscordPerm(actors.bot.permissions, PERMS.ManageRoles)) return { embeds: [errorEmbed("Cephalon Veyl needs the Manage Roles permission to sync clan rank roles.")] };
+        for (const rid of [newRoleId, oldRoleId]) {
+          if (!rid) continue;
+          const check = canManageDiscordRole(actors, rid);
+          if (!check.ok) return { embeds: [errorEmbed(check.message)] };
+        }
+      }
+
+      const res = await store.setMemberRank(guildId, actorId, targetDiscordUserId, rankKey);
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      let roleNote = "No Discord role mapping for this rank.";
+      if (newRoleId || oldRoleId) {
+        try {
+          await syncRankRoles(env, guildId, targetDiscordUserId, { removeRoleIds: oldRoleId ? [oldRoleId] : [], addRoleId: newRoleId }, `Cephalon Veyl clan ${subName}: ${reason || rankKey}`);
+          roleNote = newRoleId ? `Discord role synced: <@&${newRoleId}>` : "Mapped Discord role removed.";
+        } catch (e) {
+          return { embeds: [errorEmbed(`Rank saved in Cephalon Veyl, but Discord role sync failed: ${String(e?.message || e).slice(0, 200)}`)] };
+        }
+      }
+      return { embeds: [veylEmbed({ title: subName === "promote" ? "CLAN MEMBER PROMOTED" : "CLAN MEMBER DEMOTED", fields: [
+        { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+        { name: "RANK", value: `${res.rank.name} (\`${res.rank.rank_key}\`)`, inline: true },
+        { name: "ROLE SYNC", value: roleNote, inline: false },
+        ...(reason ? [{ name: "REASON", value: reason, inline: false }] : [])
+      ] })] };
+    }
+
+    if (subName === "suspend") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to suspend clan members.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const reason = String(args.reason || "").trim() || null;
+      if (!targetDiscordUserId) return { embeds: [errorEmbed("A member is required.")] };
+      if (targetDiscordUserId === actorId) return { embeds: [errorEmbed("You cannot suspend your own clan membership.")] };
+      const before = await store.getMember(guildId, targetDiscordUserId);
+      const res = await store.suspendMember(guildId, actorId, targetDiscordUserId, reason);
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      let roleNote = "No mapped rank role to remove.";
+      if (before?.rank_discord_role_id) {
+        const actors = await loadActors(env, interaction);
+        const check = canManageDiscordRole(actors, before.rank_discord_role_id);
+        if (!check.ok) return { embeds: [errorEmbed(`Member suspended in Cephalon Veyl, but Discord role removal was blocked: ${check.message}`)] };
+        try { await revokeRole(env, guildId, targetDiscordUserId, before.rank_discord_role_id, `Cephalon Veyl clan suspend: ${reason || "no reason"}`); roleNote = `Removed Discord role <@&${before.rank_discord_role_id}>.`; }
+        catch (e) { return { embeds: [errorEmbed(`Member suspended in Cephalon Veyl, but Discord role removal failed: ${String(e?.message || e).slice(0, 200)}`)] }; }
+      }
+      return { embeds: [veylEmbed({ title: "CLAN MEMBER SUSPENDED", description: "Cephalon Veyl membership suspended. This does not kick the player from Warframe.", fields: [
+        { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+        { name: "ROLE SYNC", value: roleNote, inline: false },
+        ...(reason ? [{ name: "REASON", value: reason, inline: false }] : [])
+      ] })] };
+    }
+
+    if (subName === "reinstate") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to reinstate clan members.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const reason = String(args.reason || "").trim() || null;
+      if (!targetDiscordUserId) return { embeds: [errorEmbed("A member is required.")] };
+      const res = await store.reinstateMember(guildId, actorId, targetDiscordUserId, reason);
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      let roleNote = "No mapped rank role to restore.";
+      const rankRoleId = res.member?.rank_discord_role_id;
+      if (rankRoleId) {
+        const actors = await loadActors(env, interaction);
+        const check = canManageDiscordRole(actors, rankRoleId);
+        if (!check.ok) return { embeds: [errorEmbed(`Member reinstated in Cephalon Veyl, but Discord role restore was blocked: ${check.message}`)] };
+        try { await grantRole(env, guildId, targetDiscordUserId, rankRoleId, `Cephalon Veyl clan reinstate: ${reason || "no reason"}`); roleNote = `Restored Discord role <@&${rankRoleId}>.`; }
+        catch (e) { return { embeds: [errorEmbed(`Member reinstated in Cephalon Veyl, but Discord role restore failed: ${String(e?.message || e).slice(0, 200)}`)] }; }
+      }
+      return { embeds: [veylEmbed({ title: "CLAN MEMBER REINSTATED", fields: [
+        { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+        { name: "ROLE SYNC", value: roleNote, inline: false },
+        ...(reason ? [{ name: "REASON", value: reason, inline: false }] : [])
+      ] })] };
+    }
+
+    if (subName === "remove") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to remove clan members.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const reason = String(args.reason || "").trim() || null;
+      if (!targetDiscordUserId) return { embeds: [errorEmbed("A member is required.")] };
+      if (targetDiscordUserId === actorId) return { embeds: [errorEmbed("You cannot remove your own clan membership.")] };
+      const before = await store.getMember(guildId, targetDiscordUserId);
+      const res = await store.removeMember(guildId, actorId, targetDiscordUserId, reason);
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      let roleNote = "No mapped rank role to remove.";
+      const roleId = before?.rank_discord_role_id;
+      if (roleId) {
+        const actors = await loadActors(env, interaction);
+        const check = canManageDiscordRole(actors, roleId);
+        if (!check.ok) return { embeds: [errorEmbed(`Member removed in Cephalon Veyl, but Discord role removal was blocked: ${check.message}`)] };
+        try { await revokeRole(env, guildId, targetDiscordUserId, roleId, `Cephalon Veyl clan remove: ${reason || "no reason"}`); roleNote = `Removed Discord role <@&${roleId}>.`; }
+        catch (e) { return { embeds: [errorEmbed(`Member removed in Cephalon Veyl, but Discord role removal failed: ${String(e?.message || e).slice(0, 200)}`)] }; }
+      }
+      return { embeds: [veylEmbed({ title: "CLAN MEMBER REMOVED (CEPHALON VEYL)", description: "Cephalon Veyl membership and mapped Discord access were removed. This does **not** kick the player from the Warframe clan in-game.", fields: [
+        { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+        { name: "ROLE SYNC", value: roleNote, inline: false },
+        ...(reason ? [{ name: "REASON", value: reason, inline: false }] : [])
+      ] })] };
+    }
+
+    if (subName === "audit") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view clan audit logs.")] };
+      const target = args.member ? String(args.member) : null;
+      const limit = Number(args.limit ?? 10);
+      const rows = await store.getAudit(guildId, { targetDiscordUserId: target, limit });
+      if (!rows.length) return { embeds: [veylEmbed({ title: "CLAN AUDIT LOG", description: "No audit entries found." })] };
+      const lines = rows.map(r => {
+        const when = r.created_at ? stamp(r.created_at, "R") : "";
+        const actor = r.actor_discord_user_id ? `<@${r.actor_discord_user_id}>` : "system";
+        const tgt = r.target_discord_user_id ? ` -> <@${r.target_discord_user_id}>` : "";
+        return `- ${when} **${r.action}** by ${actor}${tgt}`;
+      });
+      return { embeds: [veylEmbed({ title: "CLAN AUDIT LOG", description: lines.join("\n").slice(0, 3900) })] };
+    }
+
+    return { embeds: [errorEmbed("Unknown clan subcommand.")] };
+  }
+};
+
+export const clanCommands = [clanCommand];

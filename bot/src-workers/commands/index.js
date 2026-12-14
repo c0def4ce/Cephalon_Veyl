@@ -8,6 +8,8 @@ import { rivenCommands } from "./riven.js";
 import { adminCommands } from "./admin.js";
 import { moderationCommands } from "./moderation.js";
 import { roleCommands } from "./roles.js";
+import { linkCommands } from "./link.js";
+import { clanCommands } from "./clan.js";
 
 const helpCommand = {
   definition: command("help", "List CEPHALON VEYL commands."),
@@ -42,7 +44,9 @@ const allCommands = [
   ...rivenCommands,
   ...adminCommands,
   ...moderationCommands,
-  ...roleCommands
+  ...roleCommands,
+  ...linkCommands,
+  ...clanCommands
 ];
 
 const commands = new Map(allCommands.map(entry => [entry.definition.name, entry]));

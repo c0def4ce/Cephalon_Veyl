@@ -12,6 +12,15 @@ run_worker_first = ["/api/*", "/health", "/interactions", "/auth/*", "/dashboard
 binding = "ORDIS_KV"
 id = "ec7461f78fd049f0a1cbefd82ed00aab"
 
+# Clan management relational store (D1 Free). Provision before remote use:
+#   npx wrangler d1 create cephalon-veyl-clan
+# then replace database_id below with the returned id. Do not deploy before that.
+[[d1_databases]]
+binding = "CLAN_DB"
+database_name = "cephalon-veyl-clan"
+database_id = "TODO_CREATE_D1_DATABASE"
+migrations_dir = "bot/migrations"
+
 [vars]
 LOG_LEVEL = "info"
 DISCORD_PUBLIC_KEY = "fcd5d406a2fcf0e7b2f4a7c8a0f1cd72efffab40dd31945050afa2ab01f5ec42"
