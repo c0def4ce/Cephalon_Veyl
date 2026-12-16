@@ -34,64 +34,18 @@
       <option value="switch">Nintendo Switch</option>
       <option value="mobile">Mobile</option>
     </select>
-    <label for="accountId">Public Warframe account/player ID (optional lookup)</label>
+    <label for="accountId">Public Warframe account/player ID</label>
     <input id="accountId" placeholder="Paste your public account/player ID">
     <button id="lookup" type="button">Lookup public profile (no password)</button>
-    <label for="json">Account data JSON (only if available; pasted locally)</label>
-    <textarea id="json" placeholder="Optional: paste JSON here. It stays in your browser until you click Submit proof. Do NOT paste passwords."></textarea>
-    <button id="extract" type="button">Extract minimal proof</button>
-    <button id="submit" type="button">Submit proof</button>
     <p id="status" class="muted"></p>
-    <pre id="preview">No data extracted yet.</pre>
+    <pre id="preview">No data loaded yet.</pre>
   </div>
 
   <script>
     const statusEl = document.getElementById('status');
     const previewEl = document.getElementById('preview');
-    let proof = null;
 
     function setStatus(msg, cls) { statusEl.className = cls || 'muted'; statusEl.textContent = msg; }
-    function loadoutsFrom(obj) {
-      const names = [];
-      const push = (v) => { if (typeof v === 'string' && v.trim()) names.push(v.trim()); };
-      const walk = (v, depth) => {
-        if (depth > 5 || v == null) return;
-        if (Array.isArray(v)) { v.forEach(x => walk(x, depth + 1)); return; }
-        if (typeof v === 'object') {
-          for (const [k, val] of Object.entries(v)) {
-            if (/loadout/i.test(k) && typeof val === 'string') push(val);
-            if (/loadout/i.test(k) && val && typeof val === 'object') {
-              if (typeof val.name === 'string') push(val.name);
-              if (typeof val.Name === 'string') push(val.Name);
-            }
-            walk(val, depth + 1);
-          }
-        }
-      };
-      walk(obj, 0);
-      return [...new Set(names)].slice(0, 50);
-    }
-
-    function extract() {
-      const raw = document.getElementById('json').value;
-      if (!raw.trim()) throw new Error('Paste the user-data JSON first.');
-      const obj = JSON.parse(raw);
-      const accountId = obj?.Results?.[0]?.AccountId || obj?.accountId || obj?.userId || obj?.id || obj?.Results?.[0]?.accountId;
-      const displayName = obj?.Results?.[0]?.DisplayName || obj?.displayName || obj?.username || obj?.Results?.[0]?.displayName;
-      const loadoutNames = loadoutsFrom(obj);
-      if (!accountId) throw new Error('Could not find account ID in the pasted JSON.');
-      if (!displayName) throw new Error('Could not find display name in the pasted JSON.');
-      proof = {
-        guildId: document.getElementById('guildId').value.trim(),
-        platform: document.getElementById('platform').value,
-        accountId: String(accountId),
-        displayName: String(displayName),
-        loadoutNames
-      };
-      previewEl.textContent = JSON.stringify(proof, null, 2);
-      setStatus('Minimal proof extracted locally. Review it, then click Submit proof.', 'ok');
-      return proof;
-    }
 
     document.getElementById('lookup').addEventListener('click', async () => {
       try {
@@ -102,38 +56,9 @@
         const res = await fetch('/api/link/profile-lookup?platform=' + encodeURIComponent(platform) + '&accountId=' + encodeURIComponent(accountId), { credentials: 'include' });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || ('Lookup failed (' + res.status + ')'));
-        proof = {
-          guildId: document.getElementById('guildId').value.trim(),
-          platform,
-          accountId,
-          displayName: body.snapshot?.displayName || '',
-          loadoutNames: []
-        };
-        previewEl.textContent = JSON.stringify({ lookup: body.snapshot, note: 'Public profile lookup does not include loadout names. Use /link start in Discord for the in-game challenge, or paste account-data JSON if available.' }, null, 2);
-        setStatus('Public profile lookup succeeded. Use /link start with this account ID for the working in-game challenge flow.', 'ok');
+        previewEl.textContent = JSON.stringify({ accountId, platform, snapshot: body.snapshot }, null, 2);
+        setStatus('Public profile lookup succeeded. Use /link start in Discord with this account ID and the in-game challenge flow.', 'ok');
       } catch (e) { setStatus(e.message || String(e), 'err'); }
-    });
-
-    document.getElementById('extract').addEventListener('click', () => {
-      try { extract(); } catch (e) { proof = null; previewEl.textContent = 'No data extracted yet.'; setStatus(e.message || String(e), 'err'); }
-    });
-
-    document.getElementById('submit').addEventListener('click', async () => {
-      try {
-        const p = proof || extract();
-        if (!p.guildId) throw new Error('Guild ID is required.');
-        setStatus('Submitting minimal proof...', 'muted');
-        const res = await fetch('/api/link/verify-loadout', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(p)
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || ('Request failed (' + res.status + ')'));
-        setStatus('Verified: ' + (body.message || 'Warframe account linked.'), 'ok');
-      } catch (e) {
-        setStatus(e.message || String(e), 'err');
-      }
     });
   </script>
 </body>
