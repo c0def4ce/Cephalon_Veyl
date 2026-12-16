@@ -5,6 +5,7 @@ import { createClanStore, platformLabel, isValidIgn, normalizePlatform, CLAN_PER
 import { hasPermission as hasDiscordPerm, PERMS, loadActors } from "../moderation.js";
 import { grantRole, revokeRole } from "../roles.js";
 import { stamp } from "./utility.js";
+import { clanApplicationButtonCustomId } from "../clan-interactions.js";
 
 const PLATFORM_CHOICES = [
   { name: "PC", value: "pc" },
@@ -70,6 +71,18 @@ const clanCommand = {
       sub("roster", "List clan members registered with Cephalon Veyl.", [
         { type: 3, name: "status", description: "Filter by status.", required: false, choices: STATUS_CHOICES },
         int("limit", "Max members to show (1-25).", { min: 1, max: 25 })
+      ]),
+      sub("pending", "List pending in-game Warframe link challenges.", [
+        int("limit", "Max challenges to show (1-25).", { min: 1, max: 25 })
+      ]),
+      sub("apply", "Apply to join the clan (records a Cephalon Veyl application).", [
+        str("ign", "Your Warframe in-game name (optional).", { maxLength: 24 }),
+        str("platform", "Platform (optional).", { maxLength: 16, choices: ["pc", "psn", "xbox", "switch", "mobile"].map(v => ({ name: platformLabel(v), value: v })) }),
+        str("note", "Short note for officers (optional).", { maxLength: 500 })
+      ]),
+      sub("applications", "List or review clan applications (officers).", [
+        str("status", "Filter by status.", { maxLength: 16, choices: [{name:"Open",value:"open"},{name:"Approved",value:"approved"},{name:"Rejected",value:"rejected"},{name:"Withdrawn",value:"withdrawn"},{name:"All",value:"all"}] }),
+        int("limit", "Max applications to show (1-25).", { min: 1, max: 25 })
       ]),
       sub("member", "Show a clan member's Cephalon Veyl record.", [user("member", "Discord member to view.", true)]),
       sub("promote", "Set a member's clan rank (and sync mapped Discord role).", [
@@ -217,6 +230,64 @@ const clanCommand = {
         lines.push(`**${r.name}** (\`${r.rank_key}\`) pos=${r.position}${r.is_default ? " [default]" : ""}${r.discord_role_id ? ` role=<@&${r.discord_role_id}>` : " role=none"} members=${r.member_count}${allow.length ? ` perms=${allow.join(",")}` : ""}`);
       }
       return { embeds: [veylEmbed({ title: "CLAN RANKS", description: lines.join("\n").slice(0, 3900) })] };
+    }
+
+    if (subName === "apply") {
+      const ign = args.ign ? String(args.ign) : null;
+      const platform = args.platform ? String(args.platform) : null;
+      const note = args.note ? String(args.note) : "";
+      const res = await store.createApplication(guildId, actorId, { warframeIgn: ign, platform, note });
+      if (!res.ok) return { embeds: [errorEmbed(res.message)] };
+      const app = res.application;
+      const fields = [
+        { name: "APPLICANT", value: `<@${actorId}>`, inline: true },
+        { name: "STATUS", value: "Open", inline: true }
+      ];
+      if (app?.warframeIgn) fields.push({ name: "WARFRAME IGN", value: `**${app.warframeIgn}**`, inline: true });
+      if (app?.platform) fields.push({ name: "PLATFORM", value: platformLabel(app.platform), inline: true });
+      if (note) fields.push({ name: "NOTE", value: String(note).slice(0, 500), inline: false });
+      fields.push({ name: "NEXT STEP", value: "An officer can review with /clan applications. Account verification still requires an in-game challenge witnessed by an officer (no API auto-verification).", inline: false });
+      return { embeds: [veylEmbed({ title: "CLAN APPLICATION // SUBMITTED", description: "Your application was recorded.", fields })] };
+    }
+
+    if (subName === "applications") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to review clan applications.")] };
+      const status = args.status ? String(args.status) : "open";
+      const limit = Number(args.limit ?? 10);
+      const apps = await store.listApplications(guildId, { status, limit });
+      if (!apps.length) return { embeds: [veylEmbed({ title: "CLAN APPLICATIONS", description: `No applications found for status: **${status}**.` })] };
+      const lines = apps.map(a => {
+        const who = `<@${a.discordUserId}>`;
+        const ign = a.warframeIgn ? ` — **${a.warframeIgn}**` : "";
+        const plat = a.platform ? ` (${platformLabel(a.platform)})` : "";
+        const note = a.answers?.note ? ` — ${String(a.answers.note).slice(0, 80)}` : "";
+        return `- #${a.id} ${who}${ign}${plat} [${a.status}]${note}`;
+      });
+      const components = apps.filter(a => a.status === "open").slice(0, 5).map(a => ({
+        type: 1,
+        components: [
+          { type: 2, style: 3, label: `Approve #${a.id}`, custom_id: clanApplicationButtonCustomId("approve", guildId, a.discordUserId, a.id) },
+          { type: 2, style: 4, label: `Reject #${a.id}`, custom_id: clanApplicationButtonCustomId("reject", guildId, a.discordUserId, a.id) }
+        ]
+      }));
+      return {
+        embeds: [veylEmbed({ title: "CLAN APPLICATIONS", description: lines.join("\n").slice(0, 3900), fields: [{ name: "COUNT", value: String(apps.length), inline: true }, { name: "FILTER", value: status, inline: true }] })],
+        ...(components.length ? { components } : {})
+      };
+    }
+
+    if (subName === "pending") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.VERIFY);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view pending link challenges.")] };
+      const limit = Number(args.limit ?? 10);
+      const pending = await store.listPendingChallenges(guildId, { limit });
+      if (!pending.length) return { embeds: [veylEmbed({ title: "PENDING LINK CHALLENGES", description: "No pending link challenges." })] };
+      const lines = pending.map(ch => {
+        const expires = ch.expiresAt ? stamp(ch.expiresAt) : "unknown";
+        return `- #${ch.id} <@${ch.discordUserId}> — **${ch.warframeIgn}** (${platformLabel(ch.platform)}) expires ${expires}`;
+      });
+      return { embeds: [veylEmbed({ title: "PENDING LINK CHALLENGES", description: lines.join("\n").slice(0, 3900), fields: [{ name: "COUNT", value: String(pending.length), inline: true }] })] };
     }
 
     if (subName === "roster") {

@@ -1,4 +1,4 @@
-name = "ordis-bot"
+name = "cephalon-veyl"
 compatibility_date = "2026-12-08"
 
 main = "bot/src-workers/index.js"
@@ -18,7 +18,7 @@ id = "ec7461f78fd049f0a1cbefd82ed00aab"
 [[d1_databases]]
 binding = "CLAN_DB"
 database_name = "cephalon-veyl-clan"
-database_id = "TODO_CREATE_D1_DATABASE"
+database_id = "a1aa07df-bf80-4ec5-937c-937986a2c413"
 migrations_dir = "bot/migrations"
 
 [vars]

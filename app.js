@@ -1,4 +1,4 @@
-const STORE_KEY = "cephalonVeyl.state.v1";
+const STORE_KEY = "cephalonVeyl.state.v1"; // operational-interface
 const LEGACY_STORE_KEY = "ordis.state.v1";
 const SESSION_START = Date.now();
 const MINUTE = 60 * 1000;
@@ -42,7 +42,7 @@ const defaults = {
   watchlist: [],
   progress: { masteryRank: "", masteryXp: "", goals: [] },
   notify: { worldState: true, market: true, riven: false, lich: true },
-  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, sfx: true, theme: "light" }
+  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, sfx: true, theme: "dark" }
 };
 
 const SAMPLE = {
@@ -193,7 +193,7 @@ function applyPrefs() {
   const theme = state.prefs.theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#10151b" : "#e9edf2");
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#07090c" : "#e9edf2");
   const toggle = document.getElementById("themeToggle");
   if (toggle) {
     const next = theme === "dark" ? "light" : "dark";
@@ -1370,8 +1370,11 @@ if (sfxIntroBtn) {
 }
 
 const sidebar = document.getElementById("sidebar");
-document.getElementById("menuToggle").addEventListener("click", () => {
-  sidebar.classList.toggle("open");
+const menuToggle = document.getElementById("menuToggle");
+menuToggle.addEventListener("click", () => {
+  const open = sidebar.classList.toggle("open");
+  menuToggle.setAttribute("aria-expanded", String(open));
+  menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
 });
 document.addEventListener("click", event => {
   if (sidebar.classList.contains("open") && !sidebar.contains(event.target) && event.target.id !== "menuToggle") {

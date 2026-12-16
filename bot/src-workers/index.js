@@ -6,6 +6,7 @@ import { createMarket } from "./market.js";
 import { CODA_BATCHES, codaRotation } from "./coda.js";
 import { dispatchNotifications, LAST_RUN_KEY } from "./notifications.js";
 import { normalizeDropQuery, searchDrops } from "./modules/drops.js";
+import { handleClanComponent, handleClanModal, parseClanCustomId } from "./clan-interactions.js";
 
 const NO_STORE = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 
@@ -197,6 +198,16 @@ export default {
         if (!command) return interactionJson({ type: 4, data: { content: "This command is not available yet.", flags: 64 } });
         ctx.waitUntil(runCommand(command, interaction, env));
         return interactionJson({ type: 5, data: isEphemeral(command, interaction) ? { flags: 64 } : {} });
+      }
+
+      if (interaction.type === 3) {
+        if (parseClanCustomId(interaction.data?.custom_id)) return handleClanComponent(interaction, env);
+        return interactionJson({ type: 4, data: { content: "Unsupported interaction.", flags: 64 } });
+      }
+
+      if (interaction.type === 5) {
+        if (parseClanCustomId(interaction.data?.custom_id)) return handleClanModal(interaction, env);
+        return interactionJson({ type: 4, data: { content: "Unsupported interaction.", flags: 64 } });
       }
 
       return interactionJson({ type: 4, data: { content: "Unsupported interaction.", flags: 64 } });

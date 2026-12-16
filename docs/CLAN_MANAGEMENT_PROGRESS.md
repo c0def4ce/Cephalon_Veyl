@@ -88,3 +88,33 @@ No remote resources were created/modified and no deploy was performed.
 
 ## Next stage (Stage 4 – Interactive Discord and dashboard)
 Extend the existing HTTP interaction handler for component/button/select/modal interactions (keep signature verification). Add interactive verification approval/rejection, recruitment review, member administration, and integrate into existing dashboard without replacing current features/design. Do not duplicate existing moderation/role management functionality.
+
+
+## Stage 4 – Interactive Discord (complete, local)
+
+### Delivered
+- Worker interaction routing for Discord component (type 3) and modal (type 5) interactions in `bot/src-workers/index.js`; clan custom IDs are parsed before any generic unsupported-interaction response.
+- `bot/src-workers/clan-interactions.js`: authorised officers can open a witnessed Warframe-link confirmation modal or rejection reason modal; verification still requires an in-game clan-chat challenge witnessed by a human officer. No API auto-verification.
+- Store helpers restored: `getChallengeById`, `listPendingChallenges`, `rejectLinkChallenge`, and `/clan pending` listing for officers.
+- Modal verification writes the link record, consumes the pending challenge, applies default rank/role where configured, and audits the transition.
+
+### Tests
+- `bot/test/clan-interactions.test.js` covers custom ID parsing, authorisation, modal opening, rejection reason, and witnessed verification.
+- Full suite passed at the time of restoration.
+
+## Stage 5 – Clan applications (complete, local)
+
+### Delivered
+- D1 schema already includes `clan_applications` with one open application per guild/user, guild-scoped indexes, status constraint, and review fields.
+- `bot/src-workers/clan.js`: `createApplication`, `listApplications`, `getApplication`, `reviewApplication`, parameterized D1 queries, audit entries for create/approve/reject, duplicate-open/self-review/not-open guards.
+- `bot/src-workers/commands/clan.js`: `/clan apply` (optional IGN/platform/note) and `/clan applications [status] [limit]` (officer-only listing/filtering with approve/reject buttons for up to 5 open applications).
+- `bot/src-workers/clan-interactions.js`: application approve/reject custom IDs, button-to-modal review flow, authorised-officer checks, self-review/not-open/guild guards, reason capture, audited `application.approved` / `application.rejected` transitions.
+- Verification remains separate: an application is not a verified Warframe link. Link verification still requires `/link start` + officer-witnessed in-game challenge.
+
+### Tests
+- `bot/test/clan-applications.test.js` (4 tests) covers create/audit/duplicate guard, approve/reviewer/note/self-review guard, reject/filtering, and command definition presence.
+- `bot/test/clan-application-interactions.test.js` (4 tests) covers application custom ID parsing, button-to-modal authorisation, approval audit/reviewer/note, rejection and self-review guard.
+- `bot/test/worker-command-registration.test.js` now checks `apply` and `applications` presence in addition to `pending`.
+
+## Current progress note
+Website theme is correct (red/gold/black). Local site refactor, Stage 4 interactions, and Stage 5 application store/commands are present. Command registration is still blocked by an invalid local `.env` Discord bot token; no commit, push, or deploy was performed during this Stage 5 restoration step.

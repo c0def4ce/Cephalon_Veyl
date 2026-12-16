@@ -137,7 +137,33 @@ export function createClanStore(db) {
     );
   }
 
-  async function getLinkedAccount(guildId, discordUserId) {
+function rowToApplication(row) {
+  if (!row) return null;
+  let answers = {};
+  try { answers = row.answers_json ? JSON.parse(row.answers_json) : {}; } catch { answers = {}; }
+  return {
+    id: row.id,
+    guildId: row.guild_id,
+    discordUserId: row.discord_user_id,
+    warframeIgn: row.warframe_ign ?? null,
+    warframeIgnNormalized: row.warframe_ign_normalized ?? null,
+    platform: row.platform ?? null,
+    status: row.status,
+    answers,
+    reviewNote: row.review_note ?? null,
+    reviewedByDiscordUserId: row.reviewed_by_discord_user_id ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    resolvedAt: row.resolved_at ?? null
+  };
+}
+
+async function getApplicationById(guildId, applicationId) {
+  const row = await first(`SELECT * FROM clan_applications WHERE guild_id = ? AND id = ?`, guildId, applicationId);
+  return rowToApplication(row);
+}
+
+async function getLinkedAccount(guildId, discordUserId) {
     return await first(
       `SELECT * FROM warframe_accounts
        WHERE guild_id = ? AND discord_user_id = ? AND status = 'linked'
@@ -263,6 +289,20 @@ export function createClanStore(db) {
     return await all(`SELECT * FROM clan_audit_log WHERE guild_id = ? ORDER BY id DESC LIMIT ?`, guildId, lim);
   }
 
+  async function getChallengeById(guildId, challengeId) {
+    const row = await first(`SELECT * FROM link_challenges WHERE guild_id = ? AND id = ?`, guildId, challengeId);
+    return rowToChallenge(row);
+  }
+
+  async function listPendingChallenges(guildId, { limit = 10 } = {}) {
+    const lim = Math.max(1, Math.min(25, Number(limit) || 10));
+    const rows = await all(
+      `SELECT * FROM link_challenges WHERE guild_id = ? AND status = 'pending' ORDER BY created_at ASC LIMIT ?`,
+      guildId, lim
+    );
+    return rows.map(rowToChallenge).filter(Boolean);
+  }
+
   async function upsertRank(guildId, { key, name, position = 0, discordRoleId = null, isDefault = false }) {
     const rankKey = String(key || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
     const rankName = String(name || "").trim().slice(0, 64);
@@ -310,6 +350,14 @@ export function createClanStore(db) {
         getPendingChallenge(guildId, discordUserId)
       ]);
       return { member, linked, pending };
+    },
+
+    async getChallengeById(guildId, challengeId) {
+      return getChallengeById(guildId, challengeId);
+    },
+
+    async listPendingChallenges(guildId, opts) {
+      return listPendingChallenges(guildId, opts);
     },
 
     async createLinkChallenge(guildId, discordUserId, { warframeIgn, platform }) {
@@ -408,6 +456,91 @@ export function createClanStore(db) {
     async logAudit(guildId, input) { return audit(guildId, input); },
     async listRankPermissions(guildId, rankKey) {
       return await all(`SELECT permission_key, allowed FROM clan_permissions WHERE guild_id = ? AND rank_key = ? ORDER BY permission_key ASC`, guildId, rankKey);
+    },
+
+
+    async createApplication(guildId, discordUserId, { warframeIgn = null, platform = null, note = "" } = {}) {
+      const ign = warframeIgn ? cleanIgn(warframeIgn) : "";
+      const normalized = ign ? normalizeIgn(ign) : null;
+      const plat = platform ? normalizePlatform(platform) : null;
+      if (warframeIgn && !isValidIgn(ign)) return { ok: false, error: "invalid_ign", message: "Warframe IGN must be 2-24 characters and use letters, numbers, spaces, . _ or -." };
+      if (platform && !plat) return { ok: false, error: "invalid_platform", message: "Platform must be one of: pc, psn, xbox, switch, mobile." };
+      const existing = await getLinkedAccount(guildId, discordUserId);
+      if (existing) return { ok: false, error: "already_linked", message: "This Discord account is already linked to a verified Warframe account in this guild." };
+      const open = await first(`SELECT id FROM clan_applications WHERE guild_id = ? AND discord_user_id = ? AND status = 'open'`, guildId, discordUserId);
+      if (open) return { ok: false, error: "open_exists", message: "You already have an open clan application." };
+      const now = nowIso();
+      const answers = JSON.stringify({ note: String(note || "").trim().slice(0, 500) });
+      const result = await run(
+        `INSERT INTO clan_applications (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, platform, status, answers_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+        guildId, discordUserId, ign || null, normalized, plat, answers, now, now
+      );
+      const application = await getApplicationById(guildId, result.lastInsertRowid);
+      await audit(guildId, {
+        actorId: discordUserId,
+        targetId: discordUserId,
+        action: "application.created",
+        details: { applicationId: application?.id ?? result.lastInsertRowid, warframeIgn: ign || null, platform: plat }
+      });
+      return { ok: true, application };
+    },
+
+    async listApplications(guildId, { status = "open", limit = 10 } = {}) {
+      const lim = Math.max(1, Math.min(25, Number(limit) || 10));
+      const st = String(status || "open").trim().toLowerCase();
+      const allowed = new Set(["open","approved","rejected","withdrawn","all"]);
+      const filter = allowed.has(st) ? st : "open";
+      if (filter === "all") {
+        const rows = await all(`SELECT * FROM clan_applications WHERE guild_id = ? ORDER BY id DESC LIMIT ?`, guildId, lim);
+        return rows.map(rowToApplication).filter(Boolean);
+      }
+      const rows = await all(`SELECT * FROM clan_applications WHERE guild_id = ? AND status = ? ORDER BY id DESC LIMIT ?`, guildId, filter, lim);
+      return rows.map(rowToApplication).filter(Boolean);
+    },
+
+    async getApplication(guildId, applicationId) {
+      return getApplicationById(guildId, applicationId);
+    },
+
+    async reviewApplication(guildId, reviewerDiscordUserId, { applicationId, action, reason = "" }) {
+      const app = await getApplicationById(guildId, applicationId);
+      if (!app) return { ok: false, error: "not_found", message: "That application was not found." };
+      if (app.status !== "open") return { ok: false, error: "not_open", message: "That application is no longer open." };
+      const next = action === "approve" ? "approved" : action === "reject" ? "rejected" : null;
+      if (!next) return { ok: false, error: "invalid_action", message: "Action must be approve or reject." };
+      if (reviewerDiscordUserId === app.discordUserId) return { ok: false, error: "self_review", message: "You cannot review your own clan application." };
+      const now = nowIso();
+      await run(
+        `UPDATE clan_applications SET status=?, review_note=?, reviewed_by_discord_user_id=?, resolved_at=?, updated_at=? WHERE id=? AND guild_id=? AND status='open'`,
+        next, String(reason || "").trim().slice(0, 300) || null, reviewerDiscordUserId, now, now, applicationId, guildId
+      );
+      const updated = await getApplicationById(guildId, applicationId);
+      await audit(guildId, {
+        actorId: reviewerDiscordUserId,
+        targetId: app.discordUserId,
+        action: next === "approved" ? "application.approved" : "application.rejected",
+        details: { applicationId, reason: String(reason || "").trim().slice(0, 300) || null }
+      });
+      return { ok: true, application: updated };
+    },
+    async rejectLinkChallenge(guildId, officerDiscordUserId, challengeId, reason = "rejected_by_officer") {
+      const challenge = await getChallengeById(guildId, challengeId);
+      if (!challenge) return { ok: false, error: "not_found", message: "That link challenge was not found." };
+      if (challenge.status !== "pending") return { ok: false, error: "not_pending", message: "That link challenge is no longer pending." };
+      if (officerDiscordUserId === challenge.discordUserId) return { ok: false, error: "self_reject", message: "You cannot reject your own link challenge." };
+      const now = nowIso();
+      await run(
+        `UPDATE link_challenges SET status='rejected', resolved_at=?, resolved_by_discord_user_id=?, rejection_reason=? WHERE id=? AND guild_id=? AND status='pending'`,
+        now, officerDiscordUserId, String(reason || "rejected_by_officer").slice(0, 200), challengeId, guildId
+      );
+      await audit(guildId, {
+        actorId: officerDiscordUserId,
+        targetId: challenge.discordUserId,
+        action: "link.challenge_rejected",
+        details: { challengeId, reason: String(reason || "rejected_by_officer").slice(0, 200) }
+      });
+      return { ok: true, discordUserId: challenge.discordUserId, challengeId };
     },
 
     async verifyLinkChallenge(guildId, officerDiscordUserId, { targetDiscordUserId, observedIgn, observedPlatform }) {
