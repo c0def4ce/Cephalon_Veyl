@@ -53,6 +53,12 @@ test("public pages offer bot install instead of a personal Discord invite", () =
   assert.match(html, /href="https:\/\/discord\.com\/oauth2\/authorize\?client_id=1579898887999725610/);
 });
 
+test("item icons have bounded dimensions and contain their artwork", () => {
+  const css = read("styles.css");
+  assert.match(css, /\.item-image\s*\{[^}]*width:\s*30px[^}]*height:\s*30px[^}]*object-fit:\s*contain/s);
+  assert.match(css, /\.goal-row\s+\.item-image\s*\{[^}]*width:\s*34px[^}]*height:\s*34px/s);
+});
+
 test("Discord widget is framed in the Veyl theme with an install action", () => {
   const html = read("index.html");
   const css = read("styles.css");

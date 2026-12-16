@@ -22,7 +22,7 @@ node --check bot/src-workers/index.js
 node --check bot/src-workers/dashboard.js
 ```
 
-Expected: `npm --prefix bot test` reports 117 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 6 pass / 0 fail, and syntax checks emit no output.
+Expected: `npm --prefix bot test` reports 118 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 7 pass / 0 fail, and syntax checks emit no output.
 
 ## 2. Provision D1 ✅ (complete)
 
