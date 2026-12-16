@@ -473,9 +473,17 @@ export async function handleDashboard(request, env) {
       if (!session) return json({ error: "Not signed in" }, 401);
       const guildId = String(url.searchParams.get("guildId") || "").trim();
       if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guildId is required." }, 400);
-      // Self-only: allow if the signed-in user is in this guild (from session).
-      const inGuild = (session.guilds || []).some(g => g.id === guildId);
-      if (!inGuild) return json({ error: "You are not in that server." }, 403);
+      // Self-only: allow if the signed-in user is in this guild (from session), or confirm via bot token.
+      let inGuild = (session.guilds || []).some(g => g.id === guildId);
+      if (!inGuild && env.DISCORD_TOKEN) {
+        try {
+          const memberCheck = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/${session.user.id}`, {
+            headers: { Authorization: `Bot ${env.DISCORD_TOKEN}` }
+          });
+          inGuild = memberCheck.ok;
+        } catch {}
+      }
+      if (!inGuild) return json({ error: "You are not in that server (or session is stale - sign in again on the dashboard)." }, 403);
       if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503);
       const { createClanStore } = await import("./clan.js");
       const store = createClanStore(env.CLAN_DB);
