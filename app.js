@@ -904,7 +904,8 @@ function renderWarframeAccountPanel() {
 
   let body = "";
   if (!linked) {
-    body = `<div class="account-pending"><span class="pending-mark">?</span><div><strong>No verified Warframe link found</strong><p>Use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord to start verification. An officer confirms after seeing your in-game challenge code.</p></div></div>`;
+    const who = d?.user ? `${escapeHtml(d.user.global_name || d.user.username || "Discord user")} (${escapeHtml(String(d.user.id || ""))})` : "this Discord account";
+    body = `<div class="account-pending"><span class="pending-mark">?</span><div><strong>No verified Warframe link found</strong><p>Checked ${who} in the selected server. Use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord to start verification. An officer confirms after seeing your in-game challenge code.</p><p class="muted-note">Make sure the selected server is the same one where you ran <code>/link status</code>, and that you are signed into the same Discord account.</p></div></div>`;
   } else {
     const verifiedAgo = linked.verifiedAt ? timeSince(linked.verifiedAt) : null;
     const joinedAgo = member?.joinedAt ? timeSince(member.joinedAt) : null;
