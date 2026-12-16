@@ -21,13 +21,13 @@ function ensureGuild(interaction) {
 const linkCommand = {
   definition: command("link", "Link your Discord account to your Warframe identity.", {
     options: [
-      sub("start", "Start Warframe account verification (in-game challenge).", [
+      sub("start", "Start Warframe account linking (officer-witnessed in-game challenge).", [
         str("ign", "Your Warframe in-game name (exact).", { required: true, minLength: 2, maxLength: 32 }),
         { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES },
         str("account_id", "Optional public Warframe account/player ID (for profile lookup/sync).", { required: false, minLength: 3, maxLength: 128 })
       ]),
       sub("status", "Show your current Warframe link/verification status."),
-      sub("code", "Generate a loadout-name verification code (main method).", [
+      sub("code", "Show your account-link verification code and instructions.", [
         { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES }
       ]),
       sub("cancel", "Cancel your pending link challenge."),
@@ -95,7 +95,7 @@ const linkCommand = {
           fields: [
             { name: "PREVIOUS ACCOUNT", value: `**${result.account.warframeIgn}** (${platformLabel(result.account.platform)})`, inline: true },
             { name: "REASON", value: result.account.unlinkReason || "none", inline: false },
-            { name: "RESTORE ACCESS", value: "Run `/link code` (main method) or `/link start` (officer-witnessed fallback).", inline: false }
+            { name: "RESTORE ACCESS", value: "Run `/link start` to begin officer-witnessed in-game verification (ownership proof).", inline: false }
           ]
         })]
       };
@@ -105,27 +105,22 @@ const linkCommand = {
       const platform = args.platform ? String(args.platform) : null;
       const result = await store.createLoadoutVerification(guildId, userId, { platform });
       if (!result.ok) return { embeds: [errorEmbed(result.message)] };
-      const verifyUrl = "https://cephalon-veyl.c0def4ce.workers.dev/link-verify.html";
       return {
         embeds: [veylEmbed({
           title: "WARFRAME LINK // VERIFICATION CODE",
           description: [
-            "No password is asked for or stored.",
+            "No password is asked for or stored. Cephalon Veyl does not depend on Warframe endpoints for account linking.",
             "",
             `**Code:** \`${result.code}\``,
             `**Expires:** <t:${Math.floor(new Date(result.expiresAt).getTime() / 1000)}:R>`,
             "",
-            "**Recommended (works now):** run `/link start <ign> <platform> [account_id]` — it generates an in-game challenge code, looks up your public profile by account ID (read-only), and an officer confirms after seeing the code in clan chat.",
+            "**How to verify (ownership proof):** run `/link start <ign> <platform> [account_id]`, post the generated challenge code in in-game clan chat, then an authorised officer confirms with `/clan verify` after witnessing it.",
             "",
-            "**Loadout-name method (only if warframe.com user-data works for you):** put this code in a Warframe loadout name, then use the verify page to submit the minimal extracted proof.",
-            `Verify page: ${verifyUrl}`,
-            "",
-            "Do not use a 404 page. If warframe.com `api/user-data` is unavailable, use `/link start`."
+            "Public profile lookup by account ID is optional/best-effort only and is never treated as ownership proof."
           ].join("\n"),
           fields: [
             { name: "PLATFORM", value: platformLabel(result.platform), inline: true },
-            { name: "VERIFY PAGE", value: verifyUrl, inline: false },
-            { name: "WHAT IS SENT", value: "Only public account ID/display name/platform/matching proof. Never password, never full JSON.", inline: false }
+            { name: "WHAT IS STORED", value: "Discord ID, IGN, platform, verification status/timestamp/method, and optional account ID. No password.", inline: false }
           ]
         })]
       };
