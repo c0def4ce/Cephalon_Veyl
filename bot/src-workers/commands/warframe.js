@@ -1,6 +1,7 @@
 import { veylEmbed, WARNING_COLOUR } from "./embeds.js";
 import {
   alertViews,
+  arbitrationView,
   archonHuntView,
   discordTimestamp,
   eventViews,
@@ -45,12 +46,14 @@ const renderers = {
     const nightwave = nightwaveView(data, now);
     const events = eventViews(data, now);
     const alerts = alertViews(data, now);
+    const arbitration = arbitrationView(data, now);
     return present("WORLD STATE // OVERVIEW", "Current activity across the star chart.", [
       { name: "FISSURES", value: String(fissures.length), inline: true },
       { name: "INVASIONS", value: String(invasions.length), inline: true },
       { name: "ALERTS", value: String(alerts.length), inline: true },
-      { name: "SORTIE", value: sortie ? `Boss: ${sortie.boss} · ends ${discordTimestamp(sortie.expiry, "R")}` : "Not active", inline: false },
-      { name: "ARCHON HUNT", value: hunt ? `Boss: ${hunt.boss} · ends ${discordTimestamp(hunt.expiry, "R")}` : "Not active", inline: false },
+      { name: "ARBITRATION", value: arbitration ? `${arbitration.missionType} - ${arbitration.node}${arbitration.expiry ? ` (ends ${discordTimestamp(arbitration.expiry, "R")})` : ""}` : "Not active / unavailable", inline: false },
+      { name: "SORTIE", value: sortie ? `Boss: ${sortie.boss} - ends ${discordTimestamp(sortie.expiry, "R")}` : "Not active", inline: false },
+      { name: "ARCHON HUNT", value: hunt ? `Boss: ${hunt.boss} - ends ${discordTimestamp(hunt.expiry, "R")}` : "Not active", inline: false },
       { name: "NIGHTWAVE", value: nightwave ? `Season ${nightwave.season}` : "Unavailable", inline: true },
       { name: "EVENTS", value: String(events.length), inline: true }
     ]);
@@ -60,6 +63,12 @@ const renderers = {
     return present("WORLD STATE // ALERTS", list(alertViews(data, now),
       a => `**${a.missionType}** · ${a.node}\nReward: ${a.reward} · ends ${discordTimestamp(a.expiry, "R")}`,
       `${NONE} alerts.`));
+  },
+
+  arbitration(data, now) {
+    const a = arbitrationView(data, now);
+    if (!a) return present("WORLD STATE // ARBITRATION", "No Arbitration is active right now (or data unavailable).");
+    return present("WORLD STATE // ARBITRATION", `**${a.missionType}** - ${a.node}\nEnemy: **${a.enemy}**${a.expiry ? `\nEnds ${discordTimestamp(a.expiry, "R")}` : ""}`);
   },
 
   invasions(data) {
@@ -109,6 +118,7 @@ export const warframeCommand = {
     options: [
       ["worldstate", "Overview of current world state."],
       ["alerts", "Active alerts."],
+      ["arbitration", "Current Arbitration mission."],
       ["invasions", "Active invasions."],
       ["fissures", "Active void fissures."],
       ["sorties", "Today's sortie."],

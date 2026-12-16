@@ -126,3 +126,21 @@ export function alertViews(data, now) {
       expiry: a.expiry
     }));
 }
+
+export function arbitrationView(data, now) {
+  const a = data?.arbitration;
+  if (!a || a.expired) return null;
+  const expiry = a.expiry ? new Date(a.expiry) : null;
+  if (expiry && Number.isFinite(expiry.getTime()) && expiry <= now) return null;
+  const missionType = a.missionType || a.type;
+  const node = a.node && !String(a.node).startsWith("SolNode") ? String(a.node) : null;
+  if (!missionType && !node) return null;
+  return {
+    id: a.id || a.activation || a.expiry || "arbitration",
+    node: node || "Node unavailable",
+    missionType: missionType || "Arbitration",
+    enemy: a.enemy || a.faction || "Unknown",
+    expiry: a.expiry || null,
+    activation: a.activation || null
+  };
+}

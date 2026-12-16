@@ -1,0 +1,160 @@
+CEPHALON VEYL - BOT COMMANDS
+=============================
+Quick, user-friendly rundown of the current slash commands.
+"No password" note: Cephalon Veyl never asks for your Warframe password/DE credentials.
+
+Permission guide (plain language)
+- Anyone: any server member can use it.
+- Moderator: needs the relevant Discord mod permission (Kick/Ban/Manage Messages/Moderate Members/Manage Channels, etc.).
+- Server admin: needs Manage Server or Administrator.
+- Clan officer/manager: needs the relevant Cephalon Veyl clan permission (or Discord Manage Server/Admin; some actions also allow Manage Roles).
+
+WARFRAME / INFO (Anyone)
+- /warframe worldstate      - Quick overview of current Warframe activity (fissures, invasions, alerts, arbitration, sortie, Archon Hunt, Nightwave, events).
+- /warframe alerts          - Active alerts and their rewards/timers.
+- /warframe arbitration     - Current Arbitration mission (when available).
+- /warframe invasions       - Active invasions and progress.
+- /warframe fissures        - Active Void Fissures.
+- /warframe sorties         - Today's Sortie missions.
+- /warframe archonhunt      - Current Archon Hunt.
+- /warframe nightwave       - Current Nightwave challenges.
+- /warframe events          - Active world events.
+- /coda                     - Eleanor's current Coda weapon rotation (Höllvania).
+- /where <item>             - Find where an item drops (missions/relics/sources).
+- /pc <item>                - Warframe.market PC price lookup.
+- /market ...               - Market tools (price checks/listings/watchlist style lookups, depending on subcommand).
+- /riven ...                - Riven price/lookup tools.
+- /help                     - Show help.
+- /ping                     - Check if the bot is online / latency.
+- /botinfo                  - Bot info.
+- /serverinfo               - Server info.
+- /userinfo [user]          - User info.
+- /avatar [user]            - Show a user's avatar.
+- /roleinfo <role>          - Role info.
+- /channelinfo [channel]    - Channel info.
+
+ACCOUNT LINKING & CLAN
+- /link start <ign> <platform> [account_id]
+  - Main ownership-verification flow. Generates a unique in-game challenge code.
+  - You post the code in in-game clan chat; an authorised officer confirms it with /clan verify.
+  - Optional account/player ID is only for optional public profile lookup/sync (best-effort). No password.
+  - Permission: Anyone (for yourself).
+
+- /link status
+  - Shows your Warframe link/verification status.
+  - Permission: Anyone (for yourself).
+
+- /link code <platform>
+  - Shows your verification code/instructions. Ownership proof is still the officer-witnessed /link start + /clan verify flow.
+  - Permission: Anyone (for yourself).
+
+- /link cancel
+  - Cancels your pending link challenge.
+  - Permission: Anyone (for yourself).
+
+- /link unlink [reason]
+  - Removes your verified Warframe link (you'll need to verify again to restore it).
+  - Permission: Anyone (for yourself).
+
+- /clan verify <member> <ign> <platform>
+  - Confirms an officer-witnessed in-game challenge and links the account.
+  - Self-verification is blocked for normal officers; server admins/Warlord/Founding Warlord are allowed.
+  - Permission: Clan verifier/officer (clan.verify or Manage Server/Manage Roles).
+
+- /clan pending [limit]
+  - Lists pending in-game link challenges.
+  - Permission: Clan verifier/officer.
+
+- /clan links [status] [limit]
+  - Lists verified/unlinked Warframe links.
+  - Permission: Clan manager.
+
+- /clan roster [status] [limit]
+  - View clan roster.
+  - Permission: Clan manager.
+
+- /clan member <member>
+  - View a member's clan record.
+  - Permission: Clan manager.
+
+- /clan progress [member]
+  - View server-side progression (your own, or others if you are a manager).
+  - Permission: Anyone for self; Clan manager for others.
+
+- /clan progress-goal <member> <item> [category] [mastered]
+  - Add/update a tracked goal for a linked member.
+  - Permission: Clan manager.
+
+- /clan progress-stat <member> <metric> <value>
+  - Record a mastery/stat value for a linked member.
+  - Permission: Clan manager.
+
+- /clan progress-clear <member> <entry> [kind]
+  - Clear a progress entry.
+  - Permission: Clan manager.
+
+- /clan sync-set <account_id> [member] [platform]
+  - Save a public Warframe account/player ID for read-only profile sync (no password).
+  - Public profile lookup is best-effort and not ownership proof.
+  - Permission: Self; Clan manager for others.
+
+- /clan sync [member]
+  - Fetch a public profile snapshot (read-only) for a linked member.
+  - Permission: Self; Clan manager for others.
+
+- /clan apply [ign] [platform] [note]
+  - Submit a clan application (this is not account verification).
+  - Permission: Anyone.
+
+- /clan applications [status] [limit]
+  - Review applications.
+  - Permission: Clan manager.
+
+- /clan promote / /clan demote <member> <rank> [reason]
+  - Change a member's clan rank (can also sync a mapped Discord role).
+  - Permission: Clan manager.
+
+- /clan suspend / /clan reinstate / /clan remove <member> [reason]
+  - Manage membership status (Discord/Cephalon Veyl side; does not kick in-game).
+  - Permission: Clan manager.
+
+- /clan audit [member] [limit]
+  - View clan audit log.
+  - Permission: Clan manager.
+
+- /clan rank-list
+  - List clan ranks.
+  - Permission: Clan rank manager.
+
+- /clan rank-set ...
+  - Create/update a rank and its Discord role mapping.
+  - Permission: Clan rank manager.
+
+- /clan rank-perm ...
+  - Grant/revoke a clan permission for a rank.
+  - Permission: Clan rank manager.
+
+MODERATION (Moderator permissions)
+- /warn <user> [reason]       - Warn a user.
+- /warnings <user>            - View warnings.
+- /clearwarnings <user>       - Clear warnings.
+- /mute / /unmute             - Mute/unmute a member.
+- /timeout / /untimeout       - Timeout/remove timeout.
+- /kick <user> [reason]       - Kick a member.
+- /ban <user> [reason]        - Ban a member.
+- /unban <user>               - Unban a member.
+- /purge <amount>             - Delete messages.
+- /slowmode                   - Set channel slowmode.
+- /lock / /unlock             - Lock/unlock a channel.
+
+SERVER SETUP / ROLES (Server admin / Manage Roles)
+- /config                     - Configure bot/server settings.
+- /announce                   - Send an announcement.
+- /role                       - Role management.
+- /joinrole                   - Configure join role.
+- /reactionrole               - Configure reaction roles.
+
+NOTES
+- World-state data comes from the warframestat.us community API (unofficial) and is cached/checked on a schedule (not millisecond real-time).
+- Dashboard notification routing can send updates for alerts, arbitration, sortie, Archon Hunt, Void Trader, daily deals, events, news, and Coda rotation to configured channels.
+- Account linking stores only the minimum needed link/verification/progress records in D1; no Warframe passwords are stored.

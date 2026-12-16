@@ -5,6 +5,7 @@ import { codaRotation } from "./coda.js";
 
 export const NOTIFY_CATEGORIES = Object.freeze({
   alerts: { label: "Alerts", hint: "New special alerts while they are active." },
+  arbitration: { label: "Arbitration", hint: "When the Arbitration mission rotates." },
   sortie: { label: "Sortie", hint: "When the daily Sortie rotates." },
   archonHunt: { label: "Archon Hunt", hint: "When the weekly Archon Hunt rotates." },
   voidTrader: { label: "Void Trader", hint: "When Baro Ki'Teer arrives with stock." },
@@ -50,6 +51,21 @@ function buildItems(data, now) {
       title: `ALERT // ${alert.mission?.type ?? "MISSION"}`,
       description: `**${alert.mission?.node ?? "Unknown node"}**\nReward: **${rewardText(alert.mission?.reward)}**\nEnds ${timestamp(alert.expiry)}`
     }));
+  }
+
+  const arbitration = data?.arbitration;
+  if (arbitration && !arbitration.expired) {
+    const expiry = arbitration.expiry ? new Date(arbitration.expiry).getTime() : NaN;
+    if (!Number.isFinite(expiry) || expiry > now) {
+      const missionType = arbitration.missionType || arbitration.type || "Arbitration";
+      const node = arbitration.node && !String(arbitration.node).startsWith("SolNode") ? String(arbitration.node) : "Node unavailable";
+      const enemy = arbitration.enemy || arbitration.faction || "Unknown";
+      const id = arbitration.id || arbitration.activation || arbitration.expiry || missionType + ":" + node;
+      push("arbitration", `arbitration:${id}`, veylEmbed({
+        title: "ARBITRATION // ROTATION",
+        description: `**${missionType}** - ${node}\nEnemy: **${enemy}**${arbitration.expiry ? `\nEnds ${timestamp(arbitration.expiry)}` : ""}`
+      }));
+    }
   }
 
   const sortie = data.sortie;
