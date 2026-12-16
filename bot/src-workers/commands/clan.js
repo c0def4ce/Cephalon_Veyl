@@ -110,8 +110,8 @@ const clanCommand = {
         str("kind", "Entry kind.", { maxLength: 8, choices: [{ name: "Goal", value: "goal" }, { name: "Stat", value: "stat" }] })
       ]),
       sub("sync-set", "Set a public Warframe account/player ID for read-only profile sync.", [
-        user("member", "Discord member (defaults to you).", false),
         str("account_id", "Public Warframe account/player ID (no password).", { required: true, minLength: 3, maxLength: 128 }),
+        user("member", "Discord member (defaults to you).", false),
         { type: 3, name: "platform", description: "Platform for the public profile endpoint.", required: false, choices: PLATFORM_CHOICES }
       ]),
       sub("sync", "Fetch public Warframe profile data for a verified linked member (read-only).", [
