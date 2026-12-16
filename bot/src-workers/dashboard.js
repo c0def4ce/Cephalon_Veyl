@@ -496,6 +496,7 @@ export async function handleDashboard(request, env) {
       return json({
         ok: true,
         guildId,
+        checkedDiscordUserId: session.user.id,
         user: session.user,
         linked: linked || null,
         progress: progress?.ok ? { goals: progress.goals, stats: progress.stats } : { goals: [], stats: [], error: progress?.error || null },
