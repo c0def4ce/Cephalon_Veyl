@@ -58,3 +58,21 @@ test("item icons have bounded dimensions and contain their artwork", () => {
   assert.match(css, /\.item-image\s*\{[^}]*width:\s*30px[^}]*height:\s*30px[^}]*object-fit:\s*contain/s);
   assert.match(css, /\.goal-row\s+\.item-image\s*\{[^}]*width:\s*34px[^}]*height:\s*34px/s);
 });
+
+test("module welcome artwork icons are sized as icons, not hero images", () => {
+  const css = read("styles.css");
+  const app = read("app.js");
+  assert.match(css, /\.welcome-icon\s*\{[^}]*width:\s*28px[^}]*height:\s*28px[^}]*object-fit:\s*contain/s);
+  assert.match(css, /\.welcome-artwork\s*\{[^}]*display:\s*inline-flex/s);
+  assert.match(app, /primeIcon\(artwork\[0\], "welcome-icon"\)/);
+});
+
+test("world state groups multi-mission sorties/archon hunts into separate mission rows", () => {
+  const app = read("app.js");
+  const css = read("styles.css");
+  assert.match(app, /missions:\s*variants\.map/);
+  assert.match(app, /missions:\s*missions\.map/);
+  assert.match(app, /world-mission-list/);
+  assert.match(css, /\.world-mission-row\s*\{/);
+  assert.match(css, /\.world-state-grid\s*\{/);
+});

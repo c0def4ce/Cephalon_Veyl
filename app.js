@@ -896,6 +896,9 @@ function renderWorldEvent(e) {
       : `<strong>ACTIVE</strong><small>STATUS</small>`;
   const facts = [e.missionType && ["MISSION", e.missionType], e.node && ["STAR CHART", e.node], e.modifier && ["MODIFIER", e.modifier], e.faction && ["FACTION", e.faction], e.boss && ["TARGET", e.boss], e.level && ["LEVEL", e.level], e.mapType && ["MAP TYPE", e.mapType], e.hazards && ["HAZARDS", e.hazards], e.boon && ["BOON", e.boon]]
     .filter(Boolean);
+  const missionRows = Array.isArray(e.missions) && e.missions.length
+    ? `<ul class="world-mission-list">${e.missions.map((mission, index) => `<li class="world-mission-row"><div><strong>${escapeHtml(mission.name || `Mission ${index + 1}`)}</strong><small>${escapeHtml([mission.node, mission.missionType, mission.modifier].filter(Boolean).join(" · ") || mission.detail || "Details unavailable")}</small>${mission.description ? `<small>${escapeHtml(mission.description)}</small>` : ""}</div><span class="mission-index">${escapeHtml(mission.indexLabel || `STAGE ${index + 1}`)}</span></li>`).join("")}</ul>`
+    : "";
   const footerLabel = { "Global Boosts": "SYSTEM BOOST", "Daily Deals": "MARKET PRICE", "Void Trader": "TRADER STOCK", Syndicate: "BOUNTY BOARD", "Steel Path": "TESHIN ROTATION", Nightwave: "NIGHTWAVE REPUTATION", Archimedea: "MISSION INTEL", Duviri: "CIRCUIT CHOICES", Synthesis: "SIMARIS TARGET" }[e.category] || "REWARD / INTEL";
   const timing = e.activation && e.activation > Date.now() ? `<small class="starts-at">OPENS IN ${formatRemaining(e.activation - Date.now())}</small>` : "";
   const sourceLink = e.sourceUrl && /^https:\/\//i.test(e.sourceUrl) ? `<a class="external-link event-source" href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener noreferrer">OPEN SOURCE ↗</a>` : "";
@@ -904,6 +907,7 @@ function renderWorldEvent(e) {
     ${e.description ? `<p class="world-event-description">${escapeHtml(e.description)}</p>` : ""}
     ${sourceLink}
     ${facts.length ? `<div class="world-event-facts">${facts.map(([label, value]) => `<div><small>${escapeHtml(label)}</small><span>${escapeHtml(value)}</span></div>`).join("")}</div>` : ""}
+    ${missionRows}
     <footer class="world-event-foot"><div><small>${footerLabel}</small><span>${escapeHtml(e.reward || "No reward details supplied")}</span></div><div class="event-timer">${timing}${timer}</div></footer>
   </article>`;
 }
@@ -927,10 +931,41 @@ function liveWorldState(data) {
     const missionType = data.arbitration.missionType || data.arbitration.type;
     add("Arbitrations", "Arbitration", missionType, readableNode, data.arbitration.rewardPool || "Arbitration rotation", liveExpiry(data.arbitration.expiry), null, { missionType, node: readableNode, faction: data.arbitration.enemy });
   }
-  if (data.sortie) remaining(data.sortie.variants).forEach((mission, index) => add("Sorties", `Sortie · ${data.sortie.boss || "Active"}${data.sortie.variants.length > 1 ? ` · ${index + 1}/3` : ""}`, mission.missionType, mission.node, data.sortie.rewardPool || "Sortie reward pool", liveExpiry(data.sortie.expiry), null, { missionType: mission.missionType, node: mission.node, faction: data.sortie.faction, boss: data.sortie.boss, modifier: mission.modifier, description: mission.modifierDescription }));
+  if (data.sortie) {
+    const variants = remaining(data.sortie.variants);
+    if (variants.length) {
+      add("Sorties", `Sortie · ${data.sortie.boss || "Active"}`, `${variants.length} MISSIONS`, data.sortie.faction || "Sortie deployment", data.sortie.rewardPool || "Sortie reward pool", liveExpiry(data.sortie.expiry), null, {
+        faction: data.sortie.faction,
+        boss: data.sortie.boss,
+        description: "Three-mission sortie. Each stage is listed separately below.",
+        missions: variants.map((mission, index) => ({
+          indexLabel: `STAGE ${index + 1}`,
+          name: mission.missionType || `Mission ${index + 1}`,
+          node: mission.node,
+          missionType: mission.missionType,
+          modifier: mission.modifier,
+          description: mission.modifierDescription || ""
+        }))
+      });
+    }
+  }
   if (data.archonHunt) {
     const missions = remaining(data.archonHunt.missions).length ? data.archonHunt.missions : remaining(data.archonHunt.variants);
-    missions.forEach((mission, index) => add("Archon Hunts", `Archon Hunt · ${data.archonHunt.boss || "Active"}${missions.length > 1 ? ` · ${index + 1}/${missions.length}` : ""}`, mission.type || mission.missionType || data.archonHunt.faction, mission.node, data.archonHunt.rewardPool || "Archon Hunt reward pool", liveExpiry(data.archonHunt.expiry), null, { missionType: mission.type || mission.missionType, node: mission.node, faction: data.archonHunt.faction, boss: data.archonHunt.boss, description: [mission.nightmare && "Nightmare mission", mission.archwingRequired && "Archwing required", mission.isSharkwing && "Archwing underwater"].filter(Boolean).join(" · "), hazards: Array.isArray(mission.levelAuras) ? mission.levelAuras.map(aura => typeof aura === "string" ? aura : aura.name || aura.description || "").filter(Boolean).join(", ") : "" }));
+    if (missions.length) {
+      add("Archon Hunts", `Archon Hunt · ${data.archonHunt.boss || "Active"}`, `${missions.length} MISSIONS`, data.archonHunt.faction || "Archon Hunt", data.archonHunt.rewardPool || "Archon Hunt reward pool", liveExpiry(data.archonHunt.expiry), null, {
+        faction: data.archonHunt.faction,
+        boss: data.archonHunt.boss,
+        description: "Archon Hunt stages. Each mission is listed separately below.",
+        missions: missions.map((mission, index) => ({
+          indexLabel: `STAGE ${index + 1}`,
+          name: mission.type || mission.missionType || `Mission ${index + 1}`,
+          node: mission.node,
+          missionType: mission.type || mission.missionType,
+          modifier: Array.isArray(mission.levelAuras) ? mission.levelAuras.map(aura => typeof aura === "string" ? aura : aura.name || aura.description || "").filter(Boolean).join(", ") : "",
+          description: [mission.nightmare && "Nightmare mission", mission.archwingRequired && "Archwing required", mission.isSharkwing && "Archwing underwater"].filter(Boolean).join(" · ")
+        }))
+      });
+    }
   }
   remaining(data.globalUpgrades).forEach(boost => add("Global Boosts", boost.upgrade || "System Boost", `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim(), "Origin System", boost.upgrade || "Global upgrade", liveExpiry(boost.expiry), null, { description: "Active system-wide booster", boon: `${boost.operation || "Boost"} ${boost.operationSymbol || ""}${boost.upgradeOperationValue ?? ""}`.trim() }));
   remaining(data.events).forEach(event => add("Events", event.name || "System Event", event.tooltip || "EVENT", event.node || event.victimNode || "Origin System", rewardText(event.reward) !== "—" ? rewardText(event.reward) : event.description, liveExpiry(event.expiry), null, { node: event.node || event.victimNode, faction: event.faction, description: event.description || event.tooltip }));
@@ -943,9 +978,21 @@ function liveWorldState(data) {
     if (data.steelPath.incursions?.expiry) add("Steel Path", "Steel Path Incursions", "DAILY ROTATION", "Steel Path Star Chart", "Daily Incursion rotation window", liveExpiry(data.steelPath.incursions.expiry), null, { description: "The feed supplies the daily rotation window but not mission names." });
   }
   remaining(data.archimedeas).filter(missionSet => liveExpiry(missionSet.expiry)).forEach(missionSet => {
-    const missionNames = remaining(missionSet.missions).map(mission => mission.missionType).filter(Boolean);
     const personal = remaining(missionSet.personalModifiers).map(modifier => modifier.name).filter(Boolean);
-    remaining(missionSet.missions).forEach((mission, index) => add("Archimedea", `Archimedea · ${mission.missionType || "Mission"}`, mission.deviation?.name || "MISSION DEVIATION", "Whispers in the Walls", mission.faction || "Archimedea mission", liveExpiry(missionSet.expiry), null, { missionType: mission.missionType, faction: mission.faction, modifier: mission.deviation?.name, description: mission.deviation?.description, hazards: remaining(mission.risks).map(risk => `${risk.isHard ? "Elite" : "Standard"}: ${risk.name}${risk.description ? ` — ${risk.description}` : ""}`).join(" · "), boon: index === 0 && personal.length ? `Personal modifiers: ${personal.join(", ")}` : "" }));
+    const missions = remaining(missionSet.missions);
+    if (!missions.length) return;
+    add("Archimedea", "Archimedea", `${missions.length} MISSIONS`, "Whispers in the Walls", missions.map(m => m.missionType).filter(Boolean).join(" · ") || "Archimedea mission set", liveExpiry(missionSet.expiry), null, {
+      description: "Each Archimedea mission is listed separately below.",
+      boon: personal.length ? `Personal modifiers: ${personal.join(", ")}` : "",
+      missions: missions.map((mission, index) => ({
+        indexLabel: `MISSION ${index + 1}`,
+        name: mission.missionType || `Mission ${index + 1}`,
+        node: mission.faction || "Archimedea",
+        missionType: mission.missionType,
+        modifier: mission.deviation?.name || "",
+        description: [mission.deviation?.description, remaining(mission.risks).map(risk => `${risk.isHard ? "Elite" : "Standard"}: ${risk.name}`).filter(Boolean).join(" · ")].filter(Boolean).join(" ")
+      }))
+    });
   });
   const syndicateGroups = new Map();
   remaining(data.syndicateMissions).filter(mission => !mission.expiry || liveExpiry(mission.expiry)).forEach(mission => {
