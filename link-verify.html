@@ -21,7 +21,7 @@
 <body>
   <div class="eyebrow">CEPHALON VEYL // ACCOUNT LINK</div>
   <h1>Loadout-name verification</h1>
-  <p class="muted">Main verification method. No Warframe password is asked for or stored. Paste your <code>warframe.com/api/user-data</code> JSON below — this page extracts only the account ID, display name, and loadout names in your browser and submits only that minimal proof. The raw JSON is never sent.</p>
+  <p class="muted">No Warframe password is asked for or stored. Preferred: use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord (public profile lookup + in-game challenge). This page is only for the loadout-name proof when you have account data JSON available.</p>
 
   <div class="card">
     <label for="guildId">Discord server (guild) ID</label>
@@ -34,8 +34,11 @@
       <option value="switch">Nintendo Switch</option>
       <option value="mobile">Mobile</option>
     </select>
-    <label for="json">warframe.com/api/user-data JSON (pasted locally)</label>
-    <textarea id="json" placeholder='Paste JSON here. It stays in your browser until you click Submit proof.'></textarea>
+    <label for="accountId">Public Warframe account/player ID (optional lookup)</label>
+    <input id="accountId" placeholder="Paste your public account/player ID">
+    <button id="lookup" type="button">Lookup public profile (no password)</button>
+    <label for="json">Account data JSON (only if available; pasted locally)</label>
+    <textarea id="json" placeholder="Optional: paste JSON here. It stays in your browser until you click Submit proof. Do NOT paste passwords."></textarea>
     <button id="extract" type="button">Extract minimal proof</button>
     <button id="submit" type="button">Submit proof</button>
     <p id="status" class="muted"></p>
@@ -89,6 +92,27 @@
       setStatus('Minimal proof extracted locally. Review it, then click Submit proof.', 'ok');
       return proof;
     }
+
+    document.getElementById('lookup').addEventListener('click', async () => {
+      try {
+        const platform = document.getElementById('platform').value;
+        const accountId = document.getElementById('accountId').value.trim();
+        if (!accountId) throw new Error('Enter a public account/player ID first.');
+        setStatus('Looking up public profile...', 'muted');
+        const res = await fetch('/api/link/profile-lookup?platform=' + encodeURIComponent(platform) + '&accountId=' + encodeURIComponent(accountId), { credentials: 'include' });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || ('Lookup failed (' + res.status + ')'));
+        proof = {
+          guildId: document.getElementById('guildId').value.trim(),
+          platform,
+          accountId,
+          displayName: body.snapshot?.displayName || '',
+          loadoutNames: []
+        };
+        previewEl.textContent = JSON.stringify({ lookup: body.snapshot, note: 'Public profile lookup does not include loadout names. Use /link start in Discord for the in-game challenge, or paste account-data JSON if available.' }, null, 2);
+        setStatus('Public profile lookup succeeded. Use /link start with this account ID for the working in-game challenge flow.', 'ok');
+      } catch (e) { setStatus(e.message || String(e), 'err'); }
+    });
 
     document.getElementById('extract').addEventListener('click', () => {
       try { extract(); } catch (e) { proof = null; previewEl.textContent = 'No data extracted yet.'; setStatus(e.message || String(e), 'err'); }

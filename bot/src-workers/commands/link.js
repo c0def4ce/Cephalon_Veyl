@@ -108,24 +108,24 @@ const linkCommand = {
       const verifyUrl = "https://cephalon-veyl.c0def4ce.workers.dev/link-verify.html";
       return {
         embeds: [veylEmbed({
-          title: "WARFRAME LINK // LOADOUT CODE (MAIN METHOD)",
+          title: "WARFRAME LINK // VERIFICATION CODE",
           description: [
-            "This verifies ownership without a password. **Do not share your Warframe password or full account JSON.**",
+            "No password is asked for or stored.",
             "",
             `**Code:** \`${result.code}\``,
             `**Expires:** <t:${Math.floor(new Date(result.expiresAt).getTime() / 1000)}:R>`,
             "",
-            "1. Put this code into any Warframe **loadout name** (in-game), then save.",
-            "2. Sign in at https://www.warframe.com (same browser).",
-            "3. While logged in, open https://www.warframe.com/api/user-data and copy the JSON. (If it 404s, use a clean/incognito login session or the console fetch shown below.)",
-            `4. Open ${verifyUrl} and paste the JSON. The page extracts only account ID + display name + loadout names in your browser and submits only that minimal proof.`,
+            "**Recommended (works now):** run `/link start <ign> <platform> [account_id]` — it generates an in-game challenge code, looks up your public profile by account ID (read-only), and an officer confirms after seeing the code in clan chat.",
             "",
-            "If `user-data` 404s while logged in, use `/link start` (officer-witnessed in-game fallback) instead."
+            "**Loadout-name method (only if warframe.com user-data works for you):** put this code in a Warframe loadout name, then use the verify page to submit the minimal extracted proof.",
+            `Verify page: ${verifyUrl}`,
+            "",
+            "Do not use a 404 page. If warframe.com `api/user-data` is unavailable, use `/link start`."
           ].join("\n"),
           fields: [
             { name: "PLATFORM", value: platformLabel(result.platform), inline: true },
             { name: "VERIFY PAGE", value: verifyUrl, inline: false },
-            { name: "WHAT IS SENT", value: "Only account ID, display name, platform, and matching loadout name. Never password, never full JSON.", inline: false }
+            { name: "WHAT IS SENT", value: "Only public account ID/display name/platform/matching proof. Never password, never full JSON.", inline: false }
           ]
         })]
       };
