@@ -178,9 +178,10 @@ const clanCommand = {
       const observedIgn = String(args.ign || "").trim();
       const observedPlatform = String(args.platform || "").trim().toLowerCase();
       if (!targetDiscordUserId) return { embeds: [errorEmbed("A member to verify is required.")] };
-      if (targetDiscordUserId === actorId) return { embeds: [errorEmbed("You cannot verify your own Warframe link challenge. Another authorised officer must witness and confirm it.")] };
       if (!isValidIgn(observedIgn) || !normalizePlatform(observedPlatform)) return { embeds: [errorEmbed("Provide the exact witnessed IGN and a valid platform.")] };
-      const result = await store.verifyLinkChallenge(guildId, actorId, { targetDiscordUserId, observedIgn, observedPlatform });
+      const perms = BigInt(interaction.member?.permissions ?? "0");
+      const isServerAdmin = hasDiscordPerm(perms, PERMS.Administrator) || hasDiscordPerm(perms, PERMS.ManageGuild);
+      const result = await store.verifyLinkChallenge(guildId, actorId, { targetDiscordUserId, observedIgn, observedPlatform, allowSelfVerify: isServerAdmin });
       if (!result.ok) return { embeds: [errorEmbed(result.message)] };
 
       let roleNote = "No default rank role configured.";

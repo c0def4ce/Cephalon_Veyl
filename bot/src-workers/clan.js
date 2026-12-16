@@ -979,7 +979,7 @@ async function getLinkedAccount(guildId, discordUserId) {
       return { ok: true, discordUserId: challenge.discordUserId, challengeId };
     },
 
-    async verifyLinkChallenge(guildId, officerDiscordUserId, { targetDiscordUserId, observedIgn, observedPlatform }) {
+    async verifyLinkChallenge(guildId, officerDiscordUserId, { targetDiscordUserId, observedIgn, observedPlatform, allowSelfVerify = false }) {
       const observed = cleanIgn(observedIgn);
       const observedNormalized = normalizeIgn(observed);
       const observedPlat = normalizePlatform(observedPlatform);
@@ -990,7 +990,17 @@ async function getLinkedAccount(guildId, discordUserId) {
         return { ok: false, error: "invalid_platform", message: "Observed platform is not valid." };
       }
       if (officerDiscordUserId === targetDiscordUserId) {
-        return { ok: false, error: "self_approve", message: "You cannot verify your own Warframe link challenge." };
+        const officerMember = await getMemberFull(guildId, officerDiscordUserId);
+        const officerRank = officerMember?.rank_key ? await getRank(guildId, officerMember.rank_key) : null;
+        const rankKey = String(officerMember?.rank_key || "").toLowerCase();
+        const rankName = String(officerRank?.name || officerMember?.rank_name || "").toLowerCase();
+        const isTopAdmin = allowSelfVerify
+          || rankKey === "founding_warlord" || rankKey === "warlord"
+          || rankName === "founding warlord" || rankName === "warlord"
+          || officerRank?.isAdmin === true;
+        if (!isTopAdmin) {
+          return { ok: false, error: "self_approve", message: "You cannot verify your own Warframe link challenge. Another authorised officer must witness and confirm it." };
+        }
       }
 
       await expirePendingChallenges(guildId, targetDiscordUserId);
