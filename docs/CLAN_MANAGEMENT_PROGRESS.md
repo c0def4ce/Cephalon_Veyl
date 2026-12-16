@@ -86,10 +86,6 @@ No remote resources were created/modified and no deploy was performed.
 - Live use requires (explicit approval): create/apply D1 migration, then re-register Discord commands because `/clan` subcommands changed.
 - Stage 4 should add interactive component/modal handling and dashboard integration; current Stage 3 commands are slash-command based and safe server-side.
 
-## Next stage (Stage 4 – Interactive Discord and dashboard)
-Extend the existing HTTP interaction handler for component/button/select/modal interactions (keep signature verification). Add interactive verification approval/rejection, recruitment review, member administration, and integrate into existing dashboard without replacing current features/design. Do not duplicate existing moderation/role management functionality.
-
-
 ## Stage 4 – Interactive Discord (complete, local)
 
 ### Delivered
@@ -116,5 +112,21 @@ Extend the existing HTTP interaction handler for component/button/select/modal i
 - `bot/test/clan-application-interactions.test.js` (4 tests) covers application custom ID parsing, button-to-modal authorisation, approval audit/reviewer/note, rejection and self-review guard.
 - `bot/test/worker-command-registration.test.js` now checks `apply` and `applications` presence in addition to `pending`.
 
+## Stage 6a – Verified Warframe linking foundation (complete, local)
+
+### Delivered
+- `bot/src-workers/clan.js`: `getLinkedIdentity`, `listLinkedAccounts`, and audited `unlinkWarframeAccount`. All queries are guild-scoped and parameterized.
+- `bot/src-workers/commands/link.js`: `/link unlink [reason]` for members to remove their own verified link. Unlinking records the actor/reason, returns the member record to `pending`, preserves suspended/removed status, and requires a new officer-witnessed challenge to restore access.
+- `bot/src-workers/commands/clan.js`: `/clan links [status] [limit]`, officer-only (`clan.manage_members` / Discord Manage Server or Manage Roles), listing verified/unlinked/rejected/all Warframe identity records with verification time and rank context.
+- No Digital Extremes API, password field, credential storage, or API auto-verification was added. Verification remains `/link start` → in-game clan-chat challenge witnessed by an authorised officer → `/clan verify`.
+
+### Tests
+- `bot/test/clan-linked-identities.test.js` (5 tests) covers linked-identity roster, self-unlink audit/downgrade, suspended-member preservation, `/link unlink` behavior, and `/clan links` officer output.
+- `bot/test/worker-command-registration.test.js` now checks `link unlink` and `clan links`.
+- Full suite: 117 pass / 0 fail (including the themed Discord widget check).
+
+### Next sub-stage (Stage 6b)
+Add server-side manual progress snapshots in D1, keyed by guild + Discord user, using the verified link as the identity anchor. Progress will remain manually entered or officer-confirmed; no DE API synchronization.
+
 ## Current progress note
-Website theme is correct (red/gold/black). Local site refactor, Stage 4 interactions, and Stage 5 application store/commands are present. Command registration is still blocked by an invalid local `.env` Discord bot token; no commit, push, or deploy was performed during this Stage 5 restoration step.
+Website theme is correct (red/gold/black), and the personal clan Discord invite has been replaced with the bot-install link. A themed Discord server widget plus a separate add-to-server button was added to the landing page at the user's explicit request. Stage 4 interactions, Stage 5 applications, and Stage 6a verified-linking foundation are implemented locally. Stage 6a and the widget still need command registration/deployment before live use. Earlier Stage 4/5 work and the invite replacement were committed, pushed, and deployed.

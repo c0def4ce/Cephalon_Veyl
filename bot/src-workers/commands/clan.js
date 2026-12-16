@@ -75,6 +75,10 @@ const clanCommand = {
       sub("pending", "List pending in-game Warframe link challenges.", [
         int("limit", "Max challenges to show (1-25).", { min: 1, max: 25 })
       ]),
+      sub("links", "List officer-witnessed Warframe account links (officers).", [
+        str("status", "Filter by link status.", { maxLength: 16, choices: [{name:"Linked",value:"linked"},{name:"Unlinked",value:"unlinked"},{name:"Rejected",value:"rejected"},{name:"All",value:"all"}] }),
+        int("limit", "Max links to show (1-25).", { min: 1, max: 25 })
+      ]),
       sub("apply", "Apply to join the clan (records a Cephalon Veyl application).", [
         str("ign", "Your Warframe in-game name (optional).", { maxLength: 24 }),
         str("platform", "Platform (optional).", { maxLength: 16, choices: ["pc", "psn", "xbox", "switch", "mobile"].map(v => ({ name: platformLabel(v), value: v })) }),
@@ -288,6 +292,31 @@ const clanCommand = {
         return `- #${ch.id} <@${ch.discordUserId}> — **${ch.warframeIgn}** (${platformLabel(ch.platform)}) expires ${expires}`;
       });
       return { embeds: [veylEmbed({ title: "PENDING LINK CHALLENGES", description: lines.join("\n").slice(0, 3900), fields: [{ name: "COUNT", value: String(pending.length), inline: true }] })] };
+    }
+
+    if (subName === "links") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to view Warframe account links.")] };
+      const status = args.status ? String(args.status) : "linked";
+      const limit = Number(args.limit ?? 10);
+      const accounts = await store.listLinkedAccounts(guildId, { status, limit });
+      if (!accounts.length) {
+        return { embeds: [veylEmbed({ title: "LINKED WARFRAME ACCOUNTS", description: `No ${status} Warframe account links.` })] };
+      }
+      const lines = accounts.map(a =>
+        `- <@${a.discordUserId}> — **${a.warframeIgn}** (${platformLabel(a.platform)}) — \`${a.status}\`${a.rankName ? ` [${a.rankName}]` : ""}${a.verifiedAt ? ` verified ${stamp(a.verifiedAt)}` : ""}${a.unlinkReason ? ` — ${a.unlinkReason}` : ""}`
+      );
+      return {
+        embeds: [veylEmbed({
+          title: "LINKED WARFRAME ACCOUNTS",
+          description: lines.join("\n").slice(0, 3900),
+          fields: [
+            { name: "COUNT", value: String(accounts.length), inline: true },
+            { name: "FILTER", value: status, inline: true },
+            { name: "POLICY", value: "Links exist only after an authorised officer witnessed the in-game challenge. This list never contains passwords or DE credentials.", inline: false }
+          ]
+        })]
+      };
     }
 
     if (subName === "roster") {

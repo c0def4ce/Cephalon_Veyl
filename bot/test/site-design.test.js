@@ -52,3 +52,17 @@ test("public pages offer bot install instead of a personal Discord invite", () =
   assert.match(app, /const CEPHALON_VEYL_ADD_TO_SERVER_URL = "https:\/\/discord\.com\/oauth2\/authorize/);
   assert.match(html, /href="https:\/\/discord\.com\/oauth2\/authorize\?client_id=1579898887999725610/);
 });
+
+test("Discord widget is framed in the Veyl theme with an install action", () => {
+  const html = read("index.html");
+  const css = read("styles.css");
+  assert.match(html, /src="https:\/\/discord\.com\/widget\?id=1580170561798283457&amp;theme=dark"/);
+  assert.match(html, /title="Cephalon Veyl Discord server widget"/);
+  assert.match(html, /class="discord-widget-frame"/);
+  assert.match(css, /\.discord-widget-frame/);
+  assert.match(css, /var\(--gold/);
+  assert.match(css, /var\(--red-glow/);
+  const widgetAt = html.indexOf('class="discord-widget-frame"');
+  const installAt = html.indexOf("ADD CEPHALON VEYL TO YOUR SERVER", widgetAt);
+  assert.ok(widgetAt >= 0 && installAt > widgetAt, "install button should follow the widget");
+});

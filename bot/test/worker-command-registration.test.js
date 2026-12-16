@@ -20,4 +20,13 @@ test("clan command has pending subcommand", async () => {
   assert.ok(names.includes("pending") || JSON.stringify(clan).includes("pending"), "clan should expose pending");
   assert.ok(names.includes("apply") || JSON.stringify(clan).includes("apply"), "clan should expose apply");
   assert.ok(names.includes("applications") || JSON.stringify(clan).includes("applications"), "clan should expose applications");
+  assert.ok(names.includes("links") || JSON.stringify(clan).includes("links"), "clan should expose links");
+});
+
+test("link command has unlink subcommand", async () => {
+  const { commandDefinitions } = await import("../src-workers/commands/index.js");
+  const link = commandDefinitions().find(d => d.name === "link");
+  assert.ok(link, "link command should exist");
+  const names = (link.options || []).map(o => o.name);
+  assert.ok(names.includes("unlink") || JSON.stringify(link).includes("unlink"), "link should expose unlink");
 });

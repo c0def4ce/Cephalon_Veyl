@@ -163,6 +163,27 @@ async function getApplicationById(guildId, applicationId) {
   return rowToApplication(row);
 }
 
+function rowToLinkedAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    guildId: row.guild_id,
+    discordUserId: row.discord_user_id,
+    warframeIgn: row.warframe_ign,
+    warframeIgnNormalized: row.warframe_ign_normalized,
+    platform: row.platform,
+    status: row.status,
+    verifiedByDiscordUserId: row.verified_by_discord_user_id ?? null,
+    verifiedAt: row.verified_at ?? null,
+    verificationMethod: row.verification_method ?? null,
+    unlinkedAt: row.unlinked_at ?? null,
+    unlinkedByDiscordUserId: row.unlinked_by_discord_user_id ?? null,
+    unlinkReason: row.unlink_reason ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
 async function getLinkedAccount(guildId, discordUserId) {
     return await first(
       `SELECT * FROM warframe_accounts
@@ -358,6 +379,85 @@ async function getLinkedAccount(guildId, discordUserId) {
 
     async listPendingChallenges(guildId, opts) {
       return listPendingChallenges(guildId, opts);
+    },
+
+    async getLinkedIdentity(guildId, discordUserId) {
+      return rowToLinkedAccount(await getLinkedAccount(guildId, discordUserId));
+    },
+
+    async listLinkedAccounts(guildId, { status = "linked", limit = 10 } = {}) {
+      const allowed = new Set(["linked", "unlinked", "rejected", "pending", "all"]);
+      const key = allowed.has(String(status)) ? String(status) : "linked";
+      const lim = Math.max(1, Math.min(25, Number(limit) || 10));
+      const where = key === "all" ? "a.guild_id = ?" : "a.guild_id = ? AND a.status = ?";
+      const binds = key === "all" ? [guildId, lim] : [guildId, key, lim];
+      const rows = await all(
+        `SELECT a.*, m.status AS member_status, r.name AS rank_name
+         FROM warframe_accounts a
+         LEFT JOIN clan_members m ON m.guild_id = a.guild_id AND m.discord_user_id = a.discord_user_id
+         LEFT JOIN clan_ranks r ON r.guild_id = m.guild_id AND r.rank_key = m.rank_key
+         WHERE ${where}
+         ORDER BY a.verified_at DESC, a.id DESC
+         LIMIT ?`,
+        ...binds
+      );
+      return rows.map(row => ({
+        ...rowToLinkedAccount(row),
+        memberStatus: row.member_status ?? null,
+        rankName: row.rank_name ?? null
+      }));
+    },
+
+    async unlinkWarframeAccount(guildId, discordUserId, actorDiscordUserId, reason = null) {
+      const account = await getLinkedAccount(guildId, discordUserId);
+      if (!account) {
+        return { ok: false, error: "not_linked", message: "That Discord account has no active Warframe link in this server." };
+      }
+      const note = String(reason || "").trim().slice(0, 200) || "unlinked_by_member";
+      const now = nowIso();
+      const statements = [
+        stmtFor(
+          `UPDATE warframe_accounts
+           SET status='unlinked', unlinked_at=?, unlinked_by_discord_user_id=?, unlink_reason=?, updated_at=?
+           WHERE id=? AND guild_id=? AND status='linked'`,
+          [now, actorDiscordUserId, note, now, account.id, guildId]
+        ),
+        stmtFor(
+          `UPDATE clan_members
+           SET status = CASE WHEN status IN ('removed','suspended') THEN status ELSE 'pending' END,
+               verified_at = NULL, updated_at = ?
+           WHERE guild_id=? AND discord_user_id=?`,
+          [now, guildId, discordUserId]
+        ),
+        stmtFor(
+          `INSERT INTO clan_audit_log (guild_id, actor_discord_user_id, target_discord_user_id, action, details_json)
+           VALUES (?, ?, ?, 'link.unlinked', ?)`,
+          [guildId, actorDiscordUserId, discordUserId, JSON.stringify({
+            accountId: account.id,
+            warframeIgn: account.warframe_ign,
+            platform: account.platform,
+            reason: note,
+            selfUnlink: actorDiscordUserId === discordUserId
+          })]
+        )
+      ];
+      const results = await batch(statements);
+      const changes = results?.[0]?.meta?.changes ?? results?.[0]?.changes;
+      if (changes === 0) {
+        return { ok: false, error: "race_lost", message: "That link could not be unlinked (it may have changed already)." };
+      }
+      return {
+        ok: true,
+        account: rowToLinkedAccount({
+          ...account,
+          status: "unlinked",
+          unlinked_at: now,
+          unlinked_by_discord_user_id: actorDiscordUserId,
+          unlink_reason: note,
+          updated_at: now
+        }),
+        member: await getMember(guildId, discordUserId)
+      };
     },
 
     async createLinkChallenge(guildId, discordUserId, { warframeIgn, platform }) {

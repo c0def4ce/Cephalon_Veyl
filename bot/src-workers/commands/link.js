@@ -25,7 +25,10 @@ const linkCommand = {
         { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES }
       ]),
       sub("status", "Show your current Warframe link/verification status."),
-      sub("cancel", "Cancel your pending link challenge.")
+      sub("cancel", "Cancel your pending link challenge."),
+      sub("unlink", "Remove your verified Warframe link (requires re-verification to restore).", [
+        str("reason", "Optional reason for unlinking.", { maxLength: 200 })
+      ])
     ]
   }),
   module: "clan",
@@ -72,6 +75,23 @@ const linkCommand = {
         embeds: [veylEmbed({
           title: "LINK CHALLENGE CANCELLED",
           description: "Your pending Warframe link challenge was cancelled. Run `/link start` when you are ready to try again."
+        })]
+      };
+    }
+
+    if (subName === "unlink") {
+      const reason = String(args.reason ?? "").trim() || "unlinked_by_member";
+      const result = await store.unlinkWarframeAccount(guildId, userId, userId, reason);
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "WARFRAME LINK // UNLINKED",
+          description: "Your Discord account is no longer linked to a Warframe account in this server. Clan access returns to pending until you complete a new officer-witnessed challenge.",
+          fields: [
+            { name: "PREVIOUS ACCOUNT", value: `**${result.account.warframeIgn}** (${platformLabel(result.account.platform)})`, inline: true },
+            { name: "REASON", value: result.account.unlinkReason || "none", inline: false },
+            { name: "RESTORE ACCESS", value: "Run `/link start` and ask an authorised officer to witness the new in-game challenge.", inline: false }
+          ]
         })]
       };
     }

@@ -1,6 +1,6 @@
 # Outstanding setup instructions
 
-**Status:** D1 database provisioned and remote migrations applied (2026-12-14). Worker deployed and website refactor live at `https://cephalon-veyl.c0def4ce.workers.dev/`. Discord commands were registered globally with a valid local token: 35 commands including `link` and `clan` (with `pending`, `apply`, and `applications`). The token was pasted into chat during setup and must be treated as exposed; rotate it in the Discord Developer Portal and update `.env` / the Worker secret immediately. No commits or pushes have been performed.
+**Status:** D1 database provisioned and remote migrations applied. Worker deployed to both `cephalon-veyl` and `ordis-bot`; the personal clan Discord invite was replaced with the bot-install link and verified live; a themed server widget plus a separate add-to-server button is staged locally. Discord commands were registered globally with a valid local token: 35 top-level commands including `link` and `clan`. Stage 6a adds `link unlink` and `clan links`, which must be re-registered with a rotated token before live use. Commits, pushes, and deploys have been performed only where explicitly approved. The token was pasted into chat during setup and must be treated as exposed; rotate it in the Discord Developer Portal and update `.env` / the Worker secret.
 
 The following steps have **already been performed** in this session:
 
@@ -9,7 +9,7 @@ The following steps have **already been performed** in this session:
 - `npx wrangler d1 migrations apply cephalon-veyl-clan --remote` → schema applied remotely
 - Verified tables: `clan_members`, `warframe_accounts`, `link_challenges`, `clan_ranks`, `clan_permissions`, `clan_audit_log`, `clan_applications`
 - `wrangler.toml` updated: `database_id = "a1aa07df-bf80-4ec5-937c-937986a2c413"`
-- `npx wrangler deploy` → Worker deployed, site serves black/gunmetal/gold/red Operational Interface
+- `npx wrangler deploy` → Worker deployed, site serves the approved red/gold/black Orbiter Command interface
 - `https://cephalon-veyl.c0def4ce.workers.dev/health` → OK
 - Website design refactor: `styles.css` (black/gunmetal tokens, gold dividers, red emissive states), `index.html` (dark default, skip link, accessible nav), `app.js` (dark preference, nav ARIA state)
 
@@ -22,7 +22,7 @@ node --check bot/src-workers/index.js
 node --check bot/src-workers/dashboard.js
 ```
 
-Expected: `npm --prefix bot test` reports 109 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 4 pass / 0 fail, and syntax checks emit no output.
+Expected: `npm --prefix bot test` reports 117 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 6 pass / 0 fail, and syntax checks emit no output.
 
 ## 2. Provision D1 ✅ (complete)
 
@@ -55,7 +55,7 @@ Registration was run successfully:
 node --env-file=.env bot/src-workers/register-commands.mjs
 ```
 
-Result: 35 commands registered globally, including `link` and `clan`. The `clan` command includes `pending`, `apply`, and `applications`.
+Result: 35 commands registered globally, including `link` and `clan`. The `clan` command included `pending`, `apply`, and `applications` at that time. Stage 6a adds `link unlink` and `clan links`; re-run registration after rotating the token so those subcommands are available live.
 
 If immediate guild-level propagation is needed, set `DISCORD_GUILD_ID` in the gitignored `.env` and re-run the same command for guild-scoped registration.
 
@@ -63,7 +63,7 @@ Important: the token used here was exposed in chat. Rotate it now, then update `
 
 ## 5. Deploy ✅ (complete)
 
-Only after steps 2–4 succeed (step 4 currently blocked):
+Only after steps 2–4 succeed:
 
 ```powershell
 npx wrangler deploy
@@ -81,12 +81,12 @@ curl https://cephalon-veyl.c0def4ce.workers.dev/
 ```
 
 - `/health` → reports Worker/Gateway OK
-- Landing page → serves the dark Operational Interface (black/gunmetal surfaces, gold rules, red emissive active states)
+- Landing page → serves the dark Orbiter Command interface (red/gold/black tokens, gold rules, red emissive active states) and the bot-install link instead of the personal Discord invite
 
 The previously observed stale `marketFeed` value is a separate relay/feed issue and is not changed by this local work.
 
 ## 7. Clan verification policy reminder
 
-No Warframe account is ever auto-verified from an API. Verification remains an in-game challenge witnessed or confirmed by an authorised human officer: `/link` → `/clan pending` → officer modal with the witnessed IGN/platform → audited link creation. `/clan apply` and `/clan applications` are membership applications only; approve/reject buttons open audited review modals and do not verify a Warframe account. Do not request or store Warframe passwords or Digital Extremes credentials.
+No Warframe account is ever auto-verified from an API. Verification remains an in-game challenge witnessed or confirmed by an authorised human officer: `/link` → `/clan pending` → officer modal with the witnessed IGN/platform → audited link creation. `/clan apply` and `/clan applications` are membership applications only; approve/reject buttons open audited review modals and do not verify a Warframe account. `/link unlink` removes a verified link, downgrades the member record to pending, and requires a new officer-witnessed challenge; `/clan links` is an officer-only read view. Do not request or store Warframe passwords or Digital Extremes credentials.
 
-Command registration must include the added `/clan apply` and `/clan applications` subcommands after a valid bot token is supplied.
+Command registration must include `/clan apply`, `/clan applications`, `link unlink`, and `clan links` after a rotated bot token is supplied.
