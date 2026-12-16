@@ -68,6 +68,16 @@ function Test-LiveUrl {
   }
 
   try {
+    $cacheBust = [DateTime]::UtcNow.Ticks
+    $html = (Invoke-WebRequest -Uri "$BaseUrl/?verify=$cacheBust" -UseBasicParsing -TimeoutSec 15).Content
+    $noPersonalInvite = $html -notmatch 'discord\.gg/4m3Ya3Yqz9'
+    $hasInstallLink = $html -match 'discord\.com/oauth2/authorize\?client_id=1579898887999725610'
+    Add-Result $Results "discord link $BaseUrl" ($noPersonalInvite -and $hasInstallLink) "noPersonalInvite=$noPersonalInvite installLink=$hasInstallLink"
+  } catch {
+    Add-Result $Results "discord link $BaseUrl" $false $_.Exception.Message
+  }
+
+  try {
     $world = Invoke-RestMethod -Uri "$BaseUrl/api/worldstate" -TimeoutSec 15
     $ok = ($null -ne $world.alerts) -and ($null -ne $world.fissures) -and ($null -ne $world.sortie)
     Add-Result $Results "worldstate $BaseUrl" $ok "alerts=$($world.alerts.Count) fissures=$($world.fissures.Count) sortie=$($null -ne $world.sortie)"

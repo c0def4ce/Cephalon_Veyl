@@ -40,3 +40,15 @@ test("navigation and skip link are keyboard accessible", () => {
   assert.match(css, /\.skip-link:focus/);
   assert.match(css, /:focus-visible/);
 });
+
+test("public pages offer bot install instead of a personal Discord invite", () => {
+  const html = read("index.html");
+  const app = read("app.js");
+  assert.doesNotMatch(app, /discord\.gg/i);
+  assert.doesNotMatch(html, /discord\.gg/i);
+  assert.doesNotMatch(app, /JOIN THE CEPHALON VEYL DISCORD SERVER/i);
+  assert.doesNotMatch(app, /follow community updates in Discord/i);
+  assert.doesNotMatch(html, /Join the Cephalon Veyl Discord community/i);
+  assert.match(app, /const CEPHALON_VEYL_ADD_TO_SERVER_URL = "https:\/\/discord\.com\/oauth2\/authorize/);
+  assert.match(html, /href="https:\/\/discord\.com\/oauth2\/authorize\?client_id=1579898887999725610/);
+});
