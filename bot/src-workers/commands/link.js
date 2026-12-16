@@ -105,24 +105,26 @@ const linkCommand = {
       const platform = args.platform ? String(args.platform) : null;
       const result = await store.createLoadoutVerification(guildId, userId, { platform });
       if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      const verifyUrl = "https://cephalon-veyl.c0def4ce.workers.dev/link-verify.html";
       return {
         embeds: [veylEmbed({
           title: "WARFRAME LINK // LOADOUT CODE (MAIN METHOD)",
           description: [
             "This verifies ownership without a password. **Do not share your Warframe password or full account JSON.**",
             "",
-            "1. Sign in to warframe.com in your browser.",
-            "2. Open `https://www.warframe.com/api/user-data` and copy the JSON.",
-            "3. Put this code into any Warframe **loadout name** (in-game), then save.",
-            `4. On the Cephalon Veyl site, open the Link Verify page and paste the JSON — your browser extracts only the account ID + loadout names and submits the minimal proof.`,
-            "",
             `**Code:** \`${result.code}\``,
             `**Expires:** <t:${Math.floor(new Date(result.expiresAt).getTime() / 1000)}:R>`,
             "",
-            "Officer-witnessed fallback remains available via `/link start`."
+            "1. Put this code into any Warframe **loadout name** (in-game), then save.",
+            "2. Sign in at https://www.warframe.com (same browser).",
+            "3. While logged in, open https://www.warframe.com/api/user-data and copy the JSON. (If it 404s, use a clean/incognito login session or the console fetch shown below.)",
+            `4. Open ${verifyUrl} and paste the JSON. The page extracts only account ID + display name + loadout names in your browser and submits only that minimal proof.`,
+            "",
+            "If `user-data` 404s while logged in, use `/link start` (officer-witnessed in-game fallback) instead."
           ].join("\n"),
           fields: [
             { name: "PLATFORM", value: platformLabel(result.platform), inline: true },
+            { name: "VERIFY PAGE", value: verifyUrl, inline: false },
             { name: "WHAT IS SENT", value: "Only account ID, display name, platform, and matching loadout name. Never password, never full JSON.", inline: false }
           ]
         })]
