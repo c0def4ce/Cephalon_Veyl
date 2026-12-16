@@ -162,6 +162,7 @@ let warframeLinkState = {
   signedIn: false,
   user: null,
   guilds: [],
+  linkedGuilds: [],
   guildId: "",
   data: null,
   error: ""
@@ -849,16 +850,43 @@ async function fetchWarframeLinkState(forceGuildId) {
     const sessionRes = await fetch("/api/dashboard/session", { credentials: "include" });
     const session = await sessionRes.json().catch(() => ({}));
     if (!sessionRes.ok || !session.user) {
-      warframeLinkState = { ...warframeLinkState, loading: false, loaded: true, signedIn: false, user: null, guilds: [], data: null, error: "" };
+      warframeLinkState = { ...warframeLinkState, loading: false, loaded: true, signedIn: false, user: null, guilds: [], linkedGuilds: [], data: null, error: "" };
       return;
     }
     const guilds = Array.isArray(session.guilds) ? session.guilds : [];
-    let guildId = warframeLinkState.guildId || (guilds[0]?.id || "");
-    if (guildId && !guilds.some(g => g.id === guildId)) guildId = guilds[0]?.id || "";
+
+    // Also discover guilds where this user actually has a verified link (works across servers).
+    let linkedGuilds = [];
+    try {
+      const lgRes = await fetch("/api/me/warframe-guilds", { credentials: "include" });
+      const lg = await lgRes.json().catch(() => ({}));
+      if (lgRes.ok && Array.isArray(lg.linkedGuilds)) linkedGuilds = lg.linkedGuilds;
+    } catch {}
+
+    // Merge linked guilds into selectable list (even if session guild list is stale).
+    const byId = new Map();
+    for (const g of guilds) byId.set(g.id, { id: g.id, name: g.name || g.id });
+    for (const lg of linkedGuilds) {
+      if (!byId.has(lg.guildId)) byId.set(lg.guildId, { id: lg.guildId, name: `Linked server (${lg.guildId})` });
+    }
+    const mergedGuilds = [...byId.values()];
+
+    let guildId = warframeLinkState.guildId || "";
+    if (!guildId) {
+      // Prefer a guild where the user is actually linked.
+      guildId = linkedGuilds[0]?.guildId || mergedGuilds[0]?.id || "";
+    }
+    if (guildId && !mergedGuilds.some(g => g.id === guildId)) {
+      // Allow pasted/linked guild IDs not in merged list.
+      mergedGuilds.unshift({ id: guildId, name: `Server (${guildId})` });
+    }
+
     warframeLinkState.user = session.user;
-    warframeLinkState.guilds = guilds;
+    warframeLinkState.guilds = mergedGuilds;
+    warframeLinkState.linkedGuilds = linkedGuilds;
     warframeLinkState.guildId = guildId;
     warframeLinkState.signedIn = true;
+
     if (!guildId) {
       warframeLinkState.data = null;
       warframeLinkState.loaded = true;
@@ -893,8 +921,12 @@ function renderWarframeAccountPanel() {
     return `<section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT LINK</div><h3 class="panel-title">Warframe account</h3><p class="muted-note">Sign in with Discord to view your verified Warframe link and server-side progression.</p><div class="module-actions">${signIn}</div><p class="muted-note">No Warframe password is asked for or stored. Ownership verification is completed in Discord with an officer-witnessed in-game challenge.</p></section>`;
   }
 
-  const guildOptions = s.guilds.map(g => `<option value="${escapeHtml(g.id)}"${g.id === s.guildId ? " selected" : ""}>${escapeHtml(g.name || g.id)} (${escapeHtml(g.id)})</option>`).join("");
-  const guildPicker = s.guilds.length ? `<label class="select-field wide-field"><span>SERVER</span><select data-warframe-guild>${guildOptions}</select></label>` : `<p class="muted-note">No servers found for this Discord account.</p>`;
+  const linkedIds = new Set((s.linkedGuilds || []).map(g => g.guildId));
+  const guildOptions = s.guilds.map(g => {
+    const label = `${g.name || g.id}${linkedIds.has(g.id) ? " (linked)" : ""}`;
+    return `<option value="${escapeHtml(g.id)}"${g.id === s.guildId ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  }).join("");
+  const guildPicker = `<label class="select-field wide-field"><span>SERVER</span><select data-warframe-guild>${guildOptions || `<option value="">No linked servers found</option>`}</select></label>`;
   const err = s.error ? `<p class="muted-note" style="color:#f0b4a8">Error: ${escapeHtml(s.error)}</p>` : "";
   const d = s.data;
   const linked = d?.linked;
@@ -904,10 +936,7 @@ function renderWarframeAccountPanel() {
 
   let body = "";
   if (!linked) {
-    const who = d?.user ? `${escapeHtml(d.user.global_name || d.user.username || "Discord user")} (${escapeHtml(String(d.user.id || ""))})` : "this Discord account";
-    const checkedGuild = d?.guildId ? ` (guild ${escapeHtml(String(d.guildId))})` : "";
-    const dbg = d?.debug ? `<p class="muted-note">Debug: checked guild ${escapeHtml(String(d.debug.checkedGuildId || ""))}, user ${escapeHtml(String(d.debug.checkedUserId || ""))}. Links for this user: ${escapeHtml(JSON.stringify(d.debug.rowsForUser || []))}. Links in this guild: ${escapeHtml(JSON.stringify(d.debug.rowsForGuild || []))}.</p>` : "";
-    body = `<div class="account-pending"><span class="pending-mark">?</span><div><strong>No verified Warframe link found</strong><p>Checked ${who}${checkedGuild} in the selected server. Use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord to start verification. An officer confirms after seeing your in-game challenge code.</p><p class="muted-note">Make sure the selected server is the same one where you ran <code>/link status</code>, and that you are signed into the same Discord account.</p>${dbg}</div></div>`;
+    body = `<div class="account-pending"><span class="pending-mark">?</span><div><strong>No verified Warframe link found</strong><p>No verified link was found for this Discord account in the selected server. Use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord to start verification. An officer confirms after seeing your in-game challenge code.</p></div></div>`;
   } else {
     const verifiedAgo = linked.verifiedAt ? timeSince(linked.verifiedAt) : null;
     const joinedAgo = member?.joinedAt ? timeSince(member.joinedAt) : null;
@@ -1444,6 +1473,12 @@ function onAction(event) {
     refreshResults();
   } else if (action === "refresh-warframe-link") {
     fetchWarframeLinkState(warframeLinkState.guildId).then(() => setView(currentView));
+    setView(currentView);
+  } else if (action === "use-warframe-guild-id") {
+    const input = content.querySelector("[data-warframe-guild-id]");
+    const gid = String(input?.value || "").trim();
+    if (!gid) return showToast("Paste a Discord server ID first.");
+    fetchWarframeLinkState(gid).then(() => setView(currentView));
     setView(currentView);
   } else if (action === "add-progress-goal") {
     const nameInput = content.querySelector("[data-goal-name]");
