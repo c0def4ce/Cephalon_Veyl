@@ -493,6 +493,13 @@ export async function handleDashboard(request, env) {
         store.getProfileSync(guildId, session.user.id),
         store.getMember ? store.getMember(guildId, session.user.id) : Promise.resolve(null)
       ]);
+      let debug = { checkedGuildId: guildId, checkedUserId: session.user.id, linkedFound: !!linked };
+      try {
+        const any = await env.CLAN_DB.prepare("SELECT guild_id, discord_user_id, status, warframe_ign FROM warframe_accounts WHERE discord_user_id = ? LIMIT 5").bind(session.user.id).all();
+        debug.rowsForUser = (any.results || []).map(r => ({ guild_id: r.guild_id, discord_user_id: r.discord_user_id, status: r.status, warframe_ign: r.warframe_ign }));
+        const anyGuild = await env.CLAN_DB.prepare("SELECT guild_id, discord_user_id, status, warframe_ign FROM warframe_accounts WHERE guild_id = ? LIMIT 5").bind(guildId).all();
+        debug.rowsForGuild = (anyGuild.results || []).map(r => ({ guild_id: r.guild_id, discord_user_id: r.discord_user_id, status: r.status, warframe_ign: r.warframe_ign }));
+      } catch (e) { debug.dbError = String(e?.message || e); }
       return json({
         ok: true,
         guildId,
@@ -501,7 +508,8 @@ export async function handleDashboard(request, env) {
         linked: linked || null,
         progress: progress?.ok ? { goals: progress.goals, stats: progress.stats } : { goals: [], stats: [], error: progress?.error || null },
         sync: sync || null,
-        member: member || null
+        member: member || null,
+        debug
       });
     } catch (e) {
       return json({ error: String(e?.message || e) }, 500);
