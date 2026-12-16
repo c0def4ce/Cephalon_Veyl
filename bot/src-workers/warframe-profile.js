@@ -35,15 +35,15 @@ export function parsePublicProfileSnapshot(payload) {
   };
 }
 
-export async function fetchPublicProfileSnapshot({ platform, accountId, fetchImpl = fetch }) {
+export async function fetchPublicProfileSnapshot({ platform, accountId, username, fetchImpl = fetch }) {
   const endpoint = profileEndpointForPlatform(platform);
-  if (!endpoint) throw new Error("Unsupported platform for public profile sync.");
   const id = normalizeWarframeAccountId(accountId);
-  if (!id) throw new Error("A valid Warframe account/player ID is required.");
-  const urls = [
-    `${endpoint}?playerId=${encodeURIComponent(id)}`,
-    `https://content.warframe.com/dynamic/getProfileViewingData.php?playerId=${encodeURIComponent(id)}`
-  ];
+  const name = String(username ?? "").trim();
+  if (!id && !name) throw new Error("A Warframe account/player ID or username is required.");
+  const urls = [];
+  if (id && endpoint) urls.push(`${endpoint}?playerId=${encodeURIComponent(id)}`);
+  if (id) urls.push(`https://content.warframe.com/dynamic/getProfileViewingData.php?playerId=${encodeURIComponent(id)}`);
+  if (name) urls.push(`https://content.warframe.com/dynamic/getProfileViewingData.php?n=${encodeURIComponent(name)}`);
   let lastStatus = null;
   for (const url of [...new Set(urls)]) {
     const res = await fetchImpl(url, {
@@ -57,9 +57,11 @@ export async function fetchPublicProfileSnapshot({ platform, accountId, fetchImp
     const text = await res.text();
     let payload;
     try { payload = JSON.parse(text); } catch { continue; }
-    const snapshot = parsePublicProfileSnapshot(payload);
-    return { snapshot, source: url };
+    try {
+      const snapshot = parsePublicProfileSnapshot(payload);
+      return { snapshot, source: url };
+    } catch { continue; }
   }
-  const hint = lastStatus === 403 ? " The public profile endpoint blocked the request (common from server-side fetches) or the account/platform is wrong." : "";
+  const hint = lastStatus === 403 ? " The public profile endpoint blocked the request (common from server-side fetches) or the account/platform/ID is wrong." : "";
   throw new Error(`Profile fetch failed (${lastStatus ?? "unknown"}).${hint}`);
 }

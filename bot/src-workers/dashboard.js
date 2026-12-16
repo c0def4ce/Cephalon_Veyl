@@ -470,11 +470,12 @@ export async function handleDashboard(request, env) {
   if (path === "/api/link/profile-lookup" && request.method === "GET") {
     const session = await currentSession(request, env);
     if (!session) return json({ error: "Sign in to the dashboard first." }, 401);
-    const platform = String(url.searchParams.get("platform") || "");
+    const platform = String(url.searchParams.get("platform") || "pc");
     const accountId = String(url.searchParams.get("accountId") || "");
+    const username = String(url.searchParams.get("username") || "");
     const { fetchPublicProfileSnapshot } = await import("./warframe-profile.js");
     try {
-      const result = await fetchPublicProfileSnapshot({ platform, accountId });
+      const result = await fetchPublicProfileSnapshot({ platform, accountId, username });
       return json({ ok: true, ...result });
     } catch (e) {
       return json({ error: String(e?.message || e) }, 400);
