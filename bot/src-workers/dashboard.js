@@ -467,6 +467,27 @@ export async function handleDashboard(request, env) {
 
   if (path === "/api/dashboard/session" && request.method === "GET") return apiSession(request, env);
 
+  if (path === "/api/link/verify-loadout" && request.method === "POST") {
+    const session = await currentSession(request, env);
+    if (!session) return json({ error: "Sign in to the dashboard first." }, 401);
+    if (!(request.headers.get("Content-Type") ?? "").includes("application/json")) return json({ error: "JSON required" }, 415);
+    const body = await request.json().catch(() => ({}));
+    const guildId = String(body.guildId || "").trim();
+    if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guild ID is required." }, 400);
+    // Self-verification only; officer verification remains available via Discord /clan verify.
+    const { createClanStore } = await import("./clan.js");
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503);
+    const store = createClanStore(env.CLAN_DB);
+    const result = await store.verifyLoadoutCode(guildId, session.user.id, {
+      accountId: body.accountId,
+      platform: body.platform,
+      displayName: body.displayName,
+      loadoutNames: Array.isArray(body.loadoutNames) ? body.loadoutNames : []
+    });
+    if (!result.ok) return json({ error: result.message || "Verification failed." }, 400);
+    return json({ ok: true, message: `Linked ${result.linked.warframeIgn} (${result.linked.platform}) to your Discord account.`, linked: result.linked });
+  }
+
   const reactionMatch = /^\/api\/dashboard\/guilds\/(\d{17,20})\/reaction-roles$/.exec(path);
   if (reactionMatch && request.method === "GET") return apiReactionRolesGet(request, env, reactionMatch[1]);
   if (reactionMatch && ["POST", "PATCH", "DELETE"].includes(request.method)) return apiReactionRolesWrite(request, env, reactionMatch[1]);

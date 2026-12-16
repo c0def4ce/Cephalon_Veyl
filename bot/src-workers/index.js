@@ -174,7 +174,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/dashboard") || url.pathname.startsWith("/api/dashboard")) {
+    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/dashboard") || url.pathname.startsWith("/api/dashboard") || url.pathname.startsWith("/api/link/")) {
       return handleDashboard(request, env);
     }
 

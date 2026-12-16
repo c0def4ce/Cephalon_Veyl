@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cephalon Veyl // Link Verify</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { padding: 24px; max-width: 900px; margin: 0 auto; }
+    .card { border:1px solid rgba(214,185,119,.28); background:#121316; padding:18px; margin-top:16px; }
+    label { display:block; margin:12px 0 6px; color:#c9a45d; font-size:12px; letter-spacing:.08em; }
+    input, select, textarea, button { width:100%; padding:10px; background:#08090b; color:#f1ece2; border:1px solid rgba(214,185,119,.28); }
+    button { cursor:pointer; width:auto; margin-top:12px; }
+    textarea { min-height:180px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size:12px; }
+    .muted { color:#a9a49a; line-height:1.7; font-size:13px; }
+    pre { white-space:pre-wrap; word-break:break-word; background:#08090b; padding:12px; border:1px solid rgba(214,185,119,.18); }
+    .ok { color:#d7c08a; }
+    .err { color:#f08a8a; }
+  </style>
+</head>
+<body>
+  <div class="eyebrow">CEPHALON VEYL // ACCOUNT LINK</div>
+  <h1>Loadout-name verification</h1>
+  <p class="muted">Main verification method. No Warframe password is asked for or stored. Paste your <code>warframe.com/api/user-data</code> JSON below — this page extracts only the account ID, display name, and loadout names in your browser and submits only that minimal proof. The raw JSON is never sent.</p>
+
+  <div class="card">
+    <label for="guildId">Discord server (guild) ID</label>
+    <input id="guildId" placeholder="e.g. 123456789012345678">
+    <label for="platform">Platform</label>
+    <select id="platform">
+      <option value="pc">PC</option>
+      <option value="psn">PlayStation</option>
+      <option value="xbox">Xbox</option>
+      <option value="switch">Nintendo Switch</option>
+      <option value="mobile">Mobile</option>
+    </select>
+    <label for="json">warframe.com/api/user-data JSON (pasted locally)</label>
+    <textarea id="json" placeholder='Paste JSON here. It stays in your browser until you click Submit proof.'></textarea>
+    <button id="extract" type="button">Extract minimal proof</button>
+    <button id="submit" type="button">Submit proof</button>
+    <p id="status" class="muted"></p>
+    <pre id="preview">No data extracted yet.</pre>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const previewEl = document.getElementById('preview');
+    let proof = null;
+
+    function setStatus(msg, cls) { statusEl.className = cls || 'muted'; statusEl.textContent = msg; }
+    function loadoutsFrom(obj) {
+      const names = [];
+      const push = (v) => { if (typeof v === 'string' && v.trim()) names.push(v.trim()); };
+      const walk = (v, depth) => {
+        if (depth > 5 || v == null) return;
+        if (Array.isArray(v)) { v.forEach(x => walk(x, depth + 1)); return; }
+        if (typeof v === 'object') {
+          for (const [k, val] of Object.entries(v)) {
+            if (/loadout/i.test(k) && typeof val === 'string') push(val);
+            if (/loadout/i.test(k) && val && typeof val === 'object') {
+              if (typeof val.name === 'string') push(val.name);
+              if (typeof val.Name === 'string') push(val.Name);
+            }
+            walk(val, depth + 1);
+          }
+        }
+      };
+      walk(obj, 0);
+      return [...new Set(names)].slice(0, 50);
+    }
+
+    function extract() {
+      const raw = document.getElementById('json').value;
+      if (!raw.trim()) throw new Error('Paste the user-data JSON first.');
+      const obj = JSON.parse(raw);
+      const accountId = obj?.Results?.[0]?.AccountId || obj?.accountId || obj?.userId || obj?.id || obj?.Results?.[0]?.accountId;
+      const displayName = obj?.Results?.[0]?.DisplayName || obj?.displayName || obj?.username || obj?.Results?.[0]?.displayName;
+      const loadoutNames = loadoutsFrom(obj);
+      if (!accountId) throw new Error('Could not find account ID in the pasted JSON.');
+      if (!displayName) throw new Error('Could not find display name in the pasted JSON.');
+      proof = {
+        guildId: document.getElementById('guildId').value.trim(),
+        platform: document.getElementById('platform').value,
+        accountId: String(accountId),
+        displayName: String(displayName),
+        loadoutNames
+      };
+      previewEl.textContent = JSON.stringify(proof, null, 2);
+      setStatus('Minimal proof extracted locally. Review it, then click Submit proof.', 'ok');
+      return proof;
+    }
+
+    document.getElementById('extract').addEventListener('click', () => {
+      try { extract(); } catch (e) { proof = null; previewEl.textContent = 'No data extracted yet.'; setStatus(e.message || String(e), 'err'); }
+    });
+
+    document.getElementById('submit').addEventListener('click', async () => {
+      try {
+        const p = proof || extract();
+        if (!p.guildId) throw new Error('Guild ID is required.');
+        setStatus('Submitting minimal proof...', 'muted');
+        const res = await fetch('/api/link/verify-loadout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(p)
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || ('Request failed (' + res.status + ')'));
+        setStatus('Verified: ' + (body.message || 'Warframe account linked.'), 'ok');
+      } catch (e) {
+        setStatus(e.message || String(e), 'err');
+      }
+    });
+  </script>
+</body>
+</html>

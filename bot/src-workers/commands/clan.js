@@ -1,7 +1,8 @@
 import { veylEmbed, errorEmbed } from "./embeds.js";
 import { command, sub, str, user, int, role } from "../options.js";
 import { subcommandOf, argsOf } from "../parse.js";
-import { createClanStore, platformLabel, isValidIgn, normalizePlatform, CLAN_PERMS } from "../clan.js";
+import { createClanStore, platformLabel, isValidIgn, normalizePlatform, CLAN_PERMS, PROGRESS_METRICS, PROGRESS_CATEGORIES } from "../clan.js";
+import { fetchPublicProfileSnapshot, normalizeWarframeAccountId } from "../warframe-profile.js";
 import { hasPermission as hasDiscordPerm, PERMS, loadActors } from "../moderation.js";
 import { grantRole, revokeRole } from "../roles.js";
 import { stamp } from "./utility.js";
@@ -89,6 +90,33 @@ const clanCommand = {
         int("limit", "Max applications to show (1-25).", { min: 1, max: 25 })
       ]),
       sub("member", "Show a clan member's Cephalon Veyl record.", [user("member", "Discord member to view.", true)]),
+      sub("progress", "Show server-side Warframe progress for a verified linked member.", [
+        user("member", "Discord member (defaults to you).", false)
+      ]),
+      sub("progress-goal", "Record or update a tracked goal for a verified linked member (officer).", [
+        user("member", "Discord member whose progress to update.", true),
+        str("item", "Goal/item name.", { required: true, minLength: 1, maxLength: 80 }),
+        str("category", "Category.", { maxLength: 32, choices: PROGRESS_CATEGORIES.map(v => ({ name: v, value: v })) }),
+        { type: 5, name: "mastered", description: "Mark this goal as mastered.", required: false }
+      ]),
+      sub("progress-stat", "Record a progress metric for a verified linked member (officer).", [
+        user("member", "Discord member whose progress to update.", true),
+        { type: 3, name: "metric", description: "Metric to record.", required: true, choices: Object.entries(PROGRESS_METRICS).map(([value, name]) => ({ name, value })) },
+        str("value", "Value (e.g. 18 or 123456).", { required: true, minLength: 1, maxLength: 40 })
+      ]),
+      sub("progress-clear", "Clear a recorded progress entry for a verified linked member (officer).", [
+        user("member", "Discord member whose progress to update.", true),
+        str("entry", "Goal name or stat metric key (mastery_rank/mastery_xp).", { required: true, minLength: 1, maxLength: 80 }),
+        str("kind", "Entry kind.", { maxLength: 8, choices: [{ name: "Goal", value: "goal" }, { name: "Stat", value: "stat" }] })
+      ]),
+      sub("sync-set", "Set a public Warframe account/player ID for read-only profile sync.", [
+        user("member", "Discord member (defaults to you).", false),
+        str("account_id", "Public Warframe account/player ID (no password).", { required: true, minLength: 3, maxLength: 128 }),
+        { type: 3, name: "platform", description: "Platform for the public profile endpoint.", required: false, choices: PLATFORM_CHOICES }
+      ]),
+      sub("sync", "Fetch public Warframe profile data for a verified linked member (read-only).", [
+        user("member", "Discord member (defaults to you).", false)
+      ]),
       sub("promote", "Set a member's clan rank (and sync mapped Discord role).", [
         user("member", "Discord member.", true),
         str("rank", "Rank key (see /clan rank-list).", { required: true, minLength: 1, maxLength: 32 }),
@@ -339,6 +367,168 @@ const clanCommand = {
       if (member.link_verified_at) fields.push({ name: "LINK VERIFIED", value: stamp(member.link_verified_at), inline: true });
       if (member.updated_at) fields.push({ name: "UPDATED", value: stamp(member.updated_at), inline: true });
       return { embeds: [veylEmbed({ title: "CLAN MEMBER", fields })] };
+    }
+
+    if (subName === "progress") {
+      const targetDiscordUserId = args.member ? String(args.member) : String(actorId);
+      const canManage = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (targetDiscordUserId !== String(actorId) && !canManage) {
+        return { embeds: [errorEmbed("You can view your own progress, but viewing another member's progress requires clan.manage_members permission.")] };
+      }
+      const progress = await store.getProgress(guildId, targetDiscordUserId, { limit: 25 });
+      if (!progress.ok) return { embeds: [errorEmbed(progress.message)] };
+      const statLines = Object.keys(PROGRESS_METRICS).map(key => {
+        const entry = progress.stats[key];
+        return `- ${PROGRESS_METRICS[key]}: **${entry?.value ?? "not recorded"}**`;
+      });
+      const goalLines = progress.goals.length
+        ? progress.goals.slice(0, 15).map(goal => `- ${goal.mastered ? "✅" : "⬜"} **${goal.label}**${goal.category ? ` (${goal.category})` : ""}`)
+        : ["- No goals recorded yet."];
+      return {
+        embeds: [veylEmbed({
+          title: "CLAN PROGRESS // SERVER RECORD",
+          description: "Server-side progress for a verified, officer-witnessed Warframe link. No Digital Extremes API or credentials are used.",
+          fields: [
+            { name: "DISCORD MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+            { name: "WARFRAME ACCOUNT", value: `**${progress.account.warframeIgn}** (${platformLabel(progress.account.platform)})`, inline: true },
+            { name: "GOALS", value: `${progress.summary.mastered}/${progress.summary.total} mastered (${progress.summary.percent}%)`, inline: true },
+            { name: "STATS", value: statLines.join("\n").slice(0, 1024), inline: false },
+            { name: "TRACKED GOALS", value: goalLines.join("\n").slice(0, 1024), inline: false }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "progress-goal") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to record clan progress.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const result = await store.setProgressGoal(guildId, actorId, targetDiscordUserId, {
+        name: String(args.item || ""),
+        category: String(args.category || "Other"),
+        mastered: Boolean(args.mastered)
+      });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "CLAN PROGRESS // GOAL SAVED",
+          description: "Goal recorded against the verified Warframe link.",
+          fields: [
+            { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+            { name: "GOAL", value: `**${result.entry.label}**`, inline: true },
+            { name: "CATEGORY", value: result.entry.category || "Other", inline: true },
+            { name: "STATUS", value: result.entry.mastered ? "Mastered" : "In progress", inline: true },
+            { name: "RECORDED BY", value: `<@${actorId}>`, inline: true }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "progress-stat") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to record clan progress.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const result = await store.setProgressStat(guildId, actorId, targetDiscordUserId, {
+        metric: String(args.metric || ""),
+        value: String(args.value || "")
+      });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "CLAN PROGRESS // STAT SAVED",
+          description: "Progress metric recorded against the verified Warframe link.",
+          fields: [
+            { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+            { name: "METRIC", value: result.entry.label, inline: true },
+            { name: "VALUE", value: String(result.entry.value), inline: true },
+            { name: "RECORDED BY", value: `<@${actorId}>`, inline: true }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "progress-clear") {
+      const allowed = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (!allowed) return { embeds: [errorEmbed("You do not have permission to record clan progress.")] };
+      const targetDiscordUserId = String(args.member || "");
+      const result = await store.clearProgressEntry(guildId, actorId, targetDiscordUserId, {
+        kind: String(args.kind || "goal"),
+        name: String(args.entry || "")
+      });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "CLAN PROGRESS // ENTRY CLEARED",
+          description: "Progress entry removed from the verified server record.",
+          fields: [
+            { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+            { name: "ENTRY", value: result.entry.label, inline: true },
+            { name: "KIND", value: result.entry.kind, inline: true },
+            { name: "RECORDED BY", value: `<@${actorId}>`, inline: true }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "sync-set") {
+      const targetDiscordUserId = args.member ? String(args.member) : String(actorId);
+      const canManage = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (targetDiscordUserId !== String(actorId) && !canManage) {
+        return { embeds: [errorEmbed("You can configure your own public profile sync, but configuring another member requires clan.manage_members permission.")] };
+      }
+      const accountId = String(args.account_id || "");
+      if (!normalizeWarframeAccountId(accountId)) {
+        return { embeds: [errorEmbed("That account/player ID is not valid. Use the public Warframe account ID only (no password, no email).")] };
+      }
+      const result = await store.setProfileSyncHandle(guildId, actorId, targetDiscordUserId, {
+        accountId,
+        platform: args.platform ? String(args.platform) : null
+      });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "WARFRAME PROFILE SYNC // HANDLE SAVED",
+          description: "Public profile sync handle saved. This uses a read-only public profile endpoint; no password/DE credentials are stored. Ownership verification still comes from the officer-witnessed in-game link.",
+          fields: [
+            { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+            { name: "PLATFORM", value: platformLabel(result.sync.platform), inline: true },
+            { name: "ACCOUNT ID", value: `\`${result.sync.warframeAccountId}\``, inline: false },
+            { name: "NEXT", value: "Run `/clan sync` to fetch the public profile snapshot now.", inline: false }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "sync") {
+      const targetDiscordUserId = args.member ? String(args.member) : String(actorId);
+      const canManage = await hasClanAuthority(interaction, store, guildId, actorId, CLAN_PERMS.MANAGE_MEMBERS);
+      if (targetDiscordUserId !== String(actorId) && !canManage) {
+        return { embeds: [errorEmbed("You can sync your own public profile, but syncing another member requires clan.manage_members permission.")] };
+      }
+      const sync = await store.getProfileSync(guildId, targetDiscordUserId);
+      if (!sync) return { embeds: [errorEmbed("No public profile sync handle is configured. Use `/clan sync-set` first (public account/player ID only).")] };
+      try {
+        const fetched = await fetchPublicProfileSnapshot({ platform: sync.platform, accountId: sync.warframeAccountId });
+        const recorded = await store.recordProfileSyncResult(guildId, actorId, targetDiscordUserId, { ok: true, snapshot: fetched.snapshot, source: fetched.source });
+        const s = recorded.sync;
+        return {
+          embeds: [veylEmbed({
+            title: "WARFRAME PROFILE SYNC // COMPLETE",
+            description: "Read-only public profile snapshot fetched. No DE password/credentials were used.",
+            fields: [
+              { name: "MEMBER", value: `<@${targetDiscordUserId}>`, inline: true },
+              { name: "PLATFORM", value: platformLabel(s.platform), inline: true },
+              { name: "PROFILE NAME", value: s.profileName || "Unavailable", inline: true },
+              { name: "MASTERY RANK", value: s.masteryRank != null ? String(s.masteryRank) : "Unavailable", inline: true },
+              { name: "LAST SYNC", value: s.lastSyncedAt ? stamp(s.lastSyncedAt) : "never", inline: true },
+              { name: "SOURCE", value: "Public Warframe profile endpoint (read-only)", inline: false }
+            ]
+          })]
+        };
+      } catch (e) {
+        await store.recordProfileSyncResult(guildId, actorId, targetDiscordUserId, { ok: false, error: e?.message || String(e) });
+        return { embeds: [errorEmbed(`Public profile sync failed: ${String(e?.message || e).slice(0, 300)}`)] };
+      }
     }
 
     if (subName === "promote" || subName === "demote") {

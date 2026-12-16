@@ -1,4 +1,14 @@
+import { normalizeWarframeAccountId } from "./warframe-profile.js";
+
 const PLATFORMS = Object.freeze(["pc", "psn", "xbox", "switch", "mobile"]);
+export const PROGRESS_METRICS = Object.freeze({
+  mastery_rank: "Mastery Rank",
+  mastery_xp: "Mastery XP"
+});
+export const PROGRESS_CATEGORIES = Object.freeze([
+  "Warframe", "Primary", "Secondary", "Melee", "Companion",
+  "Archwing", "Necramech", "Mod", "Quest", "Other"
+]);
 const CHALLENGE_TTL_MS = 15 * 60 * 1000;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
 
@@ -193,6 +203,315 @@ async function getLinkedAccount(guildId, discordUserId) {
     );
   }
 
+  function cleanProgressText(value, max = 80) {
+    return String(value ?? "").trim().normalize("NFC").replace(/\s+/g, " ").slice(0, max);
+  }
+
+  function normalizeProgressKey(value) {
+    return cleanProgressText(value).toLowerCase();
+  }
+
+  function rowToProgressEntry(row) {
+    if (!row) return null;
+    return {
+      guildId: row.guild_id,
+      discordUserId: row.discord_user_id,
+      kind: row.entry_kind,
+      key: row.entry_key,
+      label: row.label,
+      category: row.category ?? null,
+      value: row.value ?? null,
+      mastered: Boolean(row.mastered),
+      recordedByDiscordUserId: row.recorded_by_discord_user_id ?? null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  }
+
+  function rowToProfileSync(row) {
+    if (!row) return null;
+    let snapshot = {};
+    try { snapshot = row.snapshot_json ? JSON.parse(row.snapshot_json) : {}; } catch { snapshot = {}; }
+    return {
+      guildId: row.guild_id,
+      discordUserId: row.discord_user_id,
+      warframeAccountId: row.warframe_account_id,
+      platform: row.platform,
+      profileName: row.profile_name ?? null,
+      masteryRank: row.mastery_rank ?? null,
+      snapshot,
+      lastSyncedAt: row.last_synced_at ?? null,
+      lastSyncStatus: row.last_sync_status,
+      lastSyncError: row.last_sync_error ?? null,
+      updatedAt: row.updated_at
+    };
+  }
+
+  async function readProgressEntry(guildId, discordUserId, kind, key) {
+    return rowToProgressEntry(await first(
+      `SELECT * FROM clan_progress_entries
+       WHERE guild_id = ? AND discord_user_id = ? AND entry_kind = ? AND entry_key = ?`,
+      guildId, discordUserId, kind, key
+    ));
+  }
+
+  async function setProgressGoal(guildId, actorDiscordUserId, targetDiscordUserId, { name, category = "Other", mastered = false } = {}) {
+    const account = await getLinkedAccount(guildId, targetDiscordUserId);
+    if (!account) return { ok: false, error: "not_linked", message: "Progress can only be recorded for a member with an active officer-witnessed Warframe link." };
+    const label = cleanProgressText(name);
+    if (!label) return { ok: false, error: "invalid_name", message: "A progress item name is required." };
+    const cat = cleanProgressText(category, 32) || "Other";
+    const key = normalizeProgressKey(label);
+    const previous = await readProgressEntry(guildId, targetDiscordUserId, "goal", key);
+    const now = nowIso();
+    await run(
+      `INSERT INTO clan_progress_entries
+        (guild_id, discord_user_id, entry_kind, entry_key, label, category, value, mastered, recorded_by_discord_user_id, created_at, updated_at)
+       VALUES (?, ?, 'goal', ?, ?, ?, NULL, ?, ?, ?, ?)
+       ON CONFLICT(guild_id, discord_user_id, entry_kind, entry_key) DO UPDATE SET
+         label=excluded.label, category=excluded.category, value=NULL,
+         mastered=excluded.mastered, recorded_by_discord_user_id=excluded.recorded_by_discord_user_id,
+         updated_at=excluded.updated_at`,
+      guildId, targetDiscordUserId, key, label, cat, mastered ? 1 : 0, actorDiscordUserId, now, now
+    );
+    await audit(guildId, {
+      actorId: actorDiscordUserId,
+      targetId: targetDiscordUserId,
+      action: "progress.goal_set",
+      details: { entryKind: "goal", entryKey: key, label, category: cat, mastered: Boolean(mastered), previous }
+    });
+    return { ok: true, entry: await readProgressEntry(guildId, targetDiscordUserId, "goal", key), previous };
+  }
+
+  async function setProgressStat(guildId, actorDiscordUserId, targetDiscordUserId, { metric, value } = {}) {
+    const account = await getLinkedAccount(guildId, targetDiscordUserId);
+    if (!account) return { ok: false, error: "not_linked", message: "Progress can only be recorded for a member with an active officer-witnessed Warframe link." };
+    const metricKey = String(metric || "").trim().toLowerCase();
+    if (!Object.hasOwn(PROGRESS_METRICS, metricKey)) {
+      return { ok: false, error: "invalid_metric", message: "Metric must be mastery_rank or mastery_xp." };
+    }
+    const text = cleanProgressText(value, 40);
+    if (!text) return { ok: false, error: "invalid_value", message: "A metric value is required." };
+    const previous = await readProgressEntry(guildId, targetDiscordUserId, "stat", metricKey);
+    const now = nowIso();
+    await run(
+      `INSERT INTO clan_progress_entries
+        (guild_id, discord_user_id, entry_kind, entry_key, label, category, value, mastered, recorded_by_discord_user_id, created_at, updated_at)
+       VALUES (?, ?, 'stat', ?, ?, NULL, ?, 0, ?, ?, ?)
+       ON CONFLICT(guild_id, discord_user_id, entry_kind, entry_key) DO UPDATE SET
+         label=excluded.label, value=excluded.value, category=NULL, mastered=0,
+         recorded_by_discord_user_id=excluded.recorded_by_discord_user_id,
+         updated_at=excluded.updated_at`,
+      guildId, targetDiscordUserId, metricKey, PROGRESS_METRICS[metricKey], text, actorDiscordUserId, now, now
+    );
+    await audit(guildId, {
+      actorId: actorDiscordUserId,
+      targetId: targetDiscordUserId,
+      action: "progress.stat_set",
+      details: { entryKind: "stat", entryKey: metricKey, label: PROGRESS_METRICS[metricKey], value: text, previous }
+    });
+    return { ok: true, entry: await readProgressEntry(guildId, targetDiscordUserId, "stat", metricKey), previous };
+  }
+
+  async function clearProgressEntry(guildId, actorDiscordUserId, targetDiscordUserId, { kind = "goal", name } = {}) {
+    const account = await getLinkedAccount(guildId, targetDiscordUserId);
+    if (!account) return { ok: false, error: "not_linked", message: "Progress can only be cleared for a member with an active officer-witnessed Warframe link." };
+    const entryKind = String(kind).toLowerCase() === "stat" ? "stat" : "goal";
+    const key = normalizeProgressKey(name);
+    if (!key) return { ok: false, error: "invalid_name", message: "A progress item or metric is required." };
+    const entry = await readProgressEntry(guildId, targetDiscordUserId, entryKind, key);
+    if (!entry) return { ok: false, error: "not_found", message: "That progress entry was not found." };
+    await run(
+      `DELETE FROM clan_progress_entries
+       WHERE guild_id = ? AND discord_user_id = ? AND entry_kind = ? AND entry_key = ?`,
+      guildId, targetDiscordUserId, entryKind, key
+    );
+    await audit(guildId, {
+      actorId: actorDiscordUserId,
+      targetId: targetDiscordUserId,
+      action: "progress.entry_cleared",
+      details: { entryKind, entryKey: key, label: entry.label, value: entry.value, mastered: entry.mastered }
+    });
+    return { ok: true, entry };
+  }
+
+  async function getProfileSync(guildId, discordUserId) {
+    const row = await first(`SELECT * FROM clan_profile_sync WHERE guild_id = ? AND discord_user_id = ?`, guildId, discordUserId);
+    return rowToProfileSync(row);
+  }
+
+  async function setProfileSyncHandle(guildId, actorDiscordUserId, targetDiscordUserId, { accountId, platform } = {}) {
+    const account = await getLinkedAccount(guildId, targetDiscordUserId);
+    if (!account) return { ok: false, error: "not_linked", message: "Public profile sync can only be configured for a member with an active officer-witnessed Warframe link." };
+    const id = normalizeWarframeAccountId(accountId);
+    if (!id) return { ok: false, error: "invalid_account_id", message: "A valid public Warframe account/player ID is required." };
+    const plat = normalizePlatform(platform) || account.platform;
+    const now = nowIso();
+    await run(
+      `INSERT INTO clan_profile_sync (guild_id, discord_user_id, warframe_account_id, platform, profile_name, mastery_rank, snapshot_json, last_synced_at, last_sync_status, last_sync_error, updated_at)
+       VALUES (?, ?, ?, ?, NULL, NULL, '{}', NULL, 'never', NULL, ?)
+       ON CONFLICT(guild_id, discord_user_id) DO UPDATE SET
+         warframe_account_id=excluded.warframe_account_id, platform=excluded.platform,
+         last_sync_status=CASE WHEN clan_profile_sync.warframe_account_id = excluded.warframe_account_id AND clan_profile_sync.platform = excluded.platform THEN clan_profile_sync.last_sync_status ELSE 'never' END,
+         updated_at=excluded.updated_at`,
+      guildId, targetDiscordUserId, id, plat, now
+    );
+    await audit(guildId, {
+      actorId: actorDiscordUserId,
+      targetId: targetDiscordUserId,
+      action: "profile_sync.handle_set",
+      details: { platform: plat, warframeAccountId: id }
+    });
+    return { ok: true, sync: await getProfileSync(guildId, targetDiscordUserId) };
+  }
+
+  async function recordProfileSyncResult(guildId, actorDiscordUserId, targetDiscordUserId, { ok, snapshot = null, error = null, source = null } = {}) {
+    const existing = await getProfileSync(guildId, targetDiscordUserId);
+    if (!existing) return { ok: false, error: "no_handle", message: "No public profile sync handle is configured for this member." };
+    const now = nowIso();
+    if (ok) {
+      const safe = {
+        displayName: snapshot?.displayName ?? null,
+        masteryRank: Number.isFinite(Number(snapshot?.masteryRank)) ? Number(snapshot.masteryRank) : null,
+        clanName: snapshot?.clanName ?? null,
+        source: source ?? null
+      };
+      await run(
+        `UPDATE clan_profile_sync
+         SET profile_name=?, mastery_rank=?, snapshot_json=?, last_synced_at=?, last_sync_status='ok', last_sync_error=NULL, updated_at=?
+         WHERE guild_id=? AND discord_user_id=?`,
+        safe.displayName, safe.masteryRank, JSON.stringify(safe), now, now, guildId, targetDiscordUserId
+      );
+      await audit(guildId, {
+        actorId: actorDiscordUserId,
+        targetId: targetDiscordUserId,
+        action: "profile_sync.synced",
+        details: { platform: existing.platform, profileName: safe.displayName, masteryRank: safe.masteryRank, source }
+      });
+    } else {
+      const msg = String(error || "Sync failed").slice(0, 200);
+      await run(
+        `UPDATE clan_profile_sync SET last_sync_status='error', last_sync_error=?, updated_at=? WHERE guild_id=? AND discord_user_id=?`,
+        msg, now, guildId, targetDiscordUserId
+      );
+      await audit(guildId, {
+        actorId: actorDiscordUserId,
+        targetId: targetDiscordUserId,
+        action: "profile_sync.failed",
+        details: { platform: existing.platform, error: msg }
+      });
+    }
+    return { ok: true, sync: await getProfileSync(guildId, targetDiscordUserId) };
+  }
+
+  async function getPendingLoadoutVerification(guildId, discordUserId) {
+    return await first(
+      `SELECT * FROM clan_loadout_verifications WHERE guild_id = ? AND discord_user_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`,
+      guildId, discordUserId
+    );
+  }
+
+  async function createLoadoutVerification(guildId, discordUserId, { platform }) {
+    const plat = normalizePlatform(platform);
+    if (!plat) return { ok: false, error: "invalid_platform", message: "Platform is required." };
+    await ensureMember(guildId, discordUserId);
+    const existingLinked = await getLinkedAccount(guildId, discordUserId);
+    if (existingLinked) return { ok: false, error: "already_linked", message: `This Discord account is already linked to **${existingLinked.warframe_ign}** (${platformLabel(existingLinked.platform)}).` };
+    const now = nowIso();
+    await run(`UPDATE clan_loadout_verifications SET status='expired' WHERE guild_id=? AND discord_user_id=? AND status='pending' AND expires_at <= ?`, guildId, discordUserId, now);
+    const pending = await getPendingLoadoutVerification(guildId, discordUserId);
+    if (pending) return { ok: false, error: "pending_exists", message: "A loadout verification code is already pending. Cancel it or wait for expiry." };
+    const code = generateChallengeCode();
+    const expiresAt = expiryIso();
+    await run(
+      `INSERT INTO clan_loadout_verifications (guild_id, discord_user_id, warframe_account_id, platform, code, status, expires_at, created_at)
+       VALUES (?, ?, '', ?, ?, 'pending', ?, ?)`,
+      guildId, discordUserId, plat, code, expiresAt, now
+    );
+    await audit(guildId, { actorId: discordUserId, targetId: discordUserId, action: "link.loadout_code_created", details: { platform: plat, expiresAt } });
+    return { ok: true, code, expiresAt, platform: plat };
+  }
+
+  async function verifyLoadoutCode(guildId, discordUserId, { accountId, platform, displayName, loadoutNames }) {
+    const id = normalizeWarframeAccountId(accountId);
+    const plat = normalizePlatform(platform);
+    const names = Array.isArray(loadoutNames) ? loadoutNames.map(n => cleanIgn(n)).filter(Boolean).slice(0, 50) : [];
+    const name = cleanIgn(displayName);
+    if (!id) return { ok: false, error: "invalid_account_id", message: "A valid public Warframe account ID is required." };
+    if (!plat) return { ok: false, error: "invalid_platform", message: "Platform is required." };
+    if (!name || !isValidIgn(name)) return { ok: false, error: "invalid_name", message: "A valid Warframe display name is required." };
+    await ensureMember(guildId, discordUserId);
+    const existingLinked = await getLinkedAccount(guildId, discordUserId);
+    if (existingLinked) return { ok: false, error: "already_linked", message: "This Discord account is already linked." };
+    const ignOwner = await getLinkedAccountByIgn(guildId, normalizeIgn(name));
+    if (ignOwner) return { ok: false, error: "ign_taken", message: "That Warframe display name is already linked to a different Discord account in this server." };
+    const now = nowIso();
+    await run(`UPDATE clan_loadout_verifications SET status='expired' WHERE guild_id=? AND discord_user_id=? AND status='pending' AND expires_at <= ?`, guildId, discordUserId, now);
+    const pending = await getPendingLoadoutVerification(guildId, discordUserId);
+    if (!pending) return { ok: false, error: "no_pending", message: "No pending loadout verification code was found. Generate one first." };
+    if (pending.platform !== plat) return { ok: false, error: "platform_mismatch", message: `Platform must match the pending code (${platformLabel(pending.platform)}).` };
+    const code = String(pending.code || "").toUpperCase();
+    const matched = names.find(n => String(n).toUpperCase().includes(code));
+    if (!matched) return { ok: false, error: "code_not_found", message: "The verification code was not found in the submitted loadout names. Put the code in a loadout name, then re-export/submit." };
+    const statements = [
+      stmtFor(`UPDATE clan_loadout_verifications SET status='verified', verified_at=?, warframe_account_id=?, verified_profile_name=?, verified_loadout_name=? WHERE id=? AND guild_id=? AND status='pending'`, [now, id, name, matched, pending.id, guildId]),
+      stmtFor(
+        `INSERT INTO warframe_accounts (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, platform, status, verified_by_discord_user_id, verified_at, verification_method, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'linked', NULL, ?, 'loadout_name_code', ?, ?)`,
+        [guildId, discordUserId, name, normalizeIgn(name), plat, now, now, now]
+      ),
+      stmtFor(
+        `INSERT INTO clan_members (guild_id, discord_user_id, status, verified_at, updated_at)
+         VALUES (?, ?, 'verified', ?, ?)
+         ON CONFLICT(guild_id, discord_user_id) DO UPDATE SET status='verified', verified_at=COALESCE(clan_members.verified_at, excluded.verified_at), removed_at=NULL, updated_at=excluded.updated_at`,
+        [guildId, discordUserId, now, now]
+      ),
+      stmtFor(
+        `INSERT INTO clan_profile_sync (guild_id, discord_user_id, warframe_account_id, platform, profile_name, mastery_rank, snapshot_json, last_synced_at, last_sync_status, last_sync_error, updated_at)
+         VALUES (?, ?, ?, ?, ?, NULL, '{}', NULL, 'never', NULL, ?)
+         ON CONFLICT(guild_id, discord_user_id) DO UPDATE SET warframe_account_id=excluded.warframe_account_id, platform=excluded.platform, profile_name=COALESCE(excluded.profile_name, clan_profile_sync.profile_name), updated_at=excluded.updated_at`,
+        [guildId, discordUserId, id, plat, name, now]
+      ),
+      stmtFor(
+        `INSERT INTO clan_audit_log (guild_id, actor_discord_user_id, target_discord_user_id, action, details_json)
+         VALUES (?, ?, ?, 'link.verified_loadout_code', ?)`,
+        [guildId, discordUserId, discordUserId, JSON.stringify({ warframeAccountId: id, warframeIgn: name, platform: plat, method: "loadout_name_code", loadoutName: matched })]
+      )
+    ];
+    const results = await batch(statements);
+    const changes = results?.[0]?.meta?.changes ?? results?.[0]?.changes;
+    if (changes === 0) return { ok: false, error: "race_lost", message: "Verification could not be completed (code may have changed)." };
+    return { ok: true, linked: { discordUserId, warframeIgn: name, platform: plat, warframeAccountId: id, method: "loadout_name_code", verifiedAt: now } };
+  }
+
+  async function getProgress(guildId, discordUserId, { limit = 25 } = {}) {
+    const account = await getLinkedAccount(guildId, discordUserId);
+    if (!account) return { ok: false, error: "not_linked", message: "No active officer-witnessed Warframe link is available for this member." };
+    const lim = Math.max(1, Math.min(100, Number(limit) || 25));
+    const rows = await all(
+      `SELECT * FROM clan_progress_entries
+       WHERE guild_id = ? AND discord_user_id = ?
+       ORDER BY CASE WHEN entry_kind = 'stat' THEN 0 ELSE 1 END, label ASC
+       LIMIT ?`,
+      guildId, discordUserId, lim
+    );
+    const stats = {};
+    const goals = [];
+    for (const row of rows) {
+      const entry = rowToProgressEntry(row);
+      if (entry.kind === "stat") stats[entry.key] = entry;
+      else goals.push(entry);
+    }
+    const mastered = goals.filter(goal => goal.mastered).length;
+    return {
+      ok: true,
+      account: rowToLinkedAccount(account),
+      stats,
+      goals,
+      summary: { total: goals.length, mastered, percent: goals.length ? Math.round(mastered / goals.length * 100) : 0 }
+    };
+  }
+
   async function getLinkedAccountByIgn(guildId, normalizedIgn) {
     return await first(
       `SELECT * FROM warframe_accounts
@@ -384,6 +703,17 @@ async function getLinkedAccount(guildId, discordUserId) {
     async getLinkedIdentity(guildId, discordUserId) {
       return rowToLinkedAccount(await getLinkedAccount(guildId, discordUserId));
     },
+
+    async getProgress(guildId, discordUserId, opts) { return getProgress(guildId, discordUserId, opts); },
+    async setProgressGoal(guildId, actorDiscordUserId, targetDiscordUserId, input) { return setProgressGoal(guildId, actorDiscordUserId, targetDiscordUserId, input); },
+    async setProgressStat(guildId, actorDiscordUserId, targetDiscordUserId, input) { return setProgressStat(guildId, actorDiscordUserId, targetDiscordUserId, input); },
+    async clearProgressEntry(guildId, actorDiscordUserId, targetDiscordUserId, input) { return clearProgressEntry(guildId, actorDiscordUserId, targetDiscordUserId, input); },
+    async getProfileSync(guildId, discordUserId) { return getProfileSync(guildId, discordUserId); },
+    async setProfileSyncHandle(guildId, actorDiscordUserId, targetDiscordUserId, input) { return setProfileSyncHandle(guildId, actorDiscordUserId, targetDiscordUserId, input); },
+    async recordProfileSyncResult(guildId, actorDiscordUserId, targetDiscordUserId, input) { return recordProfileSyncResult(guildId, actorDiscordUserId, targetDiscordUserId, input); },
+    async createLoadoutVerification(guildId, discordUserId, input) { return createLoadoutVerification(guildId, discordUserId, input); },
+    async getPendingLoadoutVerification(guildId, discordUserId) { return getPendingLoadoutVerification(guildId, discordUserId); },
+    async verifyLoadoutCode(guildId, discordUserId, input) { return verifyLoadoutCode(guildId, discordUserId, input); },
 
     async listLinkedAccounts(guildId, { status = "linked", limit = 10 } = {}) {
       const allowed = new Set(["linked", "unlinked", "rejected", "pending", "all"]);

@@ -25,6 +25,9 @@ const linkCommand = {
         { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES }
       ]),
       sub("status", "Show your current Warframe link/verification status."),
+      sub("code", "Generate a loadout-name verification code (main method).", [
+        { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES }
+      ]),
       sub("cancel", "Cancel your pending link challenge."),
       sub("unlink", "Remove your verified Warframe link (requires re-verification to restore).", [
         str("reason", "Optional reason for unlinking.", { maxLength: 200 })
@@ -86,11 +89,39 @@ const linkCommand = {
       return {
         embeds: [veylEmbed({
           title: "WARFRAME LINK // UNLINKED",
-          description: "Your Discord account is no longer linked to a Warframe account in this server. Clan access returns to pending until you complete a new officer-witnessed challenge.",
+          description: "Your Discord account is no longer linked to a Warframe account in this server. Clan access returns to pending until you verify again.",
           fields: [
             { name: "PREVIOUS ACCOUNT", value: `**${result.account.warframeIgn}** (${platformLabel(result.account.platform)})`, inline: true },
             { name: "REASON", value: result.account.unlinkReason || "none", inline: false },
-            { name: "RESTORE ACCESS", value: "Run `/link start` and ask an authorised officer to witness the new in-game challenge.", inline: false }
+            { name: "RESTORE ACCESS", value: "Run `/link code` (main method) or `/link start` (officer-witnessed fallback).", inline: false }
+          ]
+        })]
+      };
+    }
+
+    if (subName === "code") {
+      const platform = args.platform ? String(args.platform) : null;
+      const result = await store.createLoadoutVerification(guildId, userId, { platform });
+      if (!result.ok) return { embeds: [errorEmbed(result.message)] };
+      return {
+        embeds: [veylEmbed({
+          title: "WARFRAME LINK // LOADOUT CODE (MAIN METHOD)",
+          description: [
+            "This verifies ownership without a password. **Do not share your Warframe password or full account JSON.**",
+            "",
+            "1. Sign in to warframe.com in your browser.",
+            "2. Open `https://www.warframe.com/api/user-data` and copy the JSON.",
+            "3. Put this code into any Warframe **loadout name** (in-game), then save.",
+            `4. On the Cephalon Veyl site, open the Link Verify page and paste the JSON — your browser extracts only the account ID + loadout names and submits the minimal proof.`,
+            "",
+            `**Code:** \`${result.code}\``,
+            `**Expires:** <t:${Math.floor(new Date(result.expiresAt).getTime() / 1000)}:R>`,
+            "",
+            "Officer-witnessed fallback remains available via `/link start`."
+          ].join("\n"),
+          fields: [
+            { name: "PLATFORM", value: platformLabel(result.platform), inline: true },
+            { name: "WHAT IS SENT", value: "Only account ID, display name, platform, and matching loadout name. Never password, never full JSON.", inline: false }
           ]
         })]
       };

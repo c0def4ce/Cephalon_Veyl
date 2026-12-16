@@ -21,6 +21,10 @@ test("clan command has pending subcommand", async () => {
   assert.ok(names.includes("apply") || JSON.stringify(clan).includes("apply"), "clan should expose apply");
   assert.ok(names.includes("applications") || JSON.stringify(clan).includes("applications"), "clan should expose applications");
   assert.ok(names.includes("links") || JSON.stringify(clan).includes("links"), "clan should expose links");
+  assert.ok(names.includes("progress") || JSON.stringify(clan).includes("progress"), "clan should expose progress");
+  assert.ok(names.includes("progress-goal") || JSON.stringify(clan).includes("progress-goal"), "clan should expose progress-goal");
+  assert.ok(names.includes("progress-stat") || JSON.stringify(clan).includes("progress-stat"), "clan should expose progress-stat");
+  assert.ok(names.includes("progress-clear") || JSON.stringify(clan).includes("progress-clear"), "clan should expose progress-clear");
 });
 
 test("link command has unlink subcommand", async () => {
@@ -29,4 +33,5 @@ test("link command has unlink subcommand", async () => {
   assert.ok(link, "link command should exist");
   const names = (link.options || []).map(o => o.name);
   assert.ok(names.includes("unlink") || JSON.stringify(link).includes("unlink"), "link should expose unlink");
+  assert.ok(names.includes("code") || JSON.stringify(link).includes("code"), "link should expose code");
 });
