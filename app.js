@@ -893,7 +893,7 @@ function renderWarframeAccountPanel() {
     return `<section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT LINK</div><h3 class="panel-title">Warframe account</h3><p class="muted-note">Sign in with Discord to view your verified Warframe link and server-side progression.</p><div class="module-actions">${signIn}</div><p class="muted-note">No Warframe password is asked for or stored. Ownership verification is completed in Discord with an officer-witnessed in-game challenge.</p></section>`;
   }
 
-  const guildOptions = s.guilds.map(g => `<option value="${escapeHtml(g.id)}"${g.id === s.guildId ? " selected" : ""}>${escapeHtml(g.name || g.id)}</option>`).join("");
+  const guildOptions = s.guilds.map(g => `<option value="${escapeHtml(g.id)}"${g.id === s.guildId ? " selected" : ""}>${escapeHtml(g.name || g.id)} (${escapeHtml(g.id)})</option>`).join("");
   const guildPicker = s.guilds.length ? `<label class="select-field wide-field"><span>SERVER</span><select data-warframe-guild>${guildOptions}</select></label>` : `<p class="muted-note">No servers found for this Discord account.</p>`;
   const err = s.error ? `<p class="muted-note" style="color:#f0b4a8">Error: ${escapeHtml(s.error)}</p>` : "";
   const d = s.data;
