@@ -123,10 +123,10 @@ No remote resources were created/modified and no deploy was performed.
 ### Tests
 - `bot/test/clan-linked-identities.test.js` (5 tests) covers linked-identity roster, self-unlink audit/downgrade, suspended-member preservation, `/link unlink` behavior, and `/clan links` officer output.
 - `bot/test/worker-command-registration.test.js` now checks `link unlink` and `clan links`.
-- Full suite: 118 pass / 0 fail (including the themed Discord widget and bounded item-icon checks).
+- Full suite: 118 pass / 0 fail at Stage 6a.
 
 ### Next sub-stage (Stage 6b)
 Add server-side manual progress snapshots in D1, keyed by guild + Discord user, using the verified link as the identity anchor. Progress will remain manually entered or officer-confirmed; no DE API synchronization.
 
 ## Current progress note
-Website theme is correct (red/gold/black), and the personal clan Discord invite has been replaced with the bot-install link. A themed Discord server widget plus a separate add-to-server button was added to the landing page at the user's explicit request, and item icons now use bounded 30px/34px dimensions instead of rendering at their native 256px/512px size. Stage 4 interactions, Stage 5 applications, and Stage 6a verified-linking foundation are implemented locally. Stage 6a and the widget still need command registration/deployment before live use. Earlier Stage 4/5 work and the invite replacement were committed, pushed, and deployed.
+Website theme is correct (red/gold/black), and the personal clan Discord invite has been replaced with the bot-install link. The Discord widget section was removed from the landing page at the user's request; the bot-install link remains. Item icons now use bounded 30px/34px dimensions instead of rendering at their native 256px/512px size. Stage 4 interactions, Stage 5 applications, and Stage 6a verified-linking foundation are deployed. Stage 6b groundwork (progress migration + store helpers/tests) is in progress locally and not deployed.

@@ -58,17 +58,3 @@ test("item icons have bounded dimensions and contain their artwork", () => {
   assert.match(css, /\.item-image\s*\{[^}]*width:\s*30px[^}]*height:\s*30px[^}]*object-fit:\s*contain/s);
   assert.match(css, /\.goal-row\s+\.item-image\s*\{[^}]*width:\s*34px[^}]*height:\s*34px/s);
 });
-
-test("Discord widget is framed in the Veyl theme with an install action", () => {
-  const html = read("index.html");
-  const css = read("styles.css");
-  assert.match(html, /src="https:\/\/discord\.com\/widget\?id=1580170561798283457&amp;theme=dark"/);
-  assert.match(html, /title="Cephalon Veyl Discord server widget"/);
-  assert.match(html, /class="discord-widget-frame"/);
-  assert.match(css, /\.discord-widget-frame/);
-  assert.match(css, /var\(--gold/);
-  assert.match(css, /var\(--red-glow/);
-  const widgetAt = html.indexOf('class="discord-widget-frame"');
-  const installAt = html.indexOf("ADD CEPHALON VEYL TO YOUR SERVER", widgetAt);
-  assert.ok(widgetAt >= 0 && installAt > widgetAt, "install button should follow the widget");
-});

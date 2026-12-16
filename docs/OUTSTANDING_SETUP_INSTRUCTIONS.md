@@ -1,6 +1,6 @@
 # Outstanding setup instructions
 
-**Status:** D1 database provisioned and remote migrations applied. Worker deployed to both `cephalon-veyl` and `ordis-bot`; the personal clan Discord invite was replaced with the bot-install link and verified live; a themed server widget plus a separate add-to-server button is staged locally. Discord commands were registered globally with a valid local token: 35 top-level commands including `link` and `clan`. Stage 6a adds `link unlink` and `clan links`, which must be re-registered with a rotated token before live use. Commits, pushes, and deploys have been performed only where explicitly approved. The token was pasted into chat during setup and must be treated as exposed; rotate it in the Discord Developer Portal and update `.env` / the Worker secret.
+**Status:** D1 database provisioned and remote migrations applied. Worker deployed to both `cephalon-veyl` and `ordis-bot`; the personal clan Discord invite was replaced with the bot-install link and verified live. The Discord widget section was removed from the landing page at the user's request. Discord commands were registered globally with a valid local token: 35 top-level commands including `link` and `clan`. Stage 6a added `link unlink` and `clan links`; Stage 6b progress commands are in progress locally and not deployed. Commits, pushes, and deploys have been performed only where explicitly approved. The token was pasted into chat during setup and must be treated as exposed; rotate it in the Discord Developer Portal and update `.env` / the Worker secret.
 
 The following steps have **already been performed** in this session:
 
@@ -22,7 +22,7 @@ node --check bot/src-workers/index.js
 node --check bot/src-workers/dashboard.js
 ```
 
-Expected: `npm --prefix bot test` reports 118 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 7 pass / 0 fail, and syntax checks emit no output.
+Expected: `npm --prefix bot test` reports 118 pass / 0 fail, `node --test bot/test/site-design.test.js` reports 6 pass / 0 fail, and syntax checks emit no output.
 
 ## 2. Provision D1 ✅ (complete)
 
