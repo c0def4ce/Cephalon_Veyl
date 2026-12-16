@@ -467,6 +467,34 @@ export async function handleDashboard(request, env) {
 
   if (path === "/api/dashboard/session" && request.method === "GET") return apiSession(request, env);
 
+  if (path === "/api/me/warframe" && request.method === "GET") {
+    const session = await currentSession(request, env);
+    if (!session) return json({ error: "Not signed in" }, 401);
+    const guildId = String(url.searchParams.get("guildId") || "").trim();
+    if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guildId is required." }, 400);
+    // Self-only: allow if the signed-in user is in this guild (from session) or is owner; dashboard session already contains guilds.
+    const inGuild = (session.guilds || []).some(g => g.id === guildId);
+    if (!inGuild) return json({ error: "You are not in that server." }, 403);
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503);
+    const { createClanStore } = await import("./clan.js");
+    const store = createClanStore(env.CLAN_DB);
+    const [linked, progress, sync, member] = await Promise.all([
+      store.getLinkedIdentity(guildId, session.user.id),
+      store.getProgress(guildId, session.user.id, { limit: 50 }),
+      store.getProfileSync(guildId, session.user.id),
+      store.getMember ? store.getMember(guildId, session.user.id) : Promise.resolve(null)
+    ]);
+    return json({
+      ok: true,
+      guildId,
+      user: session.user,
+      linked: linked || null,
+      progress: progress?.ok ? { goals: progress.goals, stats: progress.stats } : { goals: [], stats: [], error: progress?.error || null },
+      sync: sync || null,
+      member: member || null
+    });
+  }
+
   if (path === "/api/link/profile-lookup" && request.method === "GET") {
     const session = await currentSession(request, env);
     if (!session) return json({ error: "Sign in to the dashboard first." }, 401);

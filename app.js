@@ -156,6 +156,17 @@ let worldStateLive = false;
 let worldStateStale = false;
 let worldStateRefreshing = false;
 
+let warframeLinkState = {
+  loading: false,
+  loaded: false,
+  signedIn: false,
+  user: null,
+  guilds: [],
+  guildId: "",
+  data: null,
+  error: ""
+};
+
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem(LEGACY_STORE_KEY) || "null") || {};
@@ -814,13 +825,132 @@ function listModule(toolbar, note = "LIVE DATA FROM ITS LISTED SOURCE") {
   return `<section class="module-toolbar">${toolbar}</section><section class="panel module-panel"><div data-results></div><div class="panel-footnote"><span class="pulse-dot"></span> ${note}</div></section>`;
 }
 
+function timeSince(iso) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return null;
+  const ms = Math.max(0, Date.now() - t);
+  const days = Math.floor(ms / 86400000);
+  if (days < 1) return "today";
+  if (days === 1) return "1 day";
+  if (days < 30) return `${days} days`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? "" : "s"}`;
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  return rem ? `${years}y ${rem}m` : `${years} year${years === 1 ? "" : "s"}`;
+}
+
+async function fetchWarframeLinkState(forceGuildId) {
+  if (warframeLinkState.loading) return;
+  warframeLinkState.loading = true;
+  warframeLinkState.error = "";
+  if (forceGuildId) warframeLinkState.guildId = forceGuildId;
+  try {
+    const sessionRes = await fetch("/api/dashboard/session", { credentials: "include" });
+    const session = await sessionRes.json().catch(() => ({}));
+    if (!sessionRes.ok || !session.user) {
+      warframeLinkState = { ...warframeLinkState, loading: false, loaded: true, signedIn: false, user: null, guilds: [], data: null, error: "" };
+      return;
+    }
+    const guilds = Array.isArray(session.guilds) ? session.guilds : [];
+    let guildId = warframeLinkState.guildId || (guilds[0]?.id || "");
+    if (guildId && !guilds.some(g => g.id === guildId)) guildId = guilds[0]?.id || "";
+    warframeLinkState.user = session.user;
+    warframeLinkState.guilds = guilds;
+    warframeLinkState.guildId = guildId;
+    warframeLinkState.signedIn = true;
+    if (!guildId) {
+      warframeLinkState.data = null;
+      warframeLinkState.loaded = true;
+      warframeLinkState.loading = false;
+      return;
+    }
+    const res = await fetch("/api/me/warframe?guildId=" + encodeURIComponent(guildId), { credentials: "include" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not load account link status.");
+    warframeLinkState.data = data;
+    warframeLinkState.loaded = true;
+  } catch (e) {
+    warframeLinkState.error = e?.message || String(e);
+    warframeLinkState.loaded = true;
+  } finally {
+    warframeLinkState.loading = false;
+  }
+}
+
+function renderWarframeAccountPanel() {
+  const s = warframeLinkState;
+  const signIn = `<a class="external-link" href="/auth/login?next=${encodeURIComponent(location.pathname + location.search)}" target="_blank" rel="noopener noreferrer">SIGN IN WITH DISCORD &rarr;</a>`;
+  const refreshBtn = `<button class="secondary-button" type="button" data-action="refresh-warframe-link"${s.loading ? " disabled" : ""}>${s.loading ? "LOADING..." : "REFRESH LINK STATUS"}</button>`;
+  if (!s.loaded && !s.loading) {
+    // lazy load on first render
+    fetchWarframeLinkState().then(() => { if (currentView === "Progress Tracker" || currentView === "Settings") setView(currentView); });
+  }
+  if (s.loading && !s.loaded) {
+    return `<section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT LINK</div><h3 class="panel-title">Warframe account</h3><p class="muted-note">Checking Discord sign-in and link status...</p></section>`;
+  }
+  if (!s.signedIn) {
+    return `<section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT LINK</div><h3 class="panel-title">Warframe account</h3><p class="muted-note">Sign in with Discord to view your verified Warframe link and server-side progression.</p><div class="module-actions">${signIn}</div><p class="muted-note">No Warframe password is asked for or stored. Ownership verification is completed in Discord with an officer-witnessed in-game challenge.</p></section>`;
+  }
+
+  const guildOptions = s.guilds.map(g => `<option value="${escapeHtml(g.id)}"${g.id === s.guildId ? " selected" : ""}>${escapeHtml(g.name || g.id)}</option>`).join("");
+  const guildPicker = s.guilds.length ? `<label class="select-field wide-field"><span>SERVER</span><select data-warframe-guild>${guildOptions}</select></label>` : `<p class="muted-note">No servers found for this Discord account.</p>`;
+  const err = s.error ? `<p class="muted-note" style="color:#f0b4a8">Error: ${escapeHtml(s.error)}</p>` : "";
+  const d = s.data;
+  const linked = d?.linked;
+  const member = d?.member;
+  const sync = d?.sync;
+  const progress = d?.progress || { goals: [], stats: [] };
+
+  let body = "";
+  if (!linked) {
+    body = `<div class="account-pending"><span class="pending-mark">?</span><div><strong>No verified Warframe link found</strong><p>Use <code>/link start &lt;ign&gt; &lt;platform&gt; [account_id]</code> in Discord to start verification. An officer confirms after seeing your in-game challenge code.</p></div></div>`;
+  } else {
+    const verifiedAgo = linked.verifiedAt ? timeSince(linked.verifiedAt) : null;
+    const joinedAgo = member?.joinedAt ? timeSince(member.joinedAt) : null;
+    const profileName = sync?.profileName || linked.warframeIgn;
+    const mr = sync?.masteryRank ?? null;
+    const clanName = sync?.clanName ?? null;
+    body = `
+      <div class="progress-meter" style="margin-bottom:10px"><div><strong>${escapeHtml(linked.warframeIgn)}</strong><span>${escapeHtml(platformLabelClient(linked.platform))}${linked.warframeAccountId ? " - ID " + escapeHtml(String(linked.warframeAccountId).slice(0, 8)) : ""}</span></div><small>Verified ${verifiedAgo ? escapeHtml(verifiedAgo) + " ago" : "unknown"}${linked.verifiedAt ? " (" + escapeHtml(new Date(linked.verifiedAt).toLocaleDateString()) + ")" : ""}</small></div>
+      <div class="goal-list" style="margin-top:8px">
+        <article class="goal-row"><span class="goal-toggle"><span>●</span><div><strong>Warframe profile</strong><small>${escapeHtml(profileName || "Unknown")}${mr != null ? ` • MR ${escapeHtml(String(mr))}` : ""}${clanName ? ` • Clan: ${escapeHtml(clanName)}` : ""}</small></div></span></article>
+        <article class="goal-row"><span class="goal-toggle"><span>●</span><div><strong>Clan membership</strong><small>${member?.joinedAt ? `Joined ${escapeHtml(new Date(member.joinedAt).toLocaleDateString())} (${escapeHtml(joinedAgo || "unknown")} ago)` : "No clan member record found for this server."}</small></div></span></article>
+        <article class="goal-row"><span class="goal-toggle"><span>●</span><div><strong>Verification</strong><small>${escapeHtml(linked.verificationMethod || "officer-witnessed")} • Status: ${escapeHtml(linked.status || "linked")}</small></div></span></article>
+      </div>`;
+  }
+
+  const serverGoals = (progress.goals || []).slice(0, 10);
+  const serverStats = (progress.stats || []).slice(0, 10);
+  const serverProgress = (linked) ? `
+    <div style="margin-top:12px"><div class="eyebrow">SERVER PROGRESSION (D1)</div>
+      ${serverStats.length ? `<div class="goal-list">${serverStats.map(st => `<article class="goal-row"><span class="goal-toggle"><span>◆</span><div><strong>${escapeHtml(st.metricKey)}</strong><small>${escapeHtml(String(st.metricValue))}${st.notes ? " • " + escapeHtml(st.notes) : ""}</small></div></span></article>`).join("")}</div>` : `<p class="muted-note">No server-side stats recorded yet.</p>`}
+      ${serverGoals.length ? `<div class="goal-list" style="margin-top:8px">${serverGoals.map(g => `<article class="goal-row${g.mastered ? " mastered" : ""}"><span class="goal-toggle"><span>${g.mastered ? "✓" : ""}</span><div><strong>${escapeHtml(g.itemName)}</strong><small>${escapeHtml(g.category)} • ${g.mastered ? "MASTERED" : "IN PROGRESS"}</small></div></span></article>`).join("")}</div>` : `<p class="muted-note">No server-side goals recorded yet. Officers can add them with <code>/clan progress-goal</code>.</p>`}
+    </div>` : "";
+
+  return `<section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT LINK</div><h3 class="panel-title">Warframe account &amp; progression</h3>
+    <p class="muted-note">Linked identity and server-side progression from Cephalon Veyl (D1). No Warframe password is stored.</p>
+    ${guildPicker}
+    <div class="module-actions">${refreshBtn} ${signIn ? `<a class="external-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN DASHBOARD &rarr;</a>` : ""}</div>
+    ${err}
+    ${body}
+    ${serverProgress}
+  </section>`;
+}
+
+function platformLabelClient(platform) {
+  const p = String(platform || "").toLowerCase();
+  return ({ pc: "PC", psn: "PlayStation", xbox: "Xbox", switch: "Nintendo Switch", mobile: "Mobile" })[p] || (platform || "Unknown");
+}
+
 function progressModuleMarkup() {
   const goals = state.progress.goals;
   const mastered = goals.filter(goal => goal.mastered).length;
   const percent = goals.length ? Math.round(mastered / goals.length * 100) : 0;
-  return `<div class="module-grid two-col progress-layout">
+  return `${renderWarframeAccountPanel()}
+  <div class="module-grid two-col progress-layout">
     <section class="panel module-panel progress-panel"><div class="eyebrow">OPERATOR PROFILE</div><h3 class="panel-title">Progress log <span class="local-stamp">LOCAL ONLY</span></h3>
-      <p class="muted-note">Record your own mastery details. Cephalon Veyl does not read your Warframe account.</p>
+      <p class="muted-note">Manual local record on this device. Server-side progression (when linked) is shown above.</p>
       <div class="progress-inputs"><label class="search-field"><span>MASTERY RANK</span><input type="number" min="0" max="34" step="1" data-progress-field="masteryRank" value="${escapeHtml(state.progress.masteryRank)}" placeholder="e.g. 18"></label><label class="search-field"><span>MASTERY XP (OPTIONAL)</span><input type="number" min="0" step="1" data-progress-field="masteryXp" value="${escapeHtml(state.progress.masteryXp)}" placeholder="Enter from in-game profile"></label></div>
       <div class="progress-meter"><div><strong>${mastered} / ${goals.length}</strong><span>TRACKED ITEMS MASTERED</span></div><div class="meter-track"><span style="width:${percent}%"></span></div><small>${percent}% of your manually tracked list complete</small></div>
     </section>
@@ -847,7 +977,7 @@ const modules = {
   "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ADD CEPHALON VEYL</div><h3 class="panel-title">Bring Cephalon Veyl to your server</h3><p class="muted-note">Add the bot to your Discord server, then sign in to the dashboard to configure reaction roles, moderation, logging and notification channels.</p><div class="module-actions"><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER &rarr;</a><a class="external-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN SERVER DASHBOARD &rarr;</a></div></section><section class="panel module-panel"><div class="eyebrow">ANOTHER SERVER</div><h3 class="panel-title">Install in a server you manage</h3><p class="muted-note">Use the same add link on any server where you can invite bots. Slash commands become available there after installation.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO ANOTHER SERVER &rarr;</a></section></div>
   <section class="panel module-panel"><div class="eyebrow">IN DISCORD</div><h3 class="panel-title">What Cephalon Veyl can do</h3><p class="muted-note">Slash commands and server tools, configured by server admins in the dashboard.</p><div class="goal-list"><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Warframe intel</strong><small>/warframe world state, alerts, fissures, sorties, archon hunt, nightwave, events, and /coda weapons. /where finds mission drop sources and chances.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Market and rivens</strong><small>/pc and /market for live prices, orders, watchlists and recent listings. /riven for weapon stats, attributes and tracked entries.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Moderation</strong><small>Warn, timeout, kick, ban, purge, slowmode, lock, cases and auto-moderation rules.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Roles and logs</strong><small>Reaction roles, join roles, message and member logs, with per-server dashboard controls.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Notifications</strong><small>Route world-state and market updates to the channels you choose from the dashboard.</small></div></span></article></div></section>` },
   "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">Add Cephalon Veyl to your server</h3><p class="muted-note">Install Cephalon Veyl in any Discord server you manage to use slash commands, clan tools, moderation and notifications.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER ↗</a></section>
-    <section class="panel module-panel account-sync-panel"><div class="eyebrow">ACCOUNT SYNC · NOT AVAILABLE</div><h3 class="panel-title">Warframe profile connection</h3><div class="account-pending"><span class="pending-mark">⌁</span><div><strong>Awaiting Digital Extremes confirmation</strong><p>Account authorization and automatic inventory sync are on hold until DE confirms an approved integration path. Cephalon Veyl will never ask for or store your Warframe password.</p></div></div><button class="secondary-button" disabled aria-disabled="true">ACCOUNT LINKING PENDING APPROVAL</button><p class="muted-note">Progress tracking is manual and saved only in this browser. No account data is sent to Cephalon Veyl or Cloudflare.</p></section>
+    ${renderWarframeAccountPanel()}
     <section class="panel module-panel"><div class="eyebrow">ARTWORK &amp; AUDIO CREDITS</div><h3 class="panel-title">Warframe Fan Kit &amp; Creator Assets</h3><p class="muted-note">Icons, Orbiter imagery and audio cues are sourced from Digital Extremes’ Warframe Fan Kit, Creator Pack and Public Export. Cephalon Veyl is an unofficial fan companion and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>
     <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>${toggleList(PREF_OPTIONS)}<label class="select-field wide-field"><span>DEFAULT VIEW ON LAUNCH</span><select data-pref="prefs.defaultView">${Object.keys(viewCopy).map(v=>`<option value="${v}"${v===state.prefs.defaultView?" selected":""}>${v}</option>`).join("")}</select></label><p class="muted-note">Used when \"Remember last view\" is off.</p></section>
     <section class="panel module-panel"><div class="eyebrow">DATA</div><h3 class="panel-title">Reset</h3><p class="muted-note">Clears preferences, your local watchlist and manual progress log.</p><div class="module-actions"><button class="secondary-button" type="button" data-action="reset">RESET TO DEFAULTS</button></div></section>` }
@@ -1218,6 +1348,10 @@ function resetState() {
 
 function onControl(event) {
   const el = event.target;
+  if (el.matches && el.matches("[data-warframe-guild]") && event.type === "change") {
+    fetchWarframeLinkState(el.value).then(() => { if (currentView === "Progress Tracker" || currentView === "Settings") setView(currentView); });
+    return;
+  }
   if (el.dataset.progressField && event.type === "change") {
     state.progress[el.dataset.progressField] = el.value;
     persist();
@@ -1305,6 +1439,9 @@ function onAction(event) {
   } else if (action === "relic-more") {
     relicVisibleLimit += RELIC_PAGE_SIZE;
     refreshResults();
+  } else if (action === "refresh-warframe-link") {
+    fetchWarframeLinkState(warframeLinkState.guildId).then(() => setView(currentView));
+    setView(currentView);
   } else if (action === "add-progress-goal") {
     const nameInput = content.querySelector("[data-goal-name]");
     const name = nameInput?.value.trim();
