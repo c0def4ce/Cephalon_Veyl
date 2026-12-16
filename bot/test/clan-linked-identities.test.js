@@ -6,14 +6,14 @@ import { createClanStore } from "../src-workers/clan.js";
 import { linkCommands } from "../src-workers/commands/link.js";
 import { clanCommands } from "../src-workers/commands/clan.js";
 
-const migration = fs.readFileSync(new URL("../migrations/0001_clan_management.sql", import.meta.url), "utf8");
+const migrations = ["0001_clan_management.sql","0005_link_account_id.sql"].map(file => fs.readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
 const GUILD = "g1";
 const USER = "u1";
 const OFFICER = "officer1";
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
-  db.exec(migration);
+  for (const migration of migrations) db.exec(migration);
   db.exec("INSERT INTO clan_ranks (guild_id,rank_key,name,position,is_default) VALUES ('g1','member','Member',10,1)");
   db.exec("INSERT INTO clan_ranks (guild_id,rank_key,name,position,is_default) VALUES ('g1','officer','Officer',50,0)");
   db.exec("INSERT INTO clan_permissions (guild_id,rank_key,permission_key,allowed) VALUES ('g1','officer','clan.verify',1)");

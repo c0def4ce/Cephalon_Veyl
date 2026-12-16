@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const migrationsDir = new URL("../migrations/", import.meta.url);
-const migrations = ["0001_clan_management.sql", "0002_clan_progress.sql"]
+const migrations = ["0001_clan_management.sql", "0002_clan_progress.sql", "0005_link_account_id.sql"]
   .map(file => fs.readFileSync(new URL(file, migrationsDir), "utf8"));
 
 test("Stage 6b migration creates a verified-member progress table", () => {

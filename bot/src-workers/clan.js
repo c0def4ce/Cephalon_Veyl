@@ -73,6 +73,7 @@ function rowToChallenge(row) {
     discordUserId: row.discord_user_id,
     warframeIgn: row.warframe_ign,
     warframeIgnNormalized: row.warframe_ign_normalized,
+    warframeAccountId: row.warframe_account_id ?? null,
     platform: row.platform,
     status: row.status,
     expiresAt: row.expires_at,
@@ -181,6 +182,7 @@ function rowToLinkedAccount(row) {
     discordUserId: row.discord_user_id,
     warframeIgn: row.warframe_ign,
     warframeIgnNormalized: row.warframe_ign_normalized,
+    warframeAccountId: row.warframe_account_id ?? null,
     platform: row.platform,
     status: row.status,
     verifiedByDiscordUserId: row.verified_by_discord_user_id ?? null,
@@ -790,15 +792,19 @@ async function getLinkedAccount(guildId, discordUserId) {
       };
     },
 
-    async createLinkChallenge(guildId, discordUserId, { warframeIgn, platform }) {
+    async createLinkChallenge(guildId, discordUserId, { warframeIgn, platform, warframeAccountId = null }) {
       const ign = cleanIgn(warframeIgn);
       const normalized = normalizeIgn(ign);
       const plat = normalizePlatform(platform);
+      const accountId = normalizeWarframeAccountId(warframeAccountId);
       if (!isValidIgn(ign)) {
         return { ok: false, error: "invalid_ign", message: "That Warframe IGN does not look valid. Use 2-32 characters (letters, numbers, spaces, . _ -)." };
       }
       if (!plat) {
         return { ok: false, error: "invalid_platform", message: "Platform must be one of: PC, PlayStation, Xbox, Nintendo Switch, Mobile." };
+      }
+      if (warframeAccountId && !accountId) {
+        return { ok: false, error: "invalid_account_id", message: "That Warframe account ID is not valid." };
       }
 
       await ensureMember(guildId, discordUserId);
@@ -826,15 +832,15 @@ async function getLinkedAccount(guildId, discordUserId) {
 
       await run(
         `INSERT INTO link_challenges
-          (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, platform, challenge_code_hash, status, expires_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-        guildId, discordUserId, ign, normalized, plat, codeHash, expiresAt, now
+          (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, warframe_account_id, platform, challenge_code_hash, status, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        guildId, discordUserId, ign, normalized, accountId, plat, codeHash, expiresAt, now
       );
       await audit(guildId, {
         actorId: discordUserId,
         targetId: discordUserId,
         action: "link.challenge_created",
-        details: { warframeIgn: ign, platform: plat, expiresAt }
+        details: { warframeIgn: ign, platform: plat, warframeAccountId: accountId, expiresAt }
       });
 
       const created = await getPendingChallenge(guildId, discordUserId);
@@ -1026,10 +1032,10 @@ async function getLinkedAccount(guildId, discordUserId) {
         ),
         stmtFor(
           `INSERT INTO warframe_accounts
-            (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, platform, status,
+            (guild_id, discord_user_id, warframe_ign, warframe_ign_normalized, warframe_account_id, platform, status,
              verified_by_discord_user_id, verified_at, verification_method, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 'linked', ?, ?, 'in_game_clan_chat_challenge', ?, ?)`,
-          [guildId, targetDiscordUserId, pending.warframeIgn, pending.warframeIgnNormalized, pending.platform,
+           VALUES (?, ?, ?, ?, ?, ?, 'linked', ?, ?, 'in_game_clan_chat_challenge', ?, ?)`,
+          [guildId, targetDiscordUserId, pending.warframeIgn, pending.warframeIgnNormalized, pending.warframe_account_id || null, pending.platform,
            officerDiscordUserId, now, now, now]
         ),
         stmtFor(
@@ -1048,6 +1054,7 @@ async function getLinkedAccount(guildId, discordUserId) {
           [guildId, officerDiscordUserId, targetDiscordUserId, JSON.stringify({
             challengeId: pending.id,
             warframeIgn: pending.warframeIgn,
+            warframeAccountId: pending.warframe_account_id || null,
             platform: pending.platform,
             method: "in_game_clan_chat_challenge",
             observedIgn: observed,
@@ -1062,11 +1069,23 @@ async function getLinkedAccount(guildId, discordUserId) {
         return { ok: false, error: "race_lost", message: "That challenge could not be verified (it may have already been used or changed)." };
       }
 
+      if (pending.warframe_account_id) {
+        await run(
+          `INSERT INTO clan_profile_sync (guild_id, discord_user_id, warframe_account_id, platform, profile_name, mastery_rank, snapshot_json, last_synced_at, last_sync_status, last_sync_error, updated_at)
+           VALUES (?, ?, ?, ?, ?, NULL, '{}', NULL, 'never', NULL, ?)
+           ON CONFLICT(guild_id, discord_user_id) DO UPDATE SET
+             warframe_account_id=excluded.warframe_account_id, platform=excluded.platform,
+             profile_name=COALESCE(excluded.profile_name, clan_profile_sync.profile_name), updated_at=excluded.updated_at`,
+          guildId, targetDiscordUserId, pending.warframe_account_id, pending.platform, pending.warframeIgn, now
+        );
+      }
+
       return {
         ok: true,
         linked: {
           discordUserId: targetDiscordUserId,
           warframeIgn: pending.warframeIgn,
+          warframeAccountId: pending.warframe_account_id || null,
           platform: pending.platform,
           verifiedByDiscordUserId: officerDiscordUserId,
           verifiedAt: now

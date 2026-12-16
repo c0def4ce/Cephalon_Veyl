@@ -2,6 +2,7 @@ import { veylEmbed, errorEmbed, WARNING_COLOUR } from "./embeds.js";
 import { command, sub, str } from "../options.js";
 import { subcommandOf, argsOf } from "../parse.js";
 import { createClanStore, platformLabel, isValidIgn, normalizePlatform } from "../clan.js";
+import { fetchPublicProfileSnapshot, normalizeWarframeAccountId } from "../warframe-profile.js";
 import { stamp } from "./utility.js";
 
 const PLATFORM_CHOICES = [
@@ -22,7 +23,8 @@ const linkCommand = {
     options: [
       sub("start", "Start Warframe account verification (in-game challenge).", [
         str("ign", "Your Warframe in-game name (exact).", { required: true, minLength: 2, maxLength: 32 }),
-        { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES }
+        { type: 3, name: "platform", description: "Your Warframe platform.", required: true, choices: PLATFORM_CHOICES },
+        str("account_id", "Optional public Warframe account/player ID (for profile lookup/sync).", { required: false, minLength: 3, maxLength: 128 })
       ]),
       sub("status", "Show your current Warframe link/verification status."),
       sub("code", "Generate a loadout-name verification code (main method).", [
@@ -128,8 +130,13 @@ const linkCommand = {
     }
 
     // start
-    const ign = String(args.ign ?? "").trim();
+    let ign = String(args.ign ?? "").trim();
     const platform = String(args.platform ?? "").trim().toLowerCase();
+    const accountIdRaw = String(args.account_id ?? "").trim();
+    const accountId = accountIdRaw ? normalizeWarframeAccountId(accountIdRaw) : null;
+    if (accountIdRaw && !accountId) {
+      return { embeds: [errorEmbed("That Warframe account/player ID is not valid. Use the public ID only (no password/email).")] };
+    }
     if (!isValidIgn(ign)) {
       return { embeds: [errorEmbed("That Warframe IGN does not look valid. Use 2-32 characters (letters, numbers, spaces, . _ -).")] };
     }
@@ -137,7 +144,18 @@ const linkCommand = {
       return { embeds: [errorEmbed("Please choose a valid platform.")] };
     }
 
-    const result = await store.createLinkChallenge(guildId, userId, { warframeIgn: ign, platform });
+    let profileNote = null;
+    if (accountId) {
+      try {
+        const fetched = await fetchPublicProfileSnapshot({ platform, accountId });
+        if (fetched?.snapshot?.displayName && !ign) ign = fetched.snapshot.displayName;
+        profileNote = `Public profile found: **${fetched?.snapshot?.displayName || "unknown"}**${fetched?.snapshot?.masteryRank != null ? ` (MR ${fetched.snapshot.masteryRank})` : ""}.`;
+      } catch (e) {
+        profileNote = `Public profile lookup failed (${String(e?.message || e).slice(0, 120)}). The challenge can still proceed with the IGN you provided.`;
+      }
+    }
+
+    const result = await store.createLinkChallenge(guildId, userId, { warframeIgn: ign, platform, warframeAccountId: accountId });
     if (!result.ok) {
       if (result.error === "pending_exists" && result.pending) {
         return {
@@ -171,6 +189,8 @@ const linkCommand = {
           { name: "WARFRAME IGN", value: `**${result.challenge.warframeIgn}**`, inline: true },
           { name: "PLATFORM", value: platformLabel(result.challenge.platform), inline: true },
           { name: "EXPIRES", value: stamp(result.expiresAt, "R"), inline: true },
+          ...(profileNote ? [{ name: "PUBLIC PROFILE", value: profileNote, inline: false }] : []),
+          ...(accountId ? [{ name: "ACCOUNT ID (PUBLIC)", value: `\`${accountId}\``, inline: false }] : []),
           { name: "OFFICER CONFIRMATION", value: "Officer: after witnessing the code in clan chat, run `/clan verify member:@user ign:<exact IGN> platform:<platform>`.", inline: false }
         ]
       })]

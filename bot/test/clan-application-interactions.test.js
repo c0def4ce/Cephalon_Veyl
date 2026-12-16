@@ -5,14 +5,14 @@ import { DatabaseSync } from "node:sqlite";
 import { createClanStore } from "../src-workers/clan.js";
 import { clanApplicationButtonCustomId, handleClanComponent, handleClanModal, parseClanCustomId } from "../src-workers/clan-interactions.js";
 
-const migration = fs.readFileSync(new URL("../migrations/0001_clan_management.sql", import.meta.url), "utf8");
+const migrations = ["0001_clan_management.sql","0005_link_account_id.sql"].map(file => fs.readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
 const GUILD = "111111111111111111";
 const USER = "222222222222222222";
 const OFFICER = "333333333333333333";
 
 function makeDb() {
   const db = new DatabaseSync(":memory:");
-  db.exec(migration);
+  for (const migration of migrations) db.exec(migration);
   db.exec(`INSERT INTO clan_ranks (guild_id,rank_key,name,position,is_default) VALUES ('${GUILD}','officer','Officer',50,1)`);
   db.exec(`INSERT INTO clan_permissions (guild_id,rank_key,permission_key,allowed) VALUES ('${GUILD}','officer','clan.manage_members',1)`);
   db.exec(`INSERT INTO clan_members (guild_id,discord_user_id,rank_key,status) VALUES ('${GUILD}','${OFFICER}','officer','verified')`);
