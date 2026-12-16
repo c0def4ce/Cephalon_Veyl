@@ -40,14 +40,26 @@ export async function fetchPublicProfileSnapshot({ platform, accountId, fetchImp
   if (!endpoint) throw new Error("Unsupported platform for public profile sync.");
   const id = normalizeWarframeAccountId(accountId);
   if (!id) throw new Error("A valid Warframe account/player ID is required.");
-  const url = `${endpoint}?playerId=${encodeURIComponent(id)}`;
-  const res = await fetchImpl(url, {
-    headers: { "accept": "application/json,text/plain,*/*", "user-agent": "CephalonVeyl/1.0 (+public-profile-sync)" }
-  });
-  if (!res.ok) throw new Error(`Profile fetch failed (${res.status}).`);
-  const text = await res.text();
-  let payload;
-  try { payload = JSON.parse(text); } catch { throw new Error("Profile response was not JSON."); }
-  const snapshot = parsePublicProfileSnapshot(payload);
-  return { snapshot, source: endpoint };
+  const urls = [
+    `${endpoint}?playerId=${encodeURIComponent(id)}`,
+    `https://content.warframe.com/dynamic/getProfileViewingData.php?playerId=${encodeURIComponent(id)}`
+  ];
+  let lastStatus = null;
+  for (const url of [...new Set(urls)]) {
+    const res = await fetchImpl(url, {
+      headers: {
+        "accept": "application/json,text/plain,*/*",
+        "user-agent": "Mozilla/5.0 (compatible; CephalonVeyl/1.0; +https://cephalon-veyl.c0def4ce.workers.dev)",
+        "accept-language": "en-US,en;q=0.9"
+      }
+    });
+    if (!res.ok) { lastStatus = res.status; continue; }
+    const text = await res.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch { continue; }
+    const snapshot = parsePublicProfileSnapshot(payload);
+    return { snapshot, source: url };
+  }
+  const hint = lastStatus === 403 ? " The public profile endpoint blocked the request (common from server-side fetches) or the account/platform is wrong." : "";
+  throw new Error(`Profile fetch failed (${lastStatus ?? "unknown"}).${hint}`);
 }

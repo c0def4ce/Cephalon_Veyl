@@ -46,16 +46,49 @@
 
     function setStatus(msg, cls) { statusEl.className = cls || 'muted'; statusEl.textContent = msg; }
 
+    const PROFILE_ENDPOINTS = {
+      pc: 'https://api.warframe.com/cdn/getProfileViewingData.php',
+      psn: 'https://api-ps4.warframe.com/cdn/getProfileViewingData.php',
+      xbox: 'https://api-xb1.warframe.com/cdn/getProfileViewingData.php',
+      switch: 'https://api-swi.warframe.com/cdn/getProfileViewingData.php',
+      mobile: 'https://api-mob.warframe.com/cdn/getProfileViewingData.php'
+    };
+
+    function parseSnapshot(payload) {
+      const profile = payload?.Results?.[0] || payload?.results?.[0] || payload || {};
+      return {
+        displayName: profile.DisplayName || profile.displayName || null,
+        masteryRank: profile.PlayerLevel ?? profile.playerLevel ?? profile.MasteryRank ?? null,
+        clanName: profile.GuildName || profile.guildName || profile.ClanName || null
+      };
+    }
+
     document.getElementById('lookup').addEventListener('click', async () => {
       try {
         const platform = document.getElementById('platform').value;
         const accountId = document.getElementById('accountId').value.trim();
         if (!accountId) throw new Error('Enter a public account/player ID first.');
         setStatus('Looking up public profile...', 'muted');
-        const res = await fetch('/api/link/profile-lookup?platform=' + encodeURIComponent(platform) + '&accountId=' + encodeURIComponent(accountId), { credentials: 'include' });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || ('Lookup failed (' + res.status + ')'));
-        previewEl.textContent = JSON.stringify({ accountId, platform, snapshot: body.snapshot }, null, 2);
+
+        // Try browser-side fetch first (avoids server-side blocking). Fall back to server lookup.
+        let snapshot = null;
+        let source = null;
+        const endpoint = PROFILE_ENDPOINTS[platform];
+        if (endpoint) {
+          try {
+            const r = await fetch(endpoint + '?playerId=' + encodeURIComponent(accountId), { headers: { accept: 'application/json,text/plain,*/*' } });
+            if (r.ok) { snapshot = parseSnapshot(await r.json()); source = endpoint; }
+          } catch (_) {}
+        }
+        if (!snapshot || !snapshot.displayName) {
+          const res = await fetch('/api/link/profile-lookup?platform=' + encodeURIComponent(platform) + '&accountId=' + encodeURIComponent(accountId), { credentials: 'include' });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error || ('Lookup failed (' + res.status + ')'));
+          snapshot = body.snapshot;
+          source = body.source;
+        }
+
+        previewEl.textContent = JSON.stringify({ accountId, platform, source, snapshot }, null, 2);
         setStatus('Public profile lookup succeeded. Use /link start in Discord with this account ID and the in-game challenge flow.', 'ok');
       } catch (e) { setStatus(e.message || String(e), 'err'); }
     });
