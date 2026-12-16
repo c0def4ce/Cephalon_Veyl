@@ -1982,235 +1982,29 @@ textarea:focus-visible {
   }
 }
 
-/* ============================================================
-   WARFRAME ITEM ARTWORK — DISPLAY NORMALISATION
-   Keeps remote and local catalogue images inside their intended
-   UI components. Artwork is contained, never stretched/cropped.
-   ============================================================ */
-
-/* Shared module image defaults */
-.module-panel img,
-.result-card img {
-  height: auto;
-  max-width: 100%;
+.skip-link {
+  position: absolute;
+  top: -60px;
+  left: 12px;
+  z-index: 9999;
+  padding: 10px 14px;
+  background: #0b0d10;
+  color: var(--gold-bright, #f0d59a);
+  border: 1px solid var(--red-bright, #f0444e);
+  font: 700 11px/1 var(--font, sans-serif);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: top .15s ease;
 }
 
-/* Item images used in market listings, weapon lists and cards */
-.module-panel img.item-image,
-.result-card img.item-image,
-img.item-image {
-  display: inline-block;
-  width: 38px;
-  height: 38px;
-  max-width: 38px;
-  max-height: 38px;
-  object-fit: contain;
-  object-position: center;
-  vertical-align: middle;
-  flex: 0 0 38px;
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid var(--red-bright, #f0444e);
+  outline-offset: 2px;
 }
 
-/* Market and catalogue tables */
-.module-panel table img.item-image,
-.result-card table img.item-image {
-  width: 34px;
-  height: 34px;
-  max-width: 34px;
-  max-height: 34px;
-  margin: 0 9px 0 0;
-  object-fit: contain;
-  vertical-align: middle;
-}
-
-.module-panel table td,
-.result-card table td {
-  vertical-align: middle;
-}
-
-.module-panel table td:first-child,
-.result-card table td:first-child {
-  min-width: 170px;
-}
-
-/* Relic archive cards */
-.relic-block {
-  min-width: 0;
-  max-width: 100%;
-  margin-bottom: 14px;
-  padding: 14px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-
-.relic-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-  margin-bottom: 12px;
-}
-
-.relic-head > strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  font-size: 15px;
-}
-
-.relic-head img,
-.relic-head img.item-image {
-  display: inline-block;
-  width: 32px;
-  height: 32px;
-  max-width: 32px;
-  max-height: 32px;
-  flex: 0 0 32px;
-  object-fit: contain;
-}
-
-.relic-block table {
-  width: 100%;
-  max-width: 100%;
-  table-layout: auto;
-  border-collapse: collapse;
-}
-
-.relic-block th,
-.relic-block td {
-  padding: 9px 11px;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-/* Keep wide tables usable instead of expanding their parent */
-.relic-block,
-.module-panel,
-.result-card,
-.module-panel [data-results] {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.module-panel table,
-.result-card table,
-.relic-block table {
-  max-width: 100%;
-}
-
-.table-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* Weapon and item artwork in list rows */
-.goal-row,
-.progress-goal {
-  min-width: 0;
-}
-
-.goal-row img.item-image,
-.progress-goal img.item-image,
-.module-panel .goal-row img,
-.module-panel .progress-goal img {
-  display: block;
-  width: 40px;
-  height: 40px;
-  max-width: 40px;
-  max-height: 40px;
-  flex: 0 0 40px;
-  object-fit: contain;
-  object-position: center;
-}
-
-/* Other module icons should not inherit the full intrinsic image size */
-.module-panel .event-symbol img,
-.module-panel .tile-socket img,
-.module-panel .nav-icon img {
-  display: block;
-  width: 19px;
-  height: 19px;
-  max-width: 19px;
-  max-height: 19px;
-  object-fit: contain;
-}
-
-/* Prevent oversized images from breaking cards or grid layouts */
-.module-grid img,
-.results-grid img,
-.card-grid img,
-.module-card img,
-.data-card img,
-.setting-card img,
-.progress-card img {
-  max-width: 100%;
-  object-fit: contain;
-}
-
-.module-grid,
-.results-grid,
-.card-grid,
-.module-card,
-.data-card,
-.setting-card,
-.progress-card {
-  min-width: 0;
-}
-
-/* Long names and table content must wrap within their available space */
-.module-panel td,
-.result-card td,
-.relic-block td,
-.goal-row > *,
-.progress-goal > * {
-  overflow-wrap: anywhere;
-}
-
-/* Small-screen sizing */
-@media (max-width: 700px) {
-  .relic-block {
-    padding: 10px;
-  }
-
-  .relic-head > strong {
-    font-size: 13px;
-  }
-
-  .relic-head img,
-  .relic-head img.item-image {
-    width: 29px;
-    height: 29px;
-    max-width: 29px;
-    max-height: 29px;
-    flex-basis: 29px;
-  }
-
-  .relic-block th,
-  .relic-block td {
-    padding: 8px;
-    font-size: 11px;
-  }
-
-  .module-panel table img.item-image,
-  .result-card table img.item-image {
-    width: 29px;
-    height: 29px;
-    max-width: 29px;
-    max-height: 29px;
-  }
-
-  .goal-row img.item-image,
-  .progress-goal img.item-image,
-  .module-panel .goal-row img,
-  .module-panel .progress-goal img {
-    width: 34px;
-    height: 34px;
-    max-width: 34px;
-    max-height: 34px;
-    flex-basis: 34px;
-  }
+:focus-visible {
+  outline: 2px solid var(--red-bright, #f0444e);
+  outline-offset: 2px;
 }

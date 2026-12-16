@@ -59,7 +59,7 @@ function Test-LiveUrl {
   try {
     $cacheBust = [DateTime]::UtcNow.Ticks
     $html = (Invoke-WebRequest -Uri "$BaseUrl/?verify=$cacheBust" -UseBasicParsing -TimeoutSec 15).Content
-    $dark = $html -match 'content="#07090c"'
+    $dark = $html -match 'content="#08090b"'
     $skip = $html -match 'skip-link'
     $main = $html -match 'id="mainContent"'
     Add-Result $Results "theme $BaseUrl" ($dark -and $skip -and $main) "dark=$dark skipLink=$skip mainContent=$main"

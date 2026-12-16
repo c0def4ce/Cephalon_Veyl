@@ -193,7 +193,7 @@ function applyPrefs() {
   const theme = state.prefs.theme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#07090c" : "#e9edf2");
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#08090b" : "#e9e6df");
   const toggle = document.getElementById("themeToggle");
   if (toggle) {
     const next = theme === "dark" ? "light" : "dark";
