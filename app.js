@@ -1415,231 +1415,313 @@ document.addEventListener("click", event => {
 });
 
 function initVeylReactive() {
-  const root = document.getElementById("veylInterface");
-  const canvas = document.getElementById("veylCanvas");
-  const character = document.getElementById("veylCharacter");
-  const ring = document.getElementById("veylRing") || root.querySelector(".holo-ring");
-  const veylStateEl = document.getElementById("veylState");
+  const root = document.querySelector("[data-veyl-reactive]") || document.getElementById("veylInterface");
+  const canvas = root?.querySelector("canvas") || document.getElementById("veylCanvas");
+
   if (!root || !canvas) return;
-  if (state?.prefs?.reduceMotion) {
-    if (veylStateEl) veylStateEl.textContent = "PASSIVE OBSERVATION // REDUCED MOTION";
-    return;
-  }
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  let width = 1;
-  let height = 1;
-  let dpr = 1;
-  let time = 0;
+  const character = root.querySelector(".veyl-character");
+  const ring = root.querySelector(".veyl-ring") || root.querySelector(".holo-ring") || document.getElementById("veylRing");
 
-  const mouse = { x: -1000, y: -1000 };
-  const smooth = { x: -1000, y: -1000 };
+  const reduceMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches || !!(typeof state !== "undefined" && state?.prefs?.reduceMotion);
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let animationFrame = null;
+
+  const mouse = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    active: false
+  };
+
+  const smooth = {
+    x: 0,
+    y: 0
+  };
 
   let particles = [];
-  let trails = [];
-  let pulses = [];
-
-  const random = (min, max) => min + Math.random() * (max - min);
 
   function resizeCanvas() {
     const rect = root.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    width = rect.width;
+    height = rect.height;
+
+    if (!width || !height) return;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
+
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    particles = Array.from({ length: Math.min(115, Math.round(width * height / 3500)) }, () => ({
-      x: random(0, width),
-      y: random(0, height),
-      vx: random(-0.2, 0.2),
-      vy: random(-0.2, 0.2),
-      s: random(0.6, 1.8),
-      a: random(0.2, 0.7),
-      phase: random(0, 8)
+    createParticles();
+  }
+
+  function createParticles() {
+    const count = Math.min(
+      85,
+      Math.max(25, Math.floor((width * height) / 11000))
+    );
+
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: Math.random() * 1.4 + 0.3,
+      speed: Math.random() * 0.35 + 0.08,
+      alpha: Math.random() * 0.45 + 0.12,
+      phase: Math.random() * Math.PI * 2
     }));
   }
 
   function updatePointer(event) {
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = event.clientX - rect.left;
-    mouse.y = event.clientY - rect.top;
+    const rect = root.getBoundingClientRect();
+
+    mouse.targetX = event.clientX - rect.left;
+    mouse.targetY = event.clientY - rect.top;
+    mouse.active = true;
   }
 
-  canvas.addEventListener("pointermove", event => {
-    updatePointer(event);
-    if (event.pointerType !== "touch") {
-      trails.push({ x: mouse.x, y: mouse.y, a: 1 });
-      if (trails.length > 50) trails.shift();
-    }
-  });
-
-  canvas.addEventListener("pointerleave", () => {
-    mouse.x = width / 2;
-    mouse.y = height / 2;
-    if (veylStateEl) veylStateEl.textContent = "AWAITING OPERATOR INPUT";
-  });
-
-  canvas.addEventListener("pointerdown", event => {
-    updatePointer(event);
-    pulses.push({ x: mouse.x, y: mouse.y, r: 1, a: 1 });
-
-    for (let i = 0; i < 36; i++) {
-      const angle = random(0, Math.PI * 2);
-      const speed = random(1, 4);
-      particles.push({
-        x: mouse.x,
-        y: mouse.y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        s: random(1, 2.5),
-        a: 1,
-        burst: true
-      });
-    }
-
-    if (veylStateEl) veylStateEl.textContent = "SIGNAL RESPONSE // CONFIRMED";
-  });
-
-  function drawBackground() {
-    const cx = width / 2;
-    const cy = height / 2;
-    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, width * 0.55);
-    glow.addColorStop(0, "rgba(115,8,22,.22)");
-    glow.addColorStop(0.55, "rgba(58,5,14,.09)");
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-
-    for (let i = 0; i < 9; i++) {
-      const angle = time * 0.009 + i * Math.PI * 2 / 9;
-      ctx.beginPath();
-      ctx.ellipse(
-        cx + Math.cos(angle) * width * 0.2,
-        cy + Math.sin(angle) * height * 0.2,
-        Math.max(1, 15 + Math.sin(time * 0.025 + i) * 9),
-        65,
-        angle,
-        0,
-        Math.PI * 2
-      );
-      ctx.strokeStyle = "rgba(255,42,57,.15)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  }
-
-  function drawTrails() {
-    trails = trails.filter(p => p.a > 0.025);
-    for (const p of trails) {
-      p.a = Math.max(0, p.a - 0.035);
-      const radius = Math.max(0, 2.5 * p.a);
-      if (radius <= 0) continue;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,55,70,${p.a * 0.7})`;
-      ctx.fill();
-    }
-  }
-
-  function drawParticles() {
-    particles = particles.filter(p => !p.burst || p.a > 0.02);
-    for (const p of particles) {
-      if (p.burst) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.975;
-        p.vy *= 0.975;
-        p.a = Math.max(0, p.a - 0.018);
-      } else {
-        p.x += p.vx + Math.sin(time * 0.01 + (p.phase || 0)) * 0.12;
-        p.y += p.vy;
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-      }
-
-      const radius = Math.max(0, p.s || 0);
-      if (radius <= 0 || p.a <= 0) continue;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,75,80,${Math.min(1, p.a)})`;
-      ctx.shadowBlur = 9;
-      ctx.shadowColor = "#ff2538";
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  function drawPulses() {
-    pulses = pulses.filter(p => p.a > 0.025);
-    for (const p of pulses) {
-      p.r += 3.2;
-      p.a = Math.max(0, p.a - 0.019);
-      if (p.r <= 0 || p.a <= 0) continue;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(0, p.r), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255,55,70,${p.a})`;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(0, p.r * 0.72), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255,130,135,${p.a * 0.35})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+  function resetPointer() {
+    mouse.active = false;
+    mouse.targetX = width / 2;
+    mouse.targetY = height / 2;
   }
 
   function updateCharacter() {
-    const targetX = mouse.x < -500 ? width / 2 : mouse.x;
-    const targetY = mouse.y < -500 ? height / 2 : mouse.y;
-    const dx = targetX - width / 2;
-    const dy = targetY - height / 2;
+    const dx = smooth.x - width / 2;
+    const dy = smooth.y - height / 2;
+
     const leanX = Math.max(-7, Math.min(7, dx * 0.012));
     const leanY = Math.max(-6, Math.min(6, dy * 0.009));
+
+    const ringX = Math.max(-24, Math.min(24, dx * 0.075));
+    const ringY = Math.max(-18, Math.min(18, dy * 0.065));
+
     const distance = Math.hypot(dx, dy);
-    const intensity = 22 + Math.max(0, 1 - distance / 350) * 17;
+
+    const intensity =
+      22 + Math.max(0, 1 - distance / 350) * 17;
 
     if (character) {
-      character.style.transform = `translate(${leanX}px, ${leanY}px)`;
-      character.style.filter = `drop-shadow(0 0 ${intensity}px rgba(235,25,45,.38)) drop-shadow(0 0 40px rgba(201, 164, 93, .1))`;
+      character.style.transform =
+        `translate(${leanX}px, ${leanY}px)`;
+
+      character.style.filter =
+        `drop-shadow(0 0 ${intensity}px rgba(235,25,45,.38)) ` +
+        `drop-shadow(0 0 40px rgba(201,164,93,.1))`;
     }
+
     if (ring) {
-      const s = 1 + Math.max(0, 1 - distance / 400) * 0.015;
-      ring.style.transform = `translate(${leanX * 0.35}px, ${leanY * 0.35}px) scale(${s})`;
-      ring.style.boxShadow = `0 0 0 13px rgba(201, 164, 93, .025), 0 0 0 32px rgba(201, 164, 93, .02), inset 0 0 45px rgba(195, 29, 43, .16), 0 0 ${18 + intensity}px rgba(220, 35, 50, .22)`;
+      const scale =
+        1 + Math.max(0, 1 - distance / 400) * 0.015;
+
+      ring.style.transform =
+        `translate(${ringX}px, ${ringY}px) scale(${scale})`;
+
+      ring.style.boxShadow =
+        `0 0 0 13px rgba(201,164,93,.025), ` +
+        `0 0 0 32px rgba(201,164,93,.02), ` +
+        `inset 0 0 45px rgba(195,29,43,.16), ` +
+        `0 0 ${18 + intensity}px rgba(220,35,50,.22)`;
     }
   }
 
-  function animate() {
-    time++;
-    const targetX = mouse.x < -500 ? width / 2 : mouse.x;
-    const targetY = mouse.y < -500 ? height / 2 : mouse.y;
-    smooth.x += (targetX - smooth.x) * 0.09;
-    smooth.y += (targetY - smooth.y) * 0.09;
+  function drawParticles(time) {
+    particles.forEach((particle) => {
+      particle.phase += 0.008;
+
+      if (!reduceMotion) {
+        particle.y -= particle.speed;
+
+        if (particle.y < -5) {
+          particle.y = height + 5;
+          particle.x = Math.random() * width;
+        }
+      }
+
+      const twinkle =
+        0.65 + Math.sin(time * 0.001 + particle.phase) * 0.35;
+
+      ctx.beginPath();
+
+      ctx.arc(
+        particle.x,
+        particle.y,
+        Math.max(0, particle.radius),
+        0,
+        Math.PI * 2
+      );
+
+      ctx.fillStyle =
+        `rgba(201,164,93,${particle.alpha * twinkle})`;
+
+      ctx.fill();
+    });
+  }
+
+  function drawEnergy(time) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    const radius = Math.max(
+      0,
+      Math.min(width, height) * 0.32
+    );
+
+    if (radius <= 0) return;
+
+    ctx.save();
+
+    ctx.translate(centerX, centerY);
+
+    const rotation = reduceMotion ? 0 : time * 0.00012;
+
+    ctx.rotate(rotation);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+
+    ctx.strokeStyle = "rgba(201,164,93,0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
+
+    ctx.strokeStyle = "rgba(220,35,50,0.13)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    for (let i = 0; i < 48; i++) {
+      const angle = (Math.PI * 2 * i) / 48;
+
+      const innerRadius = radius * 0.96;
+      const outerRadius =
+        radius * (i % 4 === 0 ? 1.045 : 1.015);
+
+      const x1 = Math.cos(angle) * innerRadius;
+      const y1 = Math.sin(angle) * innerRadius;
+
+      const x2 = Math.cos(angle) * outerRadius;
+      const y2 = Math.sin(angle) * outerRadius;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+
+      ctx.strokeStyle =
+        i % 4 === 0
+          ? "rgba(201,164,93,0.55)"
+          : "rgba(201,164,93,0.2)";
+
+      ctx.lineWidth = i % 4 === 0 ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPointerEnergy() {
+    if (!mouse.active) return;
+
+    const dx = smooth.x;
+    const dy = smooth.y;
+
+    const gradient = ctx.createRadialGradient(
+      dx,
+      dy,
+      0,
+      dx,
+      dy,
+      110
+    );
+
+    gradient.addColorStop(0, "rgba(220,35,50,0.12)");
+    gradient.addColorStop(0.45, "rgba(220,35,50,0.035)");
+    gradient.addColorStop(1, "rgba(220,35,50,0)");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(
+      Math.max(0, dx - 110),
+      Math.max(0, dy - 110),
+      220,
+      220
+    );
+  }
+
+  function animate(time = 0) {
+    if (!root.isConnected) {
+      cancelAnimationFrame(animationFrame);
+      return;
+    }
+
+    if (!width || !height) {
+      animationFrame = requestAnimationFrame(animate);
+      return;
+    }
+
+    if (!mouse.active) {
+      mouse.targetX = width / 2;
+      mouse.targetY = height / 2;
+    }
+
+    if (!reduceMotion) {
+      smooth.x += (mouse.targetX - smooth.x) * 0.065;
+      smooth.y += (mouse.targetY - smooth.y) * 0.065;
+    } else {
+      smooth.x = mouse.targetX;
+      smooth.y = mouse.targetY;
+    }
 
     ctx.clearRect(0, 0, width, height);
-    drawBackground();
-    drawTrails();
-    drawParticles();
-    drawPulses();
+
+    drawParticles(time);
+    drawEnergy(time);
+    drawPointerEnergy();
+
     updateCharacter();
 
-    if (time % 500 === 0 && veylStateEl) veylStateEl.textContent = "SCANNING // ORIGIN SYSTEM";
-    requestAnimationFrame(animate);
+    animationFrame = requestAnimationFrame(animate);
   }
 
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(resizeCanvas).observe(root);
-  window.addEventListener("resize", resizeCanvas, { passive: true });
+  root.addEventListener("pointermove", updatePointer, {
+    passive: true
+  });
+
+  root.addEventListener("pointerleave", resetPointer, {
+    passive: true
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resizeCanvas).observe(root);
+  }
+
+  window.addEventListener("resize", resizeCanvas, {
+    passive: true
+  });
+
   resizeCanvas();
-  requestAnimationFrame(animate);
+
+  mouse.targetX = width / 2;
+  mouse.targetY = height / 2;
+  smooth.x = width / 2;
+  smooth.y = height / 2;
+
+  animationFrame = requestAnimationFrame(animate);
 }
 
 applyPrefs();
