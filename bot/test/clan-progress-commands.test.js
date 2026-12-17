@@ -63,7 +63,7 @@ test("members can view their own server-side progress but cannot write it", asyn
     { name: "category", value: "Primary" },
     { name: "mastered", value: false }
   ], env);
-  assert.equal(denied.embeds[0].title, "CEPHALON VEYL // FAULT");
+  assert.equal(denied.embeds[0].title, "CEPHALON VEYL // SYSTEM FAULT");
   assert.match(denied.embeds[0].description, /permission/i);
 
   const stored = createClanStore(db);

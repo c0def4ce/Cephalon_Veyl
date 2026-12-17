@@ -48,7 +48,7 @@ function buildItems(data, now) {
   for (const alert of Array.isArray(data.alerts) ? data.alerts : []) {
     if (new Date(alert.expiry).getTime() <= now) continue;
     push("alerts", `alert:${alert.id || alert.activation}:${alert.mission?.node ?? ""}`, veylEmbed({
-      title: `ALERT // ${alert.mission?.type ?? "MISSION"}`,
+      title: `ALERT // ${(alert.mission?.type ?? "MISSION").toString().toUpperCase()}`,
       description: `**${alert.mission?.node ?? "Unknown node"}**\nReward: **${rewardText(alert.mission?.reward)}**\nEnds ${timestamp(alert.expiry)}`
     }));
   }
@@ -62,7 +62,7 @@ function buildItems(data, now) {
       const enemy = arbitration.enemy || arbitration.faction || "Unknown";
       const id = arbitration.id || arbitration.activation || arbitration.expiry || missionType + ":" + node;
       push("arbitration", `arbitration:${id}`, veylEmbed({
-        title: "ARBITRATION // ROTATION",
+        title: "ARBITRATION // ACTIVE DIRECTIVE",
         description: `**${missionType}** - ${node}\nEnemy: **${enemy}**${arbitration.expiry ? `\nEnds ${timestamp(arbitration.expiry)}` : ""}`
       }));
     }
@@ -71,7 +71,7 @@ function buildItems(data, now) {
   const sortie = data.sortie;
   if (sortie && new Date(sortie.expiry).getTime() > now) {
     push("sortie", `sortie:${sortie.id}`, veylEmbed({
-      title: "SORTIE // DAILY ROTATION",
+      title: "SORTIE // DAILY DIRECTIVE",
       description: `Boss: **${sortie.boss ?? "Unknown"}** · ${sortie.faction ?? "Unknown faction"}\nEnds ${timestamp(sortie.expiry)}`,
       fields: [{
         name: "MISSIONS",
@@ -83,7 +83,7 @@ function buildItems(data, now) {
   const hunt = data.archonHunt;
   if (hunt && new Date(hunt.expiry).getTime() > now) {
     push("archonHunt", `archon:${hunt.id}`, veylEmbed({
-      title: "ARCHON HUNT // WEEKLY ROTATION",
+      title: "ARCHON HUNT // WEEKLY DIRECTIVE",
       description: `Boss: **${hunt.boss ?? "Unknown"}** · ${hunt.faction ?? "Unknown faction"}\nEnds ${timestamp(hunt.expiry)}`,
       fields: [{
         name: "MISSIONS",
@@ -96,7 +96,7 @@ function buildItems(data, now) {
   if (baro && new Date(baro.activation).getTime() <= now && new Date(baro.expiry).getTime() > now) {
     const stock = (baro.inventory ?? []).map(entry => `**${entry.item}** · ${entry.ducats} ducats${entry.credits ? ` + ${entry.credits} credits` : ""}`);
     push("voidTrader", `baro:${baro.id}:${baro.activation}`, veylEmbed({
-      title: "VOID TRADER // ARRIVED",
+      title: "BARO KI'TEER // VOID TRADER ARRIVAL",
       description: `**${baro.character ?? "Baro Ki'Teer"}** is at **${baro.location ?? "a relay"}** until ${timestamp(baro.expiry)}.`,
       fields: [{ name: "STOCK", value: clip(stock.length ? stock.join("\n") : "Stock is not published yet.") }]
     }));
@@ -105,7 +105,7 @@ function buildItems(data, now) {
   for (const deal of Array.isArray(data.dailyDeals) ? data.dailyDeals : []) {
     if (new Date(deal.expiry).getTime() <= now) continue;
     push("dailyDeals", `deal:${deal.id}`, veylEmbed({
-      title: "DAILY DEAL // DARVO",
+      title: "DARVO DEAL // DAILY OFFER",
       description: `**${deal.item ?? "Market item"}** is **${deal.salePrice} platinum** (${deal.discount ?? 0}% off).\nOriginal price: ${deal.originalPrice ?? "—"} platinum · ${Number(deal.sold ?? 0).toLocaleString()}/${Number(deal.total ?? 0).toLocaleString()} sold\nEnds ${timestamp(deal.expiry)}`
     }));
   }
@@ -113,7 +113,7 @@ function buildItems(data, now) {
   for (const event of Array.isArray(data.events) ? data.events : []) {
     if (new Date(event.expiry).getTime() <= now) continue;
     push("events", `event:${event.id}`, veylEmbed({
-      title: "EVENT // ACTIVE",
+      title: "WORLD EVENT // ACTIVE SIGNAL",
       description: `**${event.description ?? "World event"}**\n${event.tooltip ?? event.node ?? ""}\nEnds ${timestamp(event.expiry)}`
     }));
   }

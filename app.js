@@ -42,7 +42,7 @@ const defaults = {
   watchlist: [],
   progress: { masteryRank: "", masteryXp: "", goals: [] },
   notify: { worldState: true, market: true, riven: false, lich: true },
-  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, sfx: true, theme: "dark" }
+  prefs: { defaultView: "Overview", rememberView: true, reduceMotion: false, toasts: true, theme: "dark" }
 };
 
 const SAMPLE = {
@@ -126,13 +126,12 @@ const PREF_OPTIONS = [
   ["prefs.rememberView", "Remember last view", "Reopen the view you used last time."],
   ["prefs.reduceMotion", "Reduce motion", "Turn off transitions and hover animations."],
   ["prefs.toasts", "Confirmation messages", "Show short feedback after actions."],
-  ["prefs.sfx", "Orbiter audio & SFX", "Play Cephalon Veyl intro transmission and Orbiter console cues."]
 ];
 const viewCopy = {
-  "Overview": ["Welcome back, <em>Operator.</em>", "Your systems are ready. Here's what's happening across the Origin System."],
-  "World State": ["Origin System <em>Intel.</em>", "Review current activities, rotations and event intelligence."],
-  "Progress Tracker": ["Operator <em>Progress.</em>", "Keep a private, manual record of mastery and collection goals on this device."],
-  "Market": ["Market <em>Intelligence.</em>", "See recently listed direct-sale items, then check live PC orders for anything you search or save."],
+  "Overview": ["Welcome back, <em>Operator.</em>", "Orbiter systems nominal. Star Chart telemetry and relay status are standing by."],
+  "World State": ["Star Chart <em>Intel.</em>", "Track active alerts, cycles, rotations, and world-state signals across the Origin System."],
+  "Progress Tracker": ["Operator <em>Progress.</em>", "Track mastery, goals, and verified clan progression from your command console."],
+  "Market": ["Market <em>Intelligence.</em>", "Scan recent listings, then pull live PC order data for items you track."],
   "Riven Watch": ["Riven <em>Intelligence.</em>", "Review live riven auctions next to weekly trade statistics for each weapon."],
   "Lich Intel": ["Coda <em>Foundry.</em>", "Track Eleanor's active Coda weapon rotation in the Höllvania Central Mall, then browse Lich and Sister contracts."],
   "Relic Tracker": ["Relic <em>Archive.</em>", "Browse current relic contents, refinement chances and vault status."],
@@ -225,143 +224,6 @@ function primeIcon(file, className = "") {
 
 function categoryIcon(category, className = "") {
   return primeIcon(TIMER_ICONS[category] || "icon-command.png", className);
-}
-
-const SFX_FILES = {
-  intro: "sfx/wake_up_tenno.wav",
-  chime: "sfx/ui-chime.mp3",
-  pager: "sfx/ship-pager.mp3",
-  incoming: "sfx/veyl-incoming.mp3"
-};
-const audioChannels = {};
-let introPlayedThisLoad = false;
-let introWaitingGesture = false;
-
-function getAudioChannel(key, volume) {
-  if (typeof Audio !== "function") return null;
-  if (!audioChannels[key]) {
-    const audio = new Audio(SFX_FILES[key]);
-    audio.preload = "auto";
-    audio.volume = volume;
-    audioChannels[key] = audio;
-  }
-  return audioChannels[key];
-}
-
-function updateAudioHud(playing = false, waiting = false) {
-  const introBtn = document.getElementById("sfxIntroBtn");
-  const introLabel = document.getElementById("sfxIntroLabel");
-  const toggleBtn = document.getElementById("sfxToggle");
-  const enabled = state.prefs.sfx !== false;
-
-  if (toggleBtn) {
-    toggleBtn.textContent = enabled ? "SFX: ON" : "SFX: OFF";
-    toggleBtn.setAttribute("aria-pressed", String(enabled));
-    toggleBtn.classList.toggle("muted", !enabled);
-  }
-  if (introBtn) {
-    introBtn.classList.toggle("playing", playing);
-    introBtn.classList.toggle("waiting", waiting && enabled);
-    introBtn.classList.toggle("muted", !enabled);
-  }
-  if (introLabel) {
-    introLabel.textContent = !enabled
-      ? "AUDIO MUTED"
-      : playing
-        ? "TRANSMISSION ACTIVE"
-        : waiting
-          ? "INITIALIZE AUDIO"
-          : "WAKE UP, TENNO";
-  }
-}
-
-function stopAllSfx() {
-  Object.values(audioChannels).forEach(audio => {
-    try {
-      audio.pause();
-      audio.currentTime = 0;
-    } catch {
-      // ignore audio reset failures
-    }
-  });
-  introWaitingGesture = false;
-  updateAudioHud(false, false);
-}
-
-function playSfx(key, volume = 0.3) {
-  if (state.prefs.sfx === false) return Promise.resolve(false);
-  const audio = getAudioChannel(key, volume);
-  if (!audio) return Promise.resolve(false);
-  try {
-    audio.volume = volume;
-    audio.currentTime = 0;
-    const playResult = audio.play();
-    if (playResult && typeof playResult.then === "function") {
-      return playResult.then(() => true).catch(() => false);
-    }
-    return Promise.resolve(true);
-  } catch {
-    return Promise.resolve(false);
-  }
-}
-
-function armGestureIntroFallback() {
-  if (introWaitingGesture) return;
-  introWaitingGesture = true;
-  updateAudioHud(false, true);
-  const resume = event => {
-    document.removeEventListener("pointerdown", resume, true);
-    document.removeEventListener("keydown", resume, true);
-    introWaitingGesture = false;
-    if (introPlayedThisLoad || state.prefs.sfx === false) {
-      updateAudioHud(false, false);
-      return;
-    }
-    if (event?.target?.closest?.("#sfxToggle,#sfxIntroBtn,[data-action='play-intro']")) return;
-    playOpeningTransmission({ force: true });
-  };
-  document.addEventListener("pointerdown", resume, true);
-  document.addEventListener("keydown", resume, true);
-}
-
-function playOpeningTransmission({ force = false } = {}) {
-  if (state.prefs.sfx === false) {
-    updateAudioHud(false, false);
-    return;
-  }
-  if (!force && introPlayedThisLoad) return;
-  const audio = getAudioChannel("intro", 0.65);
-  if (!audio) return;
-
-  introPlayedThisLoad = true;
-  introWaitingGesture = false;
-  audio.onended = () => updateAudioHud(false, false);
-  audio.onpause = () => {
-    if (audio.ended || audio.currentTime === 0) updateAudioHud(false, false);
-  };
-
-  try {
-    audio.currentTime = 0;
-    const playResult = audio.play();
-    updateAudioHud(true, false);
-    if (playResult && typeof playResult.then === "function") {
-      playResult.catch(() => {
-        if (!force) {
-          introPlayedThisLoad = false;
-          armGestureIntroFallback();
-        } else {
-          updateAudioHud(false, false);
-        }
-      });
-    }
-  } catch {
-    if (!force) {
-      introPlayedThisLoad = false;
-      armGestureIntroFallback();
-    } else {
-      updateAudioHud(false, false);
-    }
-  }
 }
 
 async function getJson(url) {
@@ -1025,7 +887,7 @@ function moduleShell(view) {
     "Lich Intel": ["icon-lich.png", "Adversary & Coda"],
     "Relic Tracker": ["icon-relic.png", "Relic archive"],
     "Drop Finder": ["icon-simaris.png", "Drop table archive"],
-    Notifications: ["icon-alert.png", "Alerts & transmissions"],
+    Notifications: ["icon-alert.png", "Alerts & signals"],
     Discord: ["icon-link.png", "Discord relay"],
     Settings: ["icon-gear.png", "Orbiter settings"]
   }[view];
@@ -1205,7 +1067,7 @@ function liveWorldState(data) {
     const expiry = item.expiry ? Date.parse(item.expiry) : null;
     return Number.isFinite(date) && date > now - 14 * DAY && (!expiry || expiry > now) && Boolean(item.message);
   }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 12);
-  news.forEach(item => add("News", item.message, item.update ? "UPDATE" : item.primeAccess ? "PRIME ACCESS" : item.stream ? "COMMUNITY" : "TRANSMISSION", "Official Warframe news", "Official Warframe announcement", liveExpiry(item.expiry), null, { description: item.date ? `Posted ${new Date(item.date).toLocaleDateString()}.` : "Current Warframe announcement.", sourceUrl: item.link }));
+  news.forEach(item => add("News", item.message, item.update ? "UPDATE" : item.primeAccess ? "PRIME ACCESS" : item.stream ? "COMMUNITY BROADCAST" : "ORBITER SIGNAL", "Official Warframe news", "Official Warframe announcement", liveExpiry(item.expiry), null, { description: item.date ? `Posted ${new Date(item.date).toLocaleDateString()}.` : "Current Warframe announcement.", sourceUrl: item.link }));
   if (data.faceoffBonus && liveExpiry(data.faceoffBonus.expiry)) add("Global Boosts", "Faceoff Bonus", "ACTIVE BONUS", "Faceoff", "Current Faceoff bonus window", liveExpiry(data.faceoffBonus.expiry), null, { description: data.faceoffBonus.next ? `Next window ${new Date(data.faceoffBonus.next).toLocaleString()}.` : "Current bonus window from the live feed." });
   if (data.clanWeeklyInitiative && liveExpiry(data.clanWeeklyInitiative.expiry)) {
     const initiative = data.clanWeeklyInitiative;
@@ -1364,7 +1226,6 @@ function toggleWatch(name) {
   else state.watchlist.push(name);
   persist();
   refreshResults();
-  playSfx("chime", 0.24);
   showToast(index >= 0 ? `${name} removed from watchlist.` : `${name} added to watchlist.`);
 }
 
@@ -1372,7 +1233,6 @@ function resetState() {
   if (!window.confirm("Reset Cephalon Veyl preferences and watchlist on this device?")) return;
   state = clone(defaults);
   persist();
-  updateAudioHud(false, false);
   updateOperatorLabel();
   setView(currentView);
   showToast("Preferences reset to defaults.");
@@ -1388,7 +1248,6 @@ function onControl(event) {
     state.progress[el.dataset.progressField] = el.value;
     persist();
     updateOperatorLabel();
-    playSfx("chime", 0.22);
     showToast("Local progress saved on this device.");
     return;
   }
@@ -1407,13 +1266,6 @@ function onControl(event) {
     const [group, key] = el.dataset.pref.split(".");
     state[group][key] = el.type === "checkbox" ? el.checked : el.value;
     persist();
-    if (key === "sfx") {
-      if (!state.prefs.sfx) stopAllSfx();
-      else {
-        updateAudioHud(false, false);
-        playSfx("chime", 0.25);
-      }
-    }
     showToast("Preference saved.");
   }
 }
@@ -1422,21 +1274,13 @@ function onAction(event) {
   const el = event.target.closest("[data-action]");
   if (!el) return;
   const { action, id, key, value } = el.dataset;
-  if (action === "play-intro") {
-    if (state.prefs.sfx === false) {
-      state.prefs.sfx = true;
-      persist();
-    }
-    playOpeningTransmission({ force: true });
-    return;
-  } else if (action === "set") {
+  if (action === "set") {
     filters[currentView][key] = value;
     content.querySelectorAll(`[data-action="set"][data-key="${key}"]`).forEach(button => {
       const on = button.dataset.value === value;
       button.classList.toggle("active", on);
       button.setAttribute("aria-pressed", on);
     });
-    playSfx("chime", 0.2);
     refreshResults();
   } else if (action === "watch") {
     toggleWatch(id);
@@ -1459,7 +1303,6 @@ function onAction(event) {
         }
         if (!quote) throw new Error("Quote relay timed out");
         marketQuotes.set(id, quote);
-        playSfx("chime", 0.22);
       } catch {
         marketQuoteError.add(id);
         showToast("Cephalon Veyl live orders are not connected yet. Open the item on Warframe.market for current listings.");
@@ -1486,14 +1329,12 @@ function onAction(event) {
     if (!name) return showToast("Enter an item or milestone first.");
     state.progress.goals.push({ id: crypto.randomUUID(), name, category: content.querySelector("[data-goal-category]")?.value || "Other", mastered: false });
     persist();
-    playSfx("chime", 0.25);
     setView("Progress Tracker");
     showToast(`${name} added to your local progress log.`);
   } else if (action === "toggle-progress-goal") {
     const goal = state.progress.goals.find(item => item.id === id);
     if (goal) goal.mastered = !goal.mastered;
     persist();
-    playSfx("chime", 0.22);
     setView("Progress Tracker");
   } else if (action === "remove-progress-goal") {
     state.progress.goals = state.progress.goals.filter(item => item.id !== id);
@@ -1547,9 +1388,6 @@ document.addEventListener("click", event => {
   if (navigation) {
     event.preventDefault();
     const targetView = navigation.dataset.view;
-    if (targetView !== currentView) {
-      playSfx(targetView === "Notifications" ? "pager" : "chime", targetView === "Notifications" ? 0.35 : 0.22);
-    }
     setView(targetView);
   }
 });
@@ -1559,35 +1397,7 @@ if (themeToggleBtn) {
   themeToggleBtn.addEventListener("click", () => {
     state.prefs.theme = state.prefs.theme === "dark" ? "light" : "dark";
     persist();
-    playSfx("chime", 0.22);
     showToast(state.prefs.theme === "dark" ? "Dark theme engaged." : "Light theme engaged.");
-  });
-}
-
-const sfxToggleBtn = document.getElementById("sfxToggle");
-if (sfxToggleBtn) {
-  sfxToggleBtn.addEventListener("click", () => {
-    state.prefs.sfx = state.prefs.sfx === false;
-    persist();
-    if (!state.prefs.sfx) {
-      stopAllSfx();
-      showToast("Orbiter audio muted.");
-    } else {
-      updateAudioHud(false, false);
-      playSfx("chime", 0.25);
-      showToast("Orbiter audio enabled.");
-    }
-  });
-}
-
-const sfxIntroBtn = document.getElementById("sfxIntroBtn");
-if (sfxIntroBtn) {
-  sfxIntroBtn.addEventListener("click", () => {
-    if (state.prefs.sfx === false) {
-      state.prefs.sfx = true;
-      persist();
-    }
-    playOpeningTransmission({ force: true });
   });
 }
 
@@ -1604,11 +1414,238 @@ document.addEventListener("click", event => {
   }
 });
 
+function initVeylReactive() {
+  const root = document.getElementById("veylInterface");
+  const canvas = document.getElementById("veylCanvas");
+  const character = document.getElementById("veylCharacter");
+  const ring = document.getElementById("veylRing") || root.querySelector(".holo-ring");
+  const veylStateEl = document.getElementById("veylState");
+  if (!root || !canvas) return;
+  if (state?.prefs?.reduceMotion) {
+    if (veylStateEl) veylStateEl.textContent = "PASSIVE OBSERVATION // REDUCED MOTION";
+    return;
+  }
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  let width = 1;
+  let height = 1;
+  let dpr = 1;
+  let time = 0;
+
+  const mouse = { x: -1000, y: -1000 };
+  const smooth = { x: -1000, y: -1000 };
+
+  let particles = [];
+  let trails = [];
+  let pulses = [];
+
+  const random = (min, max) => min + Math.random() * (max - min);
+
+  function resizeCanvas() {
+    const rect = root.getBoundingClientRect();
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    particles = Array.from({ length: Math.min(115, Math.round(width * height / 3500)) }, () => ({
+      x: random(0, width),
+      y: random(0, height),
+      vx: random(-0.2, 0.2),
+      vy: random(-0.2, 0.2),
+      s: random(0.6, 1.8),
+      a: random(0.2, 0.7),
+      phase: random(0, 8)
+    }));
+  }
+
+  function updatePointer(event) {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = event.clientX - rect.left;
+    mouse.y = event.clientY - rect.top;
+  }
+
+  canvas.addEventListener("pointermove", event => {
+    updatePointer(event);
+    if (event.pointerType !== "touch") {
+      trails.push({ x: mouse.x, y: mouse.y, a: 1 });
+      if (trails.length > 50) trails.shift();
+    }
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    mouse.x = width / 2;
+    mouse.y = height / 2;
+    if (veylStateEl) veylStateEl.textContent = "AWAITING OPERATOR INPUT";
+  });
+
+  canvas.addEventListener("pointerdown", event => {
+    updatePointer(event);
+    pulses.push({ x: mouse.x, y: mouse.y, r: 1, a: 1 });
+
+    for (let i = 0; i < 36; i++) {
+      const angle = random(0, Math.PI * 2);
+      const speed = random(1, 4);
+      particles.push({
+        x: mouse.x,
+        y: mouse.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        s: random(1, 2.5),
+        a: 1,
+        burst: true
+      });
+    }
+
+    if (veylStateEl) veylStateEl.textContent = "SIGNAL RESPONSE // CONFIRMED";
+  });
+
+  function drawBackground() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, width * 0.55);
+    glow.addColorStop(0, "rgba(115,8,22,.22)");
+    glow.addColorStop(0.55, "rgba(58,5,14,.09)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    for (let i = 0; i < 9; i++) {
+      const angle = time * 0.009 + i * Math.PI * 2 / 9;
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + Math.cos(angle) * width * 0.2,
+        cy + Math.sin(angle) * height * 0.2,
+        Math.max(1, 15 + Math.sin(time * 0.025 + i) * 9),
+        65,
+        angle,
+        0,
+        Math.PI * 2
+      );
+      ctx.strokeStyle = "rgba(255,42,57,.15)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  function drawTrails() {
+    trails = trails.filter(p => p.a > 0.025);
+    for (const p of trails) {
+      p.a = Math.max(0, p.a - 0.035);
+      const radius = Math.max(0, 2.5 * p.a);
+      if (radius <= 0) continue;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,55,70,${p.a * 0.7})`;
+      ctx.fill();
+    }
+  }
+
+  function drawParticles() {
+    particles = particles.filter(p => !p.burst || p.a > 0.02);
+    for (const p of particles) {
+      if (p.burst) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.975;
+        p.vy *= 0.975;
+        p.a = Math.max(0, p.a - 0.018);
+      } else {
+        p.x += p.vx + Math.sin(time * 0.01 + (p.phase || 0)) * 0.12;
+        p.y += p.vy;
+        if (p.x < 0) p.x = width;
+        if (p.x > width) p.x = 0;
+        if (p.y < 0) p.y = height;
+        if (p.y > height) p.y = 0;
+      }
+
+      const radius = Math.max(0, p.s || 0);
+      if (radius <= 0 || p.a <= 0) continue;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,75,80,${Math.min(1, p.a)})`;
+      ctx.shadowBlur = 9;
+      ctx.shadowColor = "#ff2538";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function drawPulses() {
+    pulses = pulses.filter(p => p.a > 0.025);
+    for (const p of pulses) {
+      p.r += 3.2;
+      p.a = Math.max(0, p.a - 0.019);
+      if (p.r <= 0 || p.a <= 0) continue;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0, p.r), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,55,70,${p.a})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0, p.r * 0.72), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,130,135,${p.a * 0.35})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function updateCharacter() {
+    const targetX = mouse.x < -500 ? width / 2 : mouse.x;
+    const targetY = mouse.y < -500 ? height / 2 : mouse.y;
+    const dx = targetX - width / 2;
+    const dy = targetY - height / 2;
+    const leanX = Math.max(-7, Math.min(7, dx * 0.012));
+    const leanY = Math.max(-6, Math.min(6, dy * 0.009));
+    const distance = Math.hypot(dx, dy);
+    const intensity = 22 + Math.max(0, 1 - distance / 350) * 17;
+
+    if (character) {
+      character.style.transform = `translate(${leanX}px, ${leanY}px)`;
+      character.style.filter = `drop-shadow(0 0 ${intensity}px rgba(235,25,45,.38)) drop-shadow(0 0 40px rgba(201, 164, 93, .1))`;
+    }
+    if (ring) {
+      const s = 1 + Math.max(0, 1 - distance / 400) * 0.015;
+      ring.style.transform = `translate(${leanX * 0.35}px, ${leanY * 0.35}px) scale(${s})`;
+      ring.style.boxShadow = `0 0 0 13px rgba(201, 164, 93, .025), 0 0 0 32px rgba(201, 164, 93, .02), inset 0 0 45px rgba(195, 29, 43, .16), 0 0 ${18 + intensity}px rgba(220, 35, 50, .22)`;
+    }
+  }
+
+  function animate() {
+    time++;
+    const targetX = mouse.x < -500 ? width / 2 : mouse.x;
+    const targetY = mouse.y < -500 ? height / 2 : mouse.y;
+    smooth.x += (targetX - smooth.x) * 0.09;
+    smooth.y += (targetY - smooth.y) * 0.09;
+
+    ctx.clearRect(0, 0, width, height);
+    drawBackground();
+    drawTrails();
+    drawParticles();
+    drawPulses();
+    updateCharacter();
+
+    if (time % 500 === 0 && veylStateEl) veylStateEl.textContent = "SCANNING // ORIGIN SYSTEM";
+    requestAnimationFrame(animate);
+  }
+
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(resizeCanvas).observe(root);
+  window.addEventListener("resize", resizeCanvas, { passive: true });
+  resizeCanvas();
+  requestAnimationFrame(animate);
+}
+
 applyPrefs();
 updateOperatorLabel();
-updateAudioHud(false, false);
 setView(state.prefs.rememberView ? state.lastView : state.prefs.defaultView);
-playOpeningTransmission();
+initVeylReactive();
 setInterval(() => {
   updateClock();
   updateTimers();
