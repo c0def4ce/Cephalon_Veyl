@@ -28,15 +28,16 @@
   <a class="skip-link" href="#mainContent">Skip to content</a>
   <button id="menuToggle" class="sr-only" type="button" aria-controls="orbitNav" aria-expanded="false" aria-label="Open navigation">Menu</button>
 
-  <!-- Cephalon Veyl in space (base image) -->
+  <!-- Deep-space backdrop (Veyl image is separate, icons orbit it) -->
   <div class="space-backdrop-fallback" id="backdropFallback" aria-hidden="true"></div>
   <img
     id="spaceBackdrop"
-    src="assets/cephalon_veyl_space.png"
-    alt="Cephalon Veyl in deep space"
+    src="assets/veyl_bg.png"
+    alt=""
     class="space-backdrop"
     fetchpriority="high"
     decoding="async"
+    aria-hidden="true"
     onerror="this.style.display='none';"
     onload="var fb=document.getElementById('backdropFallback'); if(fb) fb.style.display='none';"
   >
@@ -77,6 +78,9 @@
 
     <!-- Centered orbit around Cephalon Veyl (main view) -->
     <nav class="orbit-stage" id="orbitNav" aria-label="Navigation operations">
+      <div class="orbit-hero" aria-hidden="true">
+        <img src="assets/cephalon_veyl.png" alt="" class="orbit-hero-image" decoding="async" fetchpriority="high">
+      </div>
       <div class="orbit-ring" id="orbitRing">
         <button class="orbit-node" data-view="Overview" aria-label="Overview">
           <span class="orbit-icon-wrap">

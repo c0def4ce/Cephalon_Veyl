@@ -2510,8 +2510,8 @@ body.space-site {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 44%;
-  filter: brightness(.84) contrast(1.06) saturate(1.03);
+  object-position: center center;
+  filter: brightness(.78) contrast(1.06) saturate(.98);
   z-index: 0;
   pointer-events: none;
 }
@@ -2930,3 +2930,23 @@ body.space-site {
 body.space-site .main-area{max-width:none;padding:120px 24px 28px;width:100%;margin:0;}
 
 
+
+/* Centered Cephalon Veyl (separate from background) */
+.orbit-hero {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.orbit-hero-image {
+  width: min(40vmin, 430px);
+  max-width: 52%;
+  height: auto;
+  max-height: min(56vmin, 560px);
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px rgba(255, 30, 40, 0.10)) drop-shadow(0 16px 44px rgba(0,0,0,.6));
+  user-select: none;
+}
+.orbit-ring { z-index: 6; }
