@@ -1194,6 +1194,23 @@ function refreshResults() {
   updateTimers();
 }
 
+function openSubwindow() {
+  const sw = document.getElementById("subwindow");
+  if (!sw) return;
+  sw.classList.add("open");
+  sw.setAttribute("aria-hidden", "false");
+}
+function closeSubwindow() {
+  const sw = document.getElementById("subwindow");
+  if (!sw) return;
+  sw.classList.remove("open");
+  sw.setAttribute("aria-hidden", "true");
+  document.querySelectorAll(".orbit-node[data-view], .nav-item[data-view], .veyl-nav-node[data-view]").forEach(item => item.classList.remove("active"));
+  currentView = "Overview";
+  const bc = document.getElementById("breadcrumbCurrent");
+  if (bc) bc.textContent = "OVERVIEW";
+}
+
 function setView(view) {
   if (!(view in viewCopy)) view = "Overview";
   currentView = view;
@@ -1203,21 +1220,59 @@ function setView(view) {
   }
   document.body.classList.toggle("interactive-view", view !== "Overview");
   document.querySelectorAll(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === view));
-  breadcrumb.textContent = view.toUpperCase();
+  document.querySelectorAll(".veyl-nav-node[data-view], .orbit-node[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
+  const bc = document.getElementById("breadcrumbCurrent");
+  if (bc) bc.textContent = view.toUpperCase();
+
+  const title = document.getElementById("subwindowTitle");
+  const sub = document.getElementById("subwindowSub");
+  const copy = viewCopy[view] || viewCopy["Overview"];
 
   if (view === "Overview") {
-    content.innerHTML = originalContent;
-  } else {
-    filters[view] = filters[view] || { ...modules[view].defaults };
-    content.innerHTML = moduleShell(view);
-    refreshResults();
-    loadViewData(view);
+    // Overview opens as a summary window too
+    if (title) title.textContent = "Orbiter Overview";
+    if (sub) sub.textContent = "Live origin system summary.";
+    if (content) {
+      content.innerHTML = `
+        <div class="module-grid">
+          <section class="panel module-panel">
+            <div class="eyebrow">LIVE STATUS</div>
+            <h3 class="panel-title">Origin System overview</h3>
+            <p class="muted-note">Active events, watchlist, and relay status at a glance.</p>
+            <div class="overview-stats">
+              <div class="overview-stat"><span>ACTIVE EVENTS</span><strong id="worldEventCount">${String(SAMPLE.worldState.length).padStart(2,"0")}</strong></div>
+              <div class="overview-stat"><span>WATCHLIST</span><strong id="watchlistCount">${String(state.watchlist.length).padStart(2,"0")}</strong></div>
+              <div class="overview-stat"><span>RELAY</span><strong id="relayWorkerStatus">CHECKING</strong></div>
+              <div class="overview-stat"><span>GATEWAY</span><strong id="relayGatewayStatus">CHECKING</strong></div>
+              <div class="overview-stat"><span>MARKET FEED</span><strong id="relayMarketStatus">CHECKING</strong></div>
+            </div>
+          </section>
+          <section class="panel module-panel world-panel">
+            <div class="eyebrow">WORLD STATE</div>
+            <h3 class="panel-title">Current signals</h3>
+            <div class="event-list"></div>
+            <div class="panel-footnote"><span class="pulse-dot"></span> ${worldStateNote()}</div>
+          </section>
+        </div>`;
+      }
+    openSubwindow();
+    updateClock();
+    updateOverviewWorldState();
+    refreshRelayHealth();
+    updateTimers();
+    return;
   }
+
+  if (title) title.textContent = view;
+  if (sub) sub.textContent = (copy && copy[1] ? copy[1].replace(/<[^>]+>/g,"") : "");
+
+  filters[view] = filters[view] || { ...modules[view].defaults };
+  if (content) content.innerHTML = moduleShell(view);
+  openSubwindow();
+  refreshResults();
+  loadViewData(view);
   updateClock();
-  if (view === "Overview") updateOverviewWorldState();
   updateTimers();
-  document.getElementById("sidebar").classList.remove("open");
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function toggleWatch(name) {
@@ -1384,12 +1439,26 @@ document.addEventListener("error", event => {
 }, true);
 
 document.addEventListener("click", event => {
+  const closeBtn = event.target.closest("#subwindowClose");
+  if (closeBtn) { closeSubwindow(); return; }
+
   const navigation = event.target.closest("[data-view]");
   if (navigation) {
     event.preventDefault();
     const targetView = navigation.dataset.view;
     setView(targetView);
+    return;
   }
+
+  const sw = document.getElementById("subwindow");
+  if (sw && sw.classList.contains("open") && !event.target.closest(".subwindow-chrome")) {
+    // click outside panel closes it
+    closeSubwindow();
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeSubwindow();
 });
 
 const themeToggleBtn = document.getElementById("themeToggle");
@@ -1403,331 +1472,266 @@ if (themeToggleBtn) {
 
 const sidebar = document.getElementById("sidebar");
 const menuToggle = document.getElementById("menuToggle");
-menuToggle.addEventListener("click", () => {
-  const open = sidebar.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(open));
-  menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-});
-document.addEventListener("click", event => {
-  if (sidebar.classList.contains("open") && !sidebar.contains(event.target) && event.target.id !== "menuToggle") {
-    sidebar.classList.remove("open");
+if (menuToggle && sidebar) {
+  menuToggle.addEventListener("click", () => {
+    const open = sidebar.classList.toggle("open");
+    menuToggle.setAttribute("aria-expanded", String(open));
+    menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+  });
+  document.addEventListener("click", event => {
+    if (sidebar.classList.contains("open") && !sidebar.contains(event.target) && event.target.id !== "menuToggle") {
+      sidebar.classList.remove("open");
+    }
+  });
+}
+
+function spawnRadialSparks(originEl) {
+  const host = originEl.closest(".orbit-node") || originEl;
+  const rect = host.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const count = 18;
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement("span");
+    spark.className = "spark";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const dist = 38 + Math.random() * 46;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist;
+    const len = 10 + Math.random() * 18;
+    const rot = (angle * 180) / Math.PI;
+    spark.style.left = cx + "px";
+    spark.style.top = cy + "px";
+    spark.style.setProperty("--sx", "0px");
+    spark.style.setProperty("--sy", "0px");
+    spark.style.setProperty("--ex", dx + "px");
+    spark.style.setProperty("--ey", dy + "px");
+    spark.style.setProperty("--rot", rot + "deg");
+    spark.style.setProperty("--len", len + "px");
+    spark.style.animationDelay = (Math.random() * 0.05) + "s";
+    document.body.appendChild(spark);
+    spark.addEventListener("animationend", () => spark.remove(), { once: true });
   }
-});
+  // core flash
+  const flash = document.createElement("span");
+  flash.className = "spark-flash";
+  flash.style.left = cx + "px";
+  flash.style.top = cy + "px";
+  document.body.appendChild(flash);
+  flash.addEventListener("animationend", () => flash.remove(), { once: true });
+}
+
+document.addEventListener("click", (event) => {
+  const node = event.target.closest(".orbit-node");
+  if (node) spawnRadialSparks(node);
+}, { capture: true });
+
+function positionOrbitNodes() {
+  const ring = document.getElementById("orbitRing");
+  if (!ring) return;
+  const nodes = Array.from(ring.querySelectorAll(".orbit-node"));
+  if (!nodes.length) return;
+  const rect = ring.getBoundingClientRect();
+  const size = Math.min(rect.width, rect.height);
+  if (!size || size < 50) {
+    requestAnimationFrame(() => positionOrbitNodes());
+    return;
+  }
+  const radius = size * 0.42;
+  const total = nodes.length;
+  nodes.forEach((node, i) => {
+    const angleDeg = -90 + (i * 360) / total; // start at 12 o'clock
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const x = Math.cos(angleRad) * radius;
+    const y = Math.sin(angleRad) * radius;
+    node.style.left = (rect.width / 2 + x) + "px";
+    node.style.top = (rect.height / 2 + y) + "px";
+  });
+}
+window.addEventListener("resize", () => { positionOrbitNodes(); });
+window.addEventListener("load", () => { positionOrbitNodes(); });
+document.addEventListener("DOMContentLoaded", () => { positionOrbitNodes(); requestAnimationFrame(() => positionOrbitNodes()); });
 
 function initVeylReactive() {
-  const root = document.querySelector("[data-veyl-reactive]") || document.getElementById("veylInterface");
-  const canvas = root?.querySelector("canvas") || document.getElementById("veylCanvas");
+  const stage = document.getElementById('veylInterface') || document.querySelector('[data-veyl-reactive]');
+  const eyeSvg = document.getElementById('orokinEyeSvg');
+  const outerFrameGroup = document.getElementById('outerFrameGroup');
+  const irisGroup = document.getElementById('irisGroup');
+  const pupilGroup = document.getElementById('pupilGroup');
+  const pupilHalo = document.getElementById('pupilHalo');
+  const pupilCore = document.getElementById('pupilCore');
+  const irisFibers = document.getElementById('irisFibers');
+  const blinkTop = document.getElementById('blinkTop');
+  const blinkBottom = document.getElementById('blinkBottom');
 
-  if (!root || !canvas) return;
+  if (!stage || !eyeSvg || !outerFrameGroup || !irisGroup || !pupilGroup || !pupilHalo || !pupilCore) return;
 
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  const character = root.querySelector(".veyl-character");
-  const ring = root.querySelector(".veyl-ring") || root.querySelector(".holo-ring") || document.getElementById("veylRing");
-
-  const reduceMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-  ).matches || !!(typeof state !== "undefined" && state?.prefs?.reduceMotion);
-
-  let width = 0;
-  let height = 0;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let animationFrame = null;
-
-  const mouse = {
-    x: 0,
-    y: 0,
-    targetX: 0,
-    targetY: 0,
-    active: false
-  };
-
-  const smooth = {
-    x: 0,
-    y: 0
-  };
-
-  let particles = [];
-
-  function resizeCanvas() {
-    const rect = root.getBoundingClientRect();
-
-    width = rect.width;
-    height = rect.height;
-
-    if (!width || !height) return;
-
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    createParticles();
-  }
-
-  function createParticles() {
-    const count = Math.min(
-      85,
-      Math.max(25, Math.floor((width * height) / 11000))
-    );
-
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      radius: Math.random() * 1.4 + 0.3,
-      speed: Math.random() * 0.35 + 0.08,
-      alpha: Math.random() * 0.45 + 0.12,
-      phase: Math.random() * Math.PI * 2
-    }));
-  }
-
-  function updatePointer(event) {
-    const rect = root.getBoundingClientRect();
-
-    mouse.targetX = event.clientX - rect.left;
-    mouse.targetY = event.clientY - rect.top;
-    mouse.active = true;
-  }
-
-  function resetPointer() {
-    mouse.active = false;
-    mouse.targetX = width / 2;
-    mouse.targetY = height / 2;
-  }
-
-  function updateCharacter() {
-    const dx = smooth.x - width / 2;
-    const dy = smooth.y - height / 2;
-
-    const leanX = Math.max(-7, Math.min(7, dx * 0.012));
-    const leanY = Math.max(-6, Math.min(6, dy * 0.009));
-
-    const ringX = Math.max(-24, Math.min(24, dx * 0.075));
-    const ringY = Math.max(-18, Math.min(18, dy * 0.065));
-
-    const distance = Math.hypot(dx, dy);
-
-    const intensity =
-      22 + Math.max(0, 1 - distance / 350) * 17;
-
-    if (character) {
-      character.style.transform =
-        `translate(${leanX}px, ${leanY}px)`;
-
-      character.style.filter =
-        `drop-shadow(0 0 ${intensity}px rgba(235,25,45,.38)) ` +
-        `drop-shadow(0 0 40px rgba(201,164,93,.1))`;
+  // Generate radial telemetry fibers inside the iris
+  if (irisFibers && !irisFibers.dataset.ready) {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const fiberCount = 48;
+    for (let i = 0; i < fiberCount; i++) {
+      const angle = (i / fiberCount) * Math.PI * 2;
+      const innerR = i % 2 === 0 ? 34 : 42;
+      const outerR = i % 4 === 0 ? 84 : 68;
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('x1', (350 + Math.cos(angle) * innerR).toFixed(1));
+      line.setAttribute('y1', (280 + Math.sin(angle) * innerR).toFixed(1));
+      line.setAttribute('x2', (350 + Math.cos(angle) * outerR).toFixed(1));
+      line.setAttribute('y2', (280 + Math.sin(angle) * outerR).toFixed(1));
+      line.setAttribute('stroke-width', i % 4 === 0 ? '1.1' : '0.6');
+      irisFibers.appendChild(line);
     }
+    irisFibers.dataset.ready = '1';
+  }
 
-    if (ring) {
-      const scale =
-        1 + Math.max(0, 1 - distance / 400) * 0.015;
+  // Tracking state (normalized -1 to 1)
+  let targetX = 0;
+  let targetY = 0;
+  let currentX = 0;
+  let currentY = 0;
 
-      ring.style.transform =
-        `translate(${ringX}px, ${ringY}px) scale(${scale})`;
+  // Dilation / focus locked permanently at 100%
+  const FIXED_DILATION = 1.0;
 
-      ring.style.boxShadow =
-        `0 0 0 13px rgba(201,164,93,.025), ` +
-        `0 0 0 32px rgba(201,164,93,.02), ` +
-        `inset 0 0 45px rgba(195,29,43,.16), ` +
-        `0 0 ${18 + intensity}px rgba(220,35,50,.22)`;
+  // Blink state
+  let isBlinking = false;
+  const reduceMotion = !!(typeof state !== 'undefined' && state?.prefs?.reduceMotion) ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let autoBlinkEnabled = !reduceMotion;
+  let blinkInterval = null;
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function updateTargetFromPoint(clientX, clientY) {
+    const rect = stage.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+
+    const maxDistX = Math.max(rect.width * 0.65, window.innerWidth * 0.35);
+    const maxDistY = Math.max(rect.height * 0.65, window.innerHeight * 0.35);
+
+    targetX = Math.max(-1, Math.min(1, dx / maxDistX));
+    targetY = Math.max(-1, Math.min(1, dy / maxDistY));
+  }
+
+  let gazeLockedByNode = false;
+
+  function handlePointerMove(e) {
+    if (gazeLockedByNode) return;
+    updateTargetFromPoint(e.clientX, e.clientY);
+  }
+
+  function handleTouchMove(e) {
+    if (gazeLockedByNode) return;
+    if (e.touches && e.touches.length > 0) {
+      updateTargetFromPoint(e.touches[0].clientX, e.touches[0].clientY);
     }
   }
 
-  function drawParticles(time) {
-    particles.forEach((particle) => {
-      particle.phase += 0.008;
+  function resetTarget() {
+    if (gazeLockedByNode) return;
+    targetX = 0;
+    targetY = 0;
+  }
 
-      if (!reduceMotion) {
-        particle.y -= particle.speed;
+  stage.querySelectorAll('.veyl-nav-node[data-gx]').forEach((node) => {
+    const lock = () => {
+      gazeLockedByNode = true;
+      targetX = parseFloat(node.dataset.gx || '0');
+      targetY = parseFloat(node.dataset.gy || '0');
+    };
+    const unlock = () => { gazeLockedByNode = false; };
+    node.addEventListener('mouseenter', lock);
+    node.addEventListener('mouseleave', unlock);
+    node.addEventListener('focus', lock);
+    node.addEventListener('blur', unlock);
+  });
 
-        if (particle.y < -5) {
-          particle.y = height + 5;
-          particle.x = Math.random() * width;
-        }
+  function triggerBlink() {
+    if (isBlinking || !blinkTop || !blinkBottom) return;
+    isBlinking = true;
+    blinkTop.style.transform = 'translateY(0%)';
+    blinkBottom.style.transform = 'translateY(0%)';
+
+    setTimeout(() => {
+      blinkTop.style.transform = 'translateY(-100%)';
+      blinkBottom.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        isBlinking = false;
+      }, 180);
+    }, 125);
+  }
+
+  function startAutoBlink() {
+    clearInterval(blinkInterval);
+    if (!autoBlinkEnabled) return;
+    blinkInterval = setInterval(() => {
+      if (autoBlinkEnabled && !document.hidden) {
+        triggerBlink();
       }
-
-      const twinkle =
-        0.65 + Math.sin(time * 0.001 + particle.phase) * 0.35;
-
-      ctx.beginPath();
-
-      ctx.arc(
-        particle.x,
-        particle.y,
-        Math.max(0, particle.radius),
-        0,
-        Math.PI * 2
-      );
-
-      ctx.fillStyle =
-        `rgba(201,164,93,${particle.alpha * twinkle})`;
-
-      ctx.fill();
-    });
+    }, 5000);
   }
 
-  function drawEnergy(time) {
-    const centerX = width / 2;
-    const centerY = height / 2;
+  // Pointer tracking over the whole section (and also keep responsive when pointer is nearby)
+  stage.addEventListener('pointermove', handlePointerMove, { passive: true });
+  stage.addEventListener('pointerleave', resetTarget, { passive: true });
+  stage.addEventListener('touchmove', handleTouchMove, { passive: true });
 
-    const radius = Math.max(
-      0,
-      Math.min(width, height) * 0.32
-    );
-
-    if (radius <= 0) return;
-
-    ctx.save();
-
-    ctx.translate(centerX, centerY);
-
-    const rotation = reduceMotion ? 0 : time * 0.00012;
-
-    ctx.rotate(rotation);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-
-    ctx.strokeStyle = "rgba(201,164,93,0.12)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
-
-    ctx.strokeStyle = "rgba(220,35,50,0.13)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    for (let i = 0; i < 48; i++) {
-      const angle = (Math.PI * 2 * i) / 48;
-
-      const innerRadius = radius * 0.96;
-      const outerRadius =
-        radius * (i % 4 === 0 ? 1.045 : 1.015);
-
-      const x1 = Math.cos(angle) * innerRadius;
-      const y1 = Math.sin(angle) * innerRadius;
-
-      const x2 = Math.cos(angle) * outerRadius;
-      const y2 = Math.sin(angle) * outerRadius;
-
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-
-      ctx.strokeStyle =
-        i % 4 === 0
-          ? "rgba(201,164,93,0.55)"
-          : "rgba(201,164,93,0.2)";
-
-      ctx.lineWidth = i % 4 === 0 ? 1.5 : 1;
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
-  function drawPointerEnergy() {
-    if (!mouse.active) return;
-
-    const dx = smooth.x;
-    const dy = smooth.y;
-
-    const gradient = ctx.createRadialGradient(
-      dx,
-      dy,
-      0,
-      dx,
-      dy,
-      110
-    );
-
-    gradient.addColorStop(0, "rgba(220,35,50,0.12)");
-    gradient.addColorStop(0.45, "rgba(220,35,50,0.035)");
-    gradient.addColorStop(1, "rgba(220,35,50,0)");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(
-      Math.max(0, dx - 110),
-      Math.max(0, dy - 110),
-      220,
-      220
-    );
-  }
-
-  function animate(time = 0) {
-    if (!root.isConnected) {
-      cancelAnimationFrame(animationFrame);
+  // Main animation loop
+  let raf = null;
+  function animate() {
+    if (!stage.isConnected) {
+      if (raf) cancelAnimationFrame(raf);
+      clearInterval(blinkInterval);
       return;
     }
 
-    if (!width || !height) {
-      animationFrame = requestAnimationFrame(animate);
-      return;
-    }
+    // Smooth linear interpolation
+    currentX = lerp(currentX, targetX, 0.085);
+    currentY = lerp(currentY, targetY, 0.085);
 
-    if (!mouse.active) {
-      mouse.targetX = width / 2;
-      mouse.targetY = height / 2;
-    }
+    // Multi-layer parallax offsets
+    const irisX = currentX * 42;
+    const irisY = currentY * 20;
 
-    if (!reduceMotion) {
-      smooth.x += (mouse.targetX - smooth.x) * 0.065;
-      smooth.y += (mouse.targetY - smooth.y) * 0.065;
-    } else {
-      smooth.x = mouse.targetX;
-      smooth.y = mouse.targetY;
-    }
+    const pupilX = currentX * 62;
+    const pupilY = currentY * 26;
 
-    ctx.clearRect(0, 0, width, height);
+    const frameX = currentX * 8;
+    const frameY = currentY * 5;
+    const frameTilt = currentX * 1.4;
 
-    drawParticles(time);
-    drawEnergy(time);
-    drawPointerEnergy();
+    // Apply transforms
+    irisGroup.setAttribute('transform', `translate(${irisX.toFixed(2)}, ${irisY.toFixed(2)})`);
+    pupilGroup.setAttribute('transform', `translate(${pupilX.toFixed(2)}, ${pupilY.toFixed(2)})`);
 
-    updateCharacter();
+    // Keep vertical slit pupil locked at 100% scale around center (350, 280)
+    const scaleTransform = `translate(350, 280) scale(${FIXED_DILATION.toFixed(3)}, 1) translate(-350, -280)`;
+    pupilHalo.setAttribute('transform', scaleTransform);
+    pupilCore.setAttribute('transform', scaleTransform);
 
-    animationFrame = requestAnimationFrame(animate);
+    outerFrameGroup.setAttribute(
+      'transform',
+      `translate(${frameX.toFixed(2)}, ${frameY.toFixed(2)}) rotate(${frameTilt.toFixed(2)}, 350, 280)`
+    );
+
+    raf = requestAnimationFrame(animate);
   }
 
-  root.addEventListener("pointermove", updatePointer, {
-    passive: true
-  });
-
-  root.addEventListener("pointerleave", resetPointer, {
-    passive: true
-  });
-
-  if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(resizeCanvas).observe(root);
-  }
-
-  window.addEventListener("resize", resizeCanvas, {
-    passive: true
-  });
-
-  resizeCanvas();
-
-  mouse.targetX = width / 2;
-  mouse.targetY = height / 2;
-  smooth.x = width / 2;
-  smooth.y = height / 2;
-
-  animationFrame = requestAnimationFrame(animate);
+  animate();
+  startAutoBlink();
 }
 
 applyPrefs();
 updateOperatorLabel();
 setView(state.prefs.rememberView ? state.lastView : state.prefs.defaultView);
-initVeylReactive();
+if (typeof initVeylReactive === "function") initVeylReactive();
 setInterval(() => {
   updateClock();
   updateTimers();

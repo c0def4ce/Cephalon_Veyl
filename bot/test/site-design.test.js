@@ -35,8 +35,9 @@ test("navigation and skip link are keyboard accessible", () => {
   const html = read("index.html");
   const css = read("styles.css");
   assert.match(html, /<a class="skip-link" href="#mainContent">/);
-  assert.match(html, /<main class="main-area" id="mainContent">/);
-  assert.match(html, /id="menuToggle"[^>]*aria-controls="sidebar"[^>]*aria-expanded="false"/);
+  assert.match(html, /<main[^>]*class="[^"]*main-area[^"]*"[^>]*id="mainContent"/);
+  assert.match(html, /id="menuToggle"[^>]*aria-controls="[^"]+"[^>]*aria-expanded="false"/);
+  assert.match(html, /id="orbitNav"[^>]*aria-label=/);
   assert.match(css, /\.skip-link:focus/);
   assert.match(css, /:focus-visible/);
 });
