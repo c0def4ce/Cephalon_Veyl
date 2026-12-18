@@ -1540,7 +1540,8 @@ function positionOrbitNodes() {
     requestAnimationFrame(() => positionOrbitNodes());
     return;
   }
-  const radius = size * 0.42;
+  // Radius tuned so icons orbit around Veyl's silhouette (center of backdrop)
+  const radius = size * 0.455;
   const total = nodes.length;
   nodes.forEach((node, i) => {
     const angleDeg = -90 + (i * 360) / total; // start at 12 o'clock

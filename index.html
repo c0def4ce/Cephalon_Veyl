@@ -28,12 +28,12 @@
   <a class="skip-link" href="#mainContent">Skip to content</a>
   <button id="menuToggle" class="sr-only" type="button" aria-controls="orbitNav" aria-expanded="false" aria-label="Open navigation">Menu</button>
 
-  <!-- Full-bleed Cephalon Veyl space backdrop (updated asset) -->
+  <!-- Cephalon Veyl in space (base image) -->
   <div class="space-backdrop-fallback" id="backdropFallback" aria-hidden="true"></div>
   <img
     id="spaceBackdrop"
     src="assets/cephalon_veyl_space.png"
-    alt="Cephalon Veyl in Corpus-infested deep space"
+    alt="Cephalon Veyl in deep space"
     class="space-backdrop"
     fetchpriority="high"
     decoding="async"
@@ -41,7 +41,6 @@
     onload="var fb=document.getElementById('backdropFallback'); if(fb) fb.style.display='none';"
   >
   <div class="space-vignette" aria-hidden="true"></div>
-  <div class="space-grid" aria-hidden="true"></div>
 
   <header class="space-header">
     <div class="space-brand">
@@ -73,9 +72,10 @@
   <main class="main-area space-main" id="mainContent">
     <div class="space-center-copy">
       <p class="space-kicker"><span class="tiny-diamond" aria-hidden="true"></span>CEPHALON VEYL // ORBITER COMMAND INTERFACE</p>
-      <p class="space-hint">Select a system node to open its relay window.</p>
+      <p class="space-hint">Select a system node.</p>
     </div>
 
+    <!-- Centered orbit around Cephalon Veyl (main view) -->
     <nav class="orbit-stage" id="orbitNav" aria-label="Navigation operations">
       <div class="orbit-ring" id="orbitRing">
         <button class="orbit-node" data-view="Overview" aria-label="Overview">
