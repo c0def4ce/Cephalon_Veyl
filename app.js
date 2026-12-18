@@ -1734,7 +1734,12 @@ function initVeylReactive() {
 
 applyPrefs();
 updateOperatorLabel();
-setView(state.prefs.rememberView ? state.lastView : state.prefs.defaultView);
+// Default landing: show Cephalon Veyl + orbit icon links only (no subwindow auto-open on load/refresh)
+closeSubwindow();
+positionOrbitNodes();
+updateClock();
+refreshWorldState();
+refreshRelayHealth();
 if (typeof initVeylReactive === "function") initVeylReactive();
 setInterval(() => {
   updateClock();
