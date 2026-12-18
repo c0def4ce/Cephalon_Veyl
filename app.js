@@ -141,10 +141,10 @@ const viewCopy = {
   "Settings": ["System <em>Configuration.</em>", "Manage your account, preferences and companion settings."]
 };
 
-const content = document.querySelector(".content");
-const originalContent = content.innerHTML;
+const content = document.getElementById("subwindowBody") || document.querySelector(".content");
+const originalContent = content ? content.innerHTML : "";
 const breadcrumb = document.getElementById("breadcrumbCurrent");
-const toast = document.getElementById("toast");
+const toast = document.getElementById("toast") || Object.assign(document.createElement("div"), { id: "toast", className: "toast" });
 const clone = value => JSON.parse(JSON.stringify(value));
 let toastTimer;
 let state = loadState();
@@ -638,6 +638,7 @@ function warframeItemIcon(name) {
 
 function showToast(message) {
   if (!state.prefs.toasts) return;
+  if (!toast.isConnected) document.body.appendChild(toast);
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(toastTimer);
@@ -894,7 +895,7 @@ function moduleShell(view) {
   return `<section class="welcome-row">
       <div class="welcome-heading"><div class="eyebrow"><span class="eyebrow-line"></span> ORBITER // ${view.toUpperCase()}</div>
       <h1>${title}</h1><p class="subheading">${subtitle}</p></div>
-      <div class="welcome-side">${artwork ? `<div class="welcome-artwork">${primeIcon(artwork[0], "welcome-icon")}<span>${artwork[1]}</span></div>` : ""}<div class="date-block"><span>ORBITER LOCAL TIME</span><strong id="clock">--:--:--</strong><small id="dateLabel">LOCAL TIME</small></div></div>
+      <div class="welcome-side">${artwork ? `<div class="welcome-artwork">${primeIcon(artwork[0], "welcome-icon")}<span>${artwork[1]}</span></div>` : ""}<div class="date-block"><span>ORBITER LOCAL TIME</span><strong data-clock>--:--:--</strong><small data-date-label>LOCAL TIME</small></div></div>
     </section>${modules[view].markup(filters[view])}
     <footer class="footer"><span>CEPHALON VEYL // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION · WARFRAME ASSETS © DIGITAL EXTREMES</span></footer>`;
 }
@@ -1188,9 +1189,9 @@ async function refreshWorldState() {
 
 function refreshResults() {
   const module = modules[currentView];
-  const target = content.querySelector("[data-results]");
+  const target = content ? content.querySelector("[data-results]") : null;
   if (module && module.results && target) target.innerHTML = module.results(filters[currentView]);
-  if (currentView === "World State") content.querySelector(".module-panel .panel-footnote")?.replaceChildren(Object.assign(document.createElement("span"), { className: "pulse-dot" }), document.createTextNode(` ${worldStateNote()}`));
+  if (currentView === "World State" && content) content.querySelector(".module-panel .panel-footnote")?.replaceChildren(Object.assign(document.createElement("span"), { className: "pulse-dot" }), document.createTextNode(` ${worldStateNote()}`));
   updateTimers();
 }
 
@@ -1403,10 +1404,10 @@ function onAction(event) {
 
 function updateClock() {
   const now = new Date();
-  const clock = document.getElementById("clock");
-  const date = document.getElementById("dateLabel");
-  if (clock) clock.textContent = now.toLocaleTimeString([], { hour12: false });
-  if (date) date.textContent = now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+  const time = now.toLocaleTimeString([], { hour12: false });
+  const dateText = now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+  document.querySelectorAll("#clock,[data-clock]").forEach(el => { el.textContent = time; });
+  document.querySelectorAll("#dateLabel,[data-date-label]").forEach(el => { el.textContent = dateText; });
 }
 
 function updateTimers() {
@@ -1415,9 +1416,11 @@ function updateTimers() {
   });
 }
 
-content.addEventListener("input", onControl);
-content.addEventListener("change", onControl);
-content.addEventListener("click", onAction);
+if (content) {
+  content.addEventListener("input", onControl);
+  content.addEventListener("change", onControl);
+  content.addEventListener("click", onAction);
+}
 
 updateOverviewWorldState();
 refreshWorldState();
