@@ -2781,18 +2781,29 @@ body.space-site {
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: 18px;
+  bottom: 14px;
   width: auto;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
   gap: 16px;
-  color: #756e63;
+  color: #8a847a;
   font-size: 9px;
-  letter-spacing: .18em;
+  letter-spacing: .14em;
   text-transform: uppercase;
   pointer-events: none;
+  z-index: 20;
+}
+.space-footer .footer-left { justify-self: start; text-align: left; }
+.space-footer .footer-center { justify-self: center; display: flex; align-items: flex-end; }
+.space-footer .footer-right { justify-self: end; text-align: right; max-width: 520px; }
+.space-footer .footer-emblem {
+  display: block;
+  width: min(320px, 34vw);
+  height: auto;
+  opacity: .92;
+  filter: drop-shadow(0 2px 10px rgba(0,0,0,.65));
 }
 
 /* Sub-window */
@@ -2931,22 +2942,4 @@ body.space-site .main-area{max-width:none;padding:120px 24px 28px;width:100%;mar
 
 
 
-/* Centered Cephalon Veyl (separate from background) */
-.orbit-hero {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  z-index: 2;
-}
-.orbit-hero-image {
-  width: min(40vmin, 430px);
-  max-width: 52%;
-  height: auto;
-  max-height: min(56vmin, 560px);
-  object-fit: contain;
-  filter: drop-shadow(0 0 24px rgba(255, 30, 40, 0.10)) drop-shadow(0 16px 44px rgba(0,0,0,.6));
-  user-select: none;
-}
 .orbit-ring { z-index: 6; }
