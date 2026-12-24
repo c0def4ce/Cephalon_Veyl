@@ -1204,7 +1204,7 @@ function closeSubwindow() {
   if (bc) bc.textContent = "OVERVIEW";
 }
 
-function setView(view) {
+function setView(view, sourceEl) {
   if (!(view in viewCopy)) view = "Overview";
   currentView = view;
   if (state.prefs.rememberView) {
@@ -1216,14 +1216,12 @@ function setView(view) {
   document.querySelectorAll(".veyl-nav-node[data-view], .radial-icon[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
   const bc = document.getElementById("breadcrumbCurrent");
   if (bc) bc.textContent = view.toUpperCase();
-  const chatChannels = {
-    Overview: "orbiter", Settings: "orbiter",
-    "Progress Tracker": "clan", Discord: "clan", Notifications: "clan",
-    "World State": "region", Market: "region", "Riven Watch": "region",
-    "Lich Intel": "region", "Relic Tracker": "region", "Drop Finder": "region"
-  };
-  const activeChannel = chatChannels[view] || "orbiter";
-  document.querySelectorAll(".chat-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === activeChannel));
+  const eyebrow = document.getElementById("subwindowEyebrow");
+  if (eyebrow) {
+    const navButton = sourceEl || Array.from(document.querySelectorAll(".radial-icon[data-view], .veyl-nav-node[data-view], .nav-item[data-view]"))
+      .find(item => item.dataset.view === view);
+    eyebrow.textContent = navButton?.dataset.name || navButton?.getAttribute("aria-label") || view;
+  }
 
   const title = document.getElementById("subwindowTitle");
   const sub = document.getElementById("subwindowSub");
@@ -1452,7 +1450,7 @@ document.addEventListener("click", event => {
   const navigation = event.target.closest("[data-view]");
   if (navigation) {
     event.preventDefault();
-    setView(navigation.dataset.view);
+    setView(navigation.dataset.view, navigation);
     return;
   }
 
