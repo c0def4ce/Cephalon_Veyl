@@ -1913,3 +1913,184 @@ setInterval(() => {
   updateClock();
   updateTimers();
 }, 1000);
+
+/* Cephalon Veyl eye tracking (integrated from eyeball_test.html) */
+(() => {
+  const EYE_CONFIG = {
+    box: { x: 0.407, y: 0.354, w: 0.19, h: 0.132 },
+    almond: { rxFactor: 0.478, ryFactor: 0.465, curve: 1.084 },
+    warp: { maxDxFactor: 0.181, maxDyFactor: 0.18, falloffPower: 1.25, bulge: 0.137 },
+    smoothing: 0.16,
+    quantization: 160
+  };
+
+  const img = document.getElementById('cephalonAvatar');
+  const canvas = document.getElementById('cephalonEye');
+  if (!img || !canvas) return;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+
+  const srcCanvas = document.createElement('canvas');
+  const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+  const workCanvas = document.createElement('canvas');
+  const workCtx = workCanvas.getContext('2d');
+  if (!srcCtx || !workCtx) return;
+
+  let ready = false;
+  let srcImageData = null;
+  let target = { x: 0, y: 0 };
+  let current = { x: 0, y: 0 };
+  let lastQuant = { x: 999, y: 999 };
+
+  function traceAlmondPath(c, cx, cy, rx, ry) {
+    c.beginPath();
+    c.moveTo(cx - rx, cy);
+    c.quadraticCurveTo(cx, cy - ry * EYE_CONFIG.almond.curve, cx + rx, cy);
+    c.quadraticCurveTo(cx, cy + ry * EYE_CONFIG.almond.curve, cx - rx, cy);
+    c.closePath();
+  }
+
+  function prepareSource() {
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) return;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    canvas.width = w;
+    canvas.height = h;
+
+    const sx = Math.round(w * EYE_CONFIG.box.x);
+    const sy = Math.round(h * EYE_CONFIG.box.y);
+    const sw = Math.max(2, Math.round(w * EYE_CONFIG.box.w));
+    const sh = Math.max(2, Math.round(h * EYE_CONFIG.box.h));
+
+    srcCanvas.width = sw;
+    srcCanvas.height = sh;
+    workCanvas.width = sw;
+    workCanvas.height = sh;
+
+    srcCtx.clearRect(0, 0, sw, sh);
+    srcCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    try {
+      srcImageData = srcCtx.getImageData(0, 0, sw, sh);
+      ready = true;
+      lastQuant = { x: 999, y: 999 };
+    } catch (err) {
+      ready = false;
+    }
+  }
+
+  function renderWarpedEye(gx, gy) {
+    if (!ready || !srcImageData) return;
+    const sw = srcCanvas.width;
+    const sh = srcCanvas.height;
+    const src = srcImageData.data;
+    const outData = workCtx.createImageData(sw, sh);
+    const dst = outData.data;
+
+    const cx = sw * 0.5;
+    const cy = sh * 0.5;
+    const rx = sw * 0.48;
+    const ry = sh * 0.46;
+    const maxDx = sw * EYE_CONFIG.warp.maxDxFactor;
+    const maxDy = sh * EYE_CONFIG.warp.maxDyFactor;
+
+    for (let y = 0; y < sh; y++) {
+      const ny = (y - cy) / ry;
+      const ny2 = ny * ny;
+      for (let x = 0; x < sw; x++) {
+        const nx = (x - cx) / rx;
+        const r2 = nx * nx + ny2;
+        let sampleX = x;
+        let sampleY = y;
+        if (r2 < 1.0) {
+          const falloff = Math.pow(1 - r2, EYE_CONFIG.warp.falloffPower);
+          const bulge = 1 - EYE_CONFIG.warp.bulge * falloff;
+          sampleX = cx + (x - cx) * bulge - gx * maxDx * falloff;
+          sampleY = cy + (y - cy) * bulge - gy * maxDy * falloff;
+        }
+        const x0 = Math.max(0, Math.min(sw - 1, Math.floor(sampleX)));
+        const y0 = Math.max(0, Math.min(sh - 1, Math.floor(sampleY)));
+        const x1 = Math.max(0, Math.min(sw - 1, x0 + 1));
+        const y1 = Math.max(0, Math.min(sh - 1, y0 + 1));
+        const fx = sampleX - x0;
+        const fy = sampleY - y0;
+        const i00 = (y0 * sw + x0) * 4;
+        const i10 = (y0 * sw + x1) * 4;
+        const i01 = (y1 * sw + x0) * 4;
+        const i11 = (y1 * sw + x1) * 4;
+        const di = (y * sw + x) * 4;
+        for (let c = 0; c < 4; c++) {
+          const top = src[i00 + c] + (src[i10 + c] - src[i00 + c]) * fx;
+          const bot = src[i01 + c] + (src[i11 + c] - src[i01 + c]) * fx;
+          dst[di + c] = top + (bot - top) * fy;
+        }
+      }
+    }
+
+    workCtx.putImageData(outData, 0, 0);
+    workCtx.save();
+    workCtx.globalCompositeOperation = 'destination-in';
+    const feather = workCtx.createRadialGradient(cx, cy, Math.min(sw, sh) * 0.12, cx, cy, Math.max(sw, sh) * 0.50);
+    feather.addColorStop(0, 'rgba(0,0,0,1)');
+    feather.addColorStop(0.75, 'rgba(0,0,0,0.85)');
+    feather.addColorStop(1, 'rgba(0,0,0,0)');
+    workCtx.fillStyle = feather;
+    workCtx.fillRect(0, 0, sw, sh);
+    workCtx.restore();
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const dx = Math.round(w * EYE_CONFIG.box.x);
+    const dy = Math.round(h * EYE_CONFIG.box.y);
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    traceAlmondPath(ctx, dx + sw * 0.5, dy + sh * 0.5, sw * EYE_CONFIG.almond.rxFactor, sh * EYE_CONFIG.almond.ryFactor);
+    ctx.clip();
+    const socketFill = ctx.createRadialGradient(dx + sw * 0.5, dy + sh * 0.5, 2, dx + sw * 0.5, dy + sh * 0.5, sw * 0.48);
+    socketFill.addColorStop(0, '#3a0505');
+    socketFill.addColorStop(0.7, '#220303');
+    socketFill.addColorStop(1, 'rgba(20, 2, 2, 0)');
+    ctx.fillStyle = socketFill;
+    ctx.fillRect(dx, dy, sw, sh);
+    ctx.drawImage(workCanvas, dx, dy);
+    ctx.restore();
+  }
+
+  function updatePointer(clientX, clientY) {
+    const r = img.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const cx = r.left + r.width * (EYE_CONFIG.box.x + EYE_CONFIG.box.w / 2);
+    const cy = r.top + r.height * (EYE_CONFIG.box.y + EYE_CONFIG.box.h / 2);
+    const nx = (clientX - cx) / (r.width * 0.25);
+    const ny = (clientY - cy) / (r.height * 0.20);
+    const mag = Math.hypot(nx, ny);
+    const scale = mag > 1 ? 1 / mag : 1;
+    target.x = nx * scale;
+    target.y = ny * scale;
+  }
+
+  window.addEventListener('pointermove', (e) => updatePointer(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  document.addEventListener('mouseleave', () => { target.x = 0; target.y = 0; });
+
+  function tick() {
+    current.x += (target.x - current.x) * EYE_CONFIG.smoothing;
+    current.y += (target.y - current.y) * EYE_CONFIG.smoothing;
+    if (ready) {
+      const qx = Math.round(current.x * EYE_CONFIG.quantization);
+      const qy = Math.round(current.y * EYE_CONFIG.quantization);
+      if (qx !== lastQuant.x || qy !== lastQuant.y) {
+        lastQuant = { x: qx, y: qy };
+        renderWarpedEye(current.x, current.y);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  img.addEventListener('load', prepareSource);
+  if (img.complete) prepareSource();
+  tick();
+})();

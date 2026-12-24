@@ -65,13 +65,17 @@
     <!-- Radial Stage Viewport: Cephalon Veyl centered, orbital links spinning around him -->
     <nav class="radial-stage" id="radialStage" aria-label="Navigation operations">
       <!-- Layer 1: Cephalon Veyl (static centerpiece) -->
-      <img
-        src="assets/Cephalon_Veyl.png"
-        alt="Cephalon Veyl"
-        class="center-avatar"
-        decoding="async"
-        fetchpriority="high"
-      >
+      <div class="center-avatar-wrap">
+        <img
+          src="assets/Cephalon_Veyl.png"
+          alt="Cephalon Veyl"
+          class="center-avatar"
+          id="cephalonAvatar"
+          decoding="async"
+          fetchpriority="high"
+        >
+        <canvas id="cephalonEye" class="center-avatar-eye" aria-hidden="true"></canvas>
+      </div>
 
       <!-- Layer 2: Radial orbital navigation ring (spin enabled, guides off) -->
             <div class="radial-menu spinning" id="radialMenu">
