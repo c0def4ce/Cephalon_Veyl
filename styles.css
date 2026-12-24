@@ -3067,8 +3067,12 @@ body.space-site {
   .overview-stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
 @media (max-width: 900px) {
-  .space-header { flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px 18px; }
-  .space-header-actions { width: 100%; justify-content: flex-end; }
+  .space-header { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; }
+  .space-header-actions { width: 100%; justify-content: flex-start; }
+  .space-brand-copy { max-width: min(78vw, 360px); }
+  .space-title-logo { max-height: 58px; }
+  .space-clock { font-size: 12px; }
+  .space-clock strong { font-size: 14px; }
   .overview-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 620px) {
@@ -3078,11 +3082,30 @@ body.space-site {
     --radius-offset: 32px;
     --orbit-y-offset: -14px;
   }
-  .space-main { padding: 150px 14px 18px; }
+  .space-header { padding: 12px 14px; gap: 8px; }
+  .space-brand-copy { max-width: min(82vw, 300px); }
+  .space-title-logo { max-height: 48px; }
+  .space-sub { font-size: 9px; letter-spacing: .16em; gap: 8px; }
+  .space-corrupt { gap: 10px; }
+  .space-online { font-size: 10px; letter-spacing: .22em; margin-top: 6px; }
+  .space-clock { font-size: 11px; gap: 4px; }
+  .space-clock strong { font-size: 13px; }
+  .space-main { padding: 132px 12px 16px; }
   .radial-icon { width: 46px; height: 46px; }
   .orbit-icon { width: 24px; height: 24px; }
   .orbit-label { font-size: 8px; letter-spacing: .08em; }
-  .subwindow { width: calc(100vw - 20px); bottom: 10px; max-height: 68vh; }
+  .subwindow { width: calc(100vw - 16px); bottom: 8px; max-height: 72vh; }
+  .subwindow-head { padding: 10px 12px; }
+  .subwindow-title-row { padding: 14px 14px 10px; }
+  .subwindow-title { font-size: clamp(22px, 7vw, 32px); line-height: 1.05; }
+  .subwindow-sub { font-size: 12px; line-height: 1.55; }
+  .subwindow-body { padding: 0 12px 14px; }
+  .module-panel { padding: 14px 12px; }
+  .module-panel h3 { font-size: 18px; line-height: 1.2; }
+  .module-panel .muted-note, .module-panel p { font-size: 13px; line-height: 1.6; }
+  .metric-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .metric-card { padding: 10px; }
+  .metric-value { font-size: 20px; }
   .overview-stats { grid-template-columns: 1fr 1fr; }
   .space-footer { font-size: 8px; gap: 8px; grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .space-footer .footer-left, .space-footer .footer-right { justify-self: center; text-align: center; }
