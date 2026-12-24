@@ -158,3 +158,13 @@ NOTES
 - World-state data comes from the warframestat.us community API (unofficial) and is cached/checked on a schedule (not millisecond real-time).
 - Dashboard notification routing can send updates for alerts, arbitration, sortie, Archon Hunt, Void Trader, daily deals, events, news, and Coda rotation to configured channels.
 - Account linking stores only the minimum needed link/verification/progress records in D1; no Warframe passwords are stored.
+
+## Warframe Account Sync
+- /profile [member]
+  - Show linked Warframe account and last sync summary.
+- /progress [member]
+  - Show synced Warframe progression summary (public profile fields only).
+- /sync
+  - Queue a profile refresh. If server-side fetch is blocked, use the dashboard/browser companion.
+- /sync-status
+  - Show sync status and recent snapshot history.
