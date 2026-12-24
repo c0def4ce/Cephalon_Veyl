@@ -2674,7 +2674,7 @@ body.space-site {
   grid-area: 1 / 1;
 }
 
-/* Layer 1: Cephalon Veyl � stays completely still while the ring spins */
+/* Layer 1: Cephalon Veyl — gentle gravitational drift while the ring spins */
 .center-avatar {
   width: var(--avatar-width);
   height: auto;
@@ -2683,7 +2683,7 @@ body.space-site {
   z-index: 1;
   filter: drop-shadow(0 0 24px rgba(255, 30, 45, .12)) drop-shadow(0 16px 46px rgba(0, 0, 0, .72));
   user-select: none;
-  animation: veyl-float 9.5s ease-in-out infinite alternate;
+  animation: veyl-float 7.92s ease-in-out infinite alternate;
   will-change: transform;
 }
 @keyframes veyl-float {
@@ -2692,7 +2692,7 @@ body.space-site {
   100% { transform: translate(-1px, -4px) rotate(-.25deg); }
 }
 
-/* Layer 2: Radial Icon Ring (spinning by default) */
+/* Layer 2: Radial Icon Ring (spinning by default, 25% slower) */
 .radial-menu {
   display: grid;
   place-items: center;
@@ -2700,7 +2700,7 @@ body.space-site {
   height: 100%;
   z-index: 2;
   translate: 0 var(--orbit-y-offset);
-  animation: orbit-spin 22s linear infinite;
+  animation: orbit-spin 29.33s linear infinite;
   animation-play-state: paused;
 }
 .radial-menu.spinning {
@@ -2713,7 +2713,7 @@ body.space-site {
 
 /* Counter-spin icon contents smoothly so they stay upright */
 .radial-menu.spinning .radial-icon-inner {
-  animation: icon-counter-spin 22s linear infinite;
+  animation: icon-counter-spin 29.33s linear infinite;
 }
 @keyframes icon-counter-spin {
   from { transform: rotate(0deg); }
