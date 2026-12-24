@@ -2700,7 +2700,7 @@ body.space-site {
   height: 100%;
   z-index: 2;
   translate: 0 var(--orbit-y-offset);
-  animation: orbit-spin 29.33s linear infinite;
+  animation: orbit-spin 58.66s linear infinite;
   animation-play-state: paused;
 }
 .radial-menu.spinning {
@@ -2713,7 +2713,7 @@ body.space-site {
 
 /* Counter-spin icon contents smoothly so they stay upright */
 .radial-menu.spinning .radial-icon-inner {
-  animation: icon-counter-spin 29.33s linear infinite;
+  animation: icon-counter-spin 58.66s linear infinite;
 }
 @keyframes icon-counter-spin {
   from { transform: rotate(0deg); }
