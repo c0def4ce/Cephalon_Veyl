@@ -1198,7 +1198,7 @@ function closeSubwindow() {
   if (!sw) return;
   sw.classList.remove("open");
   sw.setAttribute("aria-hidden", "true");
-  document.querySelectorAll(".orbit-node[data-view], .nav-item[data-view], .veyl-nav-node[data-view]").forEach(item => item.classList.remove("active"));
+  document.querySelectorAll(".radial-icon[data-view], .nav-item[data-view], .veyl-nav-node[data-view]").forEach(item => item.classList.remove("active"));
   currentView = "Overview";
   const bc = document.getElementById("breadcrumbCurrent");
   if (bc) bc.textContent = "OVERVIEW";
@@ -1213,7 +1213,7 @@ function setView(view) {
   }
   document.body.classList.toggle("interactive-view", view !== "Overview");
   document.querySelectorAll(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === view));
-  document.querySelectorAll(".veyl-nav-node[data-view], .orbit-node[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
+  document.querySelectorAll(".veyl-nav-node[data-view], .radial-icon[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
   const bc = document.getElementById("breadcrumbCurrent");
   if (bc) bc.textContent = view.toUpperCase();
 
@@ -1481,7 +1481,7 @@ if (menuToggle && sidebar) {
 }
 
 function spawnRadialSparks(originEl) {
-  const host = originEl.closest(".orbit-node") || originEl;
+  const host = originEl.closest(".radial-icon") || originEl;
   const rect = host.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
@@ -1516,35 +1516,11 @@ function spawnRadialSparks(originEl) {
 }
 
 document.addEventListener("click", (event) => {
-  const node = event.target.closest(".orbit-node");
+  const node = event.target.closest(".radial-icon");
   if (node) spawnRadialSparks(node);
 }, { capture: true });
 
-function positionOrbitNodes() {
-  const ring = document.getElementById("orbitRing");
-  if (!ring) return;
-  const nodes = Array.from(ring.querySelectorAll(".orbit-node"));
-  if (!nodes.length) return;
-  const rect = ring.getBoundingClientRect();
-  const size = Math.min(rect.width, rect.height);
-  if (!size || size < 50) {
-    requestAnimationFrame(() => positionOrbitNodes());
-    return;
-  }
-  const radius = size * 0.42;
-  const total = nodes.length;
-  nodes.forEach((node, i) => {
-    const angleDeg = -90 + (i * 360) / total;
-    const angleRad = (angleDeg * Math.PI) / 180;
-    const x = Math.cos(angleRad) * radius;
-    const y = Math.sin(angleRad) * radius;
-    node.style.left = (rect.width / 2 + x) + "px";
-    node.style.top = (rect.height / 2 + y) + "px";
-  });
-}
-window.addEventListener("resize", () => { positionOrbitNodes(); });
-window.addEventListener("load", () => { positionOrbitNodes(); });
-document.addEventListener("DOMContentLoaded", () => { positionOrbitNodes(); requestAnimationFrame(() => positionOrbitNodes()); });
+// Radial icon placement and spin are handled purely by CSS Grid (.radial-stage / .radial-menu).
 
 function initVeylReactive() {
   const stage = document.getElementById('veylInterface') || document.querySelector('[data-veyl-reactive]');
@@ -1715,7 +1691,6 @@ function initVeylReactive() {
 applyPrefs();
 updateOperatorLabel();
 closeSubwindow();
-positionOrbitNodes();
 updateClock();
 refreshWorldState();
 refreshRelayHealth();

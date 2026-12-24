@@ -28,11 +28,11 @@
   <a class="skip-link" href="#mainContent">Skip to content</a>
   <button id="menuToggle" class="sr-only" type="button" aria-controls="orbitNav" aria-expanded="false" aria-label="Open navigation">Menu</button>
 
-  <!-- Deep-space backdrop (Veyl image is separate, icons orbit it) -->
+  <!-- Corpus-infested deep-space backdrop; Cephalon Veyl and icons are separate layers -->
   <div class="space-backdrop-fallback" id="backdropFallback" aria-hidden="true"></div>
   <img
     id="spaceBackdrop"
-    src="assets/veyl_bg.png"
+    src="assets/CorpusInfestedSpace_Skybox_1920x1200.png"
     alt=""
     class="space-backdrop"
     fetchpriority="high"
@@ -76,92 +76,102 @@
       <p class="space-hint">Select a system node.</p>
     </div>
 
-    <!-- Centered orbit around Cephalon Veyl (main view) -->
-    <nav class="orbit-stage" id="orbitNav" aria-label="Navigation operations">
-      <div class="orbit-ring" id="orbitRing">
-        <button class="orbit-node" data-view="Overview" aria-label="Overview">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/lotus-emblem.png" alt="" width="52" height="52">
+    <!-- Radial Stage Viewport: Cephalon Veyl centered, orbital links spinning around him -->
+    <nav class="radial-stage" id="radialStage" aria-label="Navigation operations">
+      <!-- Layer 1: Cephalon Veyl (static centerpiece) -->
+      <img
+        src="assets/cephalon_veyl.png"
+        alt="Cephalon Veyl"
+        class="center-avatar"
+        decoding="async"
+        fetchpriority="high"
+      >
+
+      <!-- Layer 2: Radial orbital navigation ring (spin enabled, guides off) -->
+      <div class="radial-menu spinning" id="radialMenu">
+        <button type="button" class="radial-icon" data-view="Overview" data-name="Overview" data-angle="-90�" aria-label="Overview" style="--angle: -90deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/lotus-emblem.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Overview</span>
           </span>
-          <span class="orbit-label">Overview</span>
         </button>
 
-        <button class="orbit-node" data-view="World State" aria-label="World State">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-alert.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="World State" data-name="World State" data-angle="-57.27�" aria-label="World State" style="--angle: -57.27deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-alert.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">World State</span>
           </span>
-          <span class="orbit-label">World State</span>
         </button>
 
-        <button class="orbit-node" data-view="Progress Tracker" aria-label="Progress Tracker">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-warframe.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Progress Tracker" data-name="Progress" data-angle="-24.55�" aria-label="Progress" style="--angle: -24.55deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-warframe.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Progress</span>
           </span>
-          <span class="orbit-label">Progress</span>
         </button>
 
-        <button class="orbit-node" data-view="Market" aria-label="Market">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-market.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Market" data-name="Market" data-angle="8.18�" aria-label="Market" style="--angle: 8.18deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-market.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Market</span>
           </span>
-          <span class="orbit-label">Market</span>
         </button>
 
-        <button class="orbit-node" data-view="Riven Watch" aria-label="Riven Watch">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-mods.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Riven Watch" data-name="Riven Watch" data-angle="40.91�" aria-label="Riven Watch" style="--angle: 40.91deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-mods.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Riven Watch</span>
           </span>
-          <span class="orbit-label">Riven Watch</span>
         </button>
 
-        <button class="orbit-node" data-view="Lich Intel" aria-label="Lich Intel">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-archwing.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Lich Intel" data-name="Lich Intel" data-angle="73.64�" aria-label="Lich Intel" style="--angle: 73.64deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-archwing.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Lich Intel</span>
           </span>
-          <span class="orbit-label">Lich Intel</span>
         </button>
 
-        <button class="orbit-node" data-view="Relic Tracker" aria-label="Relic Tracker">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-relic.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Relic Tracker" data-name="Relics" data-angle="106.36�" aria-label="Relics" style="--angle: 106.36deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-relic.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Relics</span>
           </span>
-          <span class="orbit-label">Relics</span>
         </button>
 
-        <button class="orbit-node" data-view="Drop Finder" aria-label="Drop Finder">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-simaris.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Drop Finder" data-name="Drop Finder" data-angle="139.09�" aria-label="Drop Finder" style="--angle: 139.09deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-simaris.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Drop Finder</span>
           </span>
-          <span class="orbit-label">Drop Finder</span>
         </button>
 
-        <button class="orbit-node" data-view="Notifications" aria-label="Notifications">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-alert.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Notifications" data-name="Signals" data-angle="171.82�" aria-label="Signals" style="--angle: 171.82deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-alert.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Signals</span>
           </span>
-          <span class="orbit-label">Signals</span>
         </button>
 
-        <button class="orbit-node" data-view="Discord" aria-label="Discord Relay">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-link.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Discord" data-name="Discord Relay" data-angle="204.55�" aria-label="Discord Relay" style="--angle: 204.55deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-link.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Discord Relay</span>
           </span>
-          <span class="orbit-label">Discord Relay</span>
         </button>
 
-        <button class="orbit-node" data-view="Settings" aria-label="Settings">
-          <span class="orbit-icon-wrap">
-            <img class="orbit-icon" src="assets/warframe/prime/icon-gear.png" alt="" width="52" height="52">
+        <button type="button" class="radial-icon" data-view="Settings" data-name="Settings" data-angle="237.27�" aria-label="Settings" style="--angle: 237.27deg;">
+          <span class="radial-icon-inner">
+            <img class="orbit-icon" src="assets/warframe/prime/icon-gear.png" alt="" width="30" height="30" decoding="async">
+            <span class="orbit-label">Settings</span>
           </span>
-          <span class="orbit-label">Settings</span>
         </button>
       </div>
     </nav>
 
     <footer class="space-footer">
       <span class="footer-left">Developed by c0def4ce</span>
-      <span class="footer-center"><img src="assets/cv_sitefooter.png" alt="Cephalon Veyl" class="footer-emblem" decoding="async"></span>
-      <span class="footer-right">Unofficial - No affiliation with Digital Extremes or warframe.market.</span>
+      <span class="footer-center"><img src="assets/cv_sitefooter.png" alt="Credits: warframe.market and Warframe by Digital Extremes" class="footer-emblem" decoding="async"></span>
+      <span class="footer-right">Unofficial warframe companion: No affiliation with digital extremes / warframe.</span>
     </footer>
   </main>
 
