@@ -546,8 +546,6 @@ async function loadRivenReference() {
     rivenStats = normalizeRivenStats(statsResult.value);
     rivenStatsUnavailable = false;
   } else rivenStatsUnavailable = true;
-  // Keep the reference usable from genuine weekly DE trade records if the
-  // Warframe.market weapon catalogue is unavailable through the Worker.
   if (!rivenWeapons.length && rivenStats.length) {
     const byWeapon = new Map();
     for (const stat of rivenStats) {
@@ -718,7 +716,6 @@ async function fetchWarframeLinkState(forceGuildId) {
     }
     const guilds = Array.isArray(session.guilds) ? session.guilds : [];
 
-    // Also discover guilds where this user actually has a verified link (works across servers).
     let linkedGuilds = [];
     try {
       const lgRes = await fetch("/api/me/warframe-guilds", { credentials: "include" });
@@ -726,7 +723,6 @@ async function fetchWarframeLinkState(forceGuildId) {
       if (lgRes.ok && Array.isArray(lg.linkedGuilds)) linkedGuilds = lg.linkedGuilds;
     } catch {}
 
-    // Merge linked guilds into selectable list (even if session guild list is stale).
     const byId = new Map();
     for (const g of guilds) byId.set(g.id, { id: g.id, name: g.name || g.id });
     for (const lg of linkedGuilds) {
@@ -736,11 +732,9 @@ async function fetchWarframeLinkState(forceGuildId) {
 
     let guildId = warframeLinkState.guildId || "";
     if (!guildId) {
-      // Prefer a guild where the user is actually linked.
       guildId = linkedGuilds[0]?.guildId || mergedGuilds[0]?.id || "";
     }
     if (guildId && !mergedGuilds.some(g => g.id === guildId)) {
-      // Allow pasted/linked guild IDs not in merged list.
       mergedGuilds.unshift({ id: guildId, name: `Server (${guildId})` });
     }
 
@@ -774,7 +768,6 @@ function renderWarframeAccountPanel() {
   const signIn = `<a class="external-link" href="/auth/login?next=${encodeURIComponent(location.pathname + location.search)}" target="_blank" rel="noopener noreferrer">SIGN IN WITH DISCORD &rarr;</a>`;
   const refreshBtn = `<button class="secondary-button" type="button" data-action="refresh-warframe-link"${s.loading ? " disabled" : ""}>${s.loading ? "LOADING..." : "REFRESH LINK STATUS"}</button>`;
   if (!s.loaded && !s.loading) {
-    // lazy load on first render
     fetchWarframeLinkState().then(() => { if (currentView === "Progress Tracker" || currentView === "Settings") setView(currentView); });
   }
   if (s.loading && !s.loaded) {
@@ -903,7 +896,6 @@ function moduleShell(view) {
 function liveExpiry(value) {
   const timestamp = Date.parse(value || "");
   const remaining = timestamp - Date.now();
-  // Ignore malformed upstream rotations that would otherwise render century-long timers.
   return Number.isFinite(timestamp) && remaining > 0 && remaining <= 30 * 24 * 60 * 60 * 1000 ? timestamp : null;
 }
 
@@ -1230,7 +1222,6 @@ function setView(view) {
   const copy = viewCopy[view] || viewCopy["Overview"];
 
   if (view === "Overview") {
-    // Overview opens as a summary window too
     if (title) title.textContent = "Orbiter Overview";
     if (sub) sub.textContent = "Live origin system summary.";
     if (content) {
@@ -1255,7 +1246,7 @@ function setView(view) {
             <div class="panel-footnote"><span class="pulse-dot"></span> ${worldStateNote()}</div>
           </section>
         </div>`;
-      }
+    }
     openSubwindow();
     updateClock();
     updateOverviewWorldState();
@@ -1443,19 +1434,20 @@ document.addEventListener("error", event => {
 
 document.addEventListener("click", event => {
   const closeBtn = event.target.closest("#subwindowClose");
-  if (closeBtn) { closeSubwindow(); return; }
+  if (closeBtn) {
+    closeSubwindow();
+    return;
+  }
 
   const navigation = event.target.closest("[data-view]");
   if (navigation) {
     event.preventDefault();
-    const targetView = navigation.dataset.view;
-    setView(targetView);
+    setView(navigation.dataset.view);
     return;
   }
 
   const sw = document.getElementById("subwindow");
   if (sw && sw.classList.contains("open") && !event.target.closest(".subwindow-chrome")) {
-    // click outside panel closes it
     closeSubwindow();
   }
 });
@@ -1515,7 +1507,6 @@ function spawnRadialSparks(originEl) {
     document.body.appendChild(spark);
     spark.addEventListener("animationend", () => spark.remove(), { once: true });
   }
-  // core flash
   const flash = document.createElement("span");
   flash.className = "spark-flash";
   flash.style.left = cx + "px";
@@ -1540,11 +1531,10 @@ function positionOrbitNodes() {
     requestAnimationFrame(() => positionOrbitNodes());
     return;
   }
-  // Radius tuned so icons orbit around Veyl's silhouette (center of backdrop)
-  const radius = size * 0.48;
+  const radius = size * 0.42;
   const total = nodes.length;
   nodes.forEach((node, i) => {
-    const angleDeg = -90 + (i * 360) / total; // start at 12 o'clock
+    const angleDeg = -90 + (i * 360) / total;
     const angleRad = (angleDeg * Math.PI) / 180;
     const x = Math.cos(angleRad) * radius;
     const y = Math.sin(angleRad) * radius;
@@ -1570,7 +1560,6 @@ function initVeylReactive() {
 
   if (!stage || !eyeSvg || !outerFrameGroup || !irisGroup || !pupilGroup || !pupilHalo || !pupilCore) return;
 
-  // Generate radial telemetry fibers inside the iris
   if (irisFibers && !irisFibers.dataset.ready) {
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const fiberCount = 48;
@@ -1589,16 +1578,13 @@ function initVeylReactive() {
     irisFibers.dataset.ready = '1';
   }
 
-  // Tracking state (normalized -1 to 1)
   let targetX = 0;
   let targetY = 0;
   let currentX = 0;
   let currentY = 0;
 
-  // Dilation / focus locked permanently at 100%
   const FIXED_DILATION = 1.0;
 
-  // Blink state
   let isBlinking = false;
   const reduceMotion = !!(typeof state !== 'undefined' && state?.prefs?.reduceMotion) ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1682,12 +1668,10 @@ function initVeylReactive() {
     }, 5000);
   }
 
-  // Pointer tracking over the whole section (and also keep responsive when pointer is nearby)
   stage.addEventListener('pointermove', handlePointerMove, { passive: true });
   stage.addEventListener('pointerleave', resetTarget, { passive: true });
   stage.addEventListener('touchmove', handleTouchMove, { passive: true });
 
-  // Main animation loop
   let raf = null;
   function animate() {
     if (!stage.isConnected) {
@@ -1696,11 +1680,9 @@ function initVeylReactive() {
       return;
     }
 
-    // Smooth linear interpolation
     currentX = lerp(currentX, targetX, 0.085);
     currentY = lerp(currentY, targetY, 0.085);
 
-    // Multi-layer parallax offsets
     const irisX = currentX * 42;
     const irisY = currentY * 20;
 
@@ -1711,11 +1693,9 @@ function initVeylReactive() {
     const frameY = currentY * 5;
     const frameTilt = currentX * 1.4;
 
-    // Apply transforms
     irisGroup.setAttribute('transform', `translate(${irisX.toFixed(2)}, ${irisY.toFixed(2)})`);
     pupilGroup.setAttribute('transform', `translate(${pupilX.toFixed(2)}, ${pupilY.toFixed(2)})`);
 
-    // Keep vertical slit pupil locked at 100% scale around center (350, 280)
     const scaleTransform = `translate(350, 280) scale(${FIXED_DILATION.toFixed(3)}, 1) translate(-350, -280)`;
     pupilHalo.setAttribute('transform', scaleTransform);
     pupilCore.setAttribute('transform', scaleTransform);
@@ -1734,7 +1714,6 @@ function initVeylReactive() {
 
 applyPrefs();
 updateOperatorLabel();
-// Default landing: show Cephalon Veyl + orbit icon links only (no subwindow auto-open on load/refresh)
 closeSubwindow();
 positionOrbitNodes();
 updateClock();

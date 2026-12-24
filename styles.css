@@ -1,4 +1,3 @@
-
 /* ============================================================
    CEPHALON VEYL — PRIME OROKIN INTERFACE
    Black / Charcoal / Orokin Gold / Energy Red
@@ -2482,7 +2481,6 @@ textarea:focus-visible {
   .world-event-foot .event-timer { text-align: left; }
 }
 
-
 /* ============================================================
    SPACE SITE TRANSFORMATION (Cephalon Veyl in deep space)
    ============================================================ */
@@ -2594,13 +2592,14 @@ body.space-site {
 }
 .space-center-copy {
   position: absolute;
-  top: 96px;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
   margin: 0;
   pointer-events: none;
   width: min(92vw, 760px);
+  opacity: .72;
 }
 .space-kicker {
   margin: 0;
@@ -2623,17 +2622,18 @@ body.space-site {
 /* Orbit ring */
 .orbit-stage {
   position: relative;
-  width: min(78vmin, 820px);
-  height: min(78vmin, 820px);
+  width: min(76vmin, 780px);
+  height: min(76vmin, 780px);
   margin: 0 auto;
   flex: 0 0 auto;
 }
 .orbit-ring {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
 }
-/* subtle orbit guide rings */
 .orbit-ring::before,
 .orbit-ring::after {
   content: "";
@@ -2644,6 +2644,15 @@ body.space-site {
 }
 .orbit-ring::before { inset: 7%; border-color: rgba(201,164,93,.12); }
 .orbit-ring::after { inset: 24%; border-color: rgba(185,31,45,.08); }
+
+@keyframes veylOrbitFloat {
+  0%, 100% {
+    transform: translateY(-2px) scale(1.14);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.17);
+  }
+}
 
 .orbit-node {
   position: absolute;
@@ -2661,7 +2670,7 @@ body.space-site {
   border-radius: 16px;
   padding: 10px;
   cursor: pointer;
-  transition: transform .24s cubic-bezier(.22,1,.36,1), border-color .24s ease, background-color .24s ease;
+  transition: transform .24s cubic-bezier(.22,1,.36,1), border-color .24s ease, background-color .24s ease, box-shadow .24s ease;
   z-index: 5;
 }
 .orbit-icon-wrap {
@@ -2675,7 +2684,6 @@ body.space-site {
   width: 52px;
   height: 52px;
   object-fit: contain;
-  /* white by default */
   filter: brightness(0) invert(1) drop-shadow(0 0 6px rgba(255,255,255,.18));
   transition: filter .22s ease, transform .22s ease, opacity .22s ease;
   opacity: .92;
@@ -2692,20 +2700,23 @@ body.space-site {
   pointer-events: none;
 }
 
-/* Hover: white -> crimson/red */
+/* Hover: gravitational float + crimson/red glow */
 .orbit-node:hover,
 .orbit-node:focus-visible,
 .orbit-node.active {
   outline: none;
-  transform: scale(1.14);
-  border-color: rgba(255, 60, 70, .28);
-  background: radial-gradient(circle, rgba(255, 26, 26, .16) 0%, rgba(120, 10, 16, .10) 45%, transparent 72%);
+  animation: veylOrbitFloat 2.4s ease-in-out infinite;
+  border-color: rgba(255, 52, 66, .55);
+  background: radial-gradient(circle, rgba(255, 26, 38, .24) 0%, rgba(120, 10, 16, .12) 52%, transparent 75%);
+  box-shadow:
+    0 0 18px rgba(255, 30, 45, .55),
+    0 0 38px rgba(185, 24, 39, .35),
+    inset 0 0 14px rgba(255, 45, 58, .25);
 }
 .orbit-node:hover .orbit-icon,
 .orbit-node:focus-visible .orbit-icon,
 .orbit-node.active .orbit-icon {
-  /* crimson/red */
-  filter: brightness(0) saturate(100%) invert(18%) sepia(95%) saturate(6000%) hue-rotate(352deg) brightness(95%) contrast(115%) drop-shadow(0 0 10px rgba(255, 30, 40, .95)) drop-shadow(0 0 22px rgba(255, 40, 55, .55));
+  filter: brightness(0) saturate(100%) invert(18%) sepia(95%) saturate(6000%) hue-rotate(352deg) brightness(98%) contrast(115%) drop-shadow(0 0 12px rgba(255, 30, 45, .95)) drop-shadow(0 0 26px rgba(255, 20, 35, .75));
   opacity: 1;
 }
 .orbit-node:hover .orbit-label,
@@ -2800,9 +2811,11 @@ body.space-site {
 .space-footer .footer-right { justify-self: end; text-align: right; max-width: 520px; }
 .space-footer .footer-emblem {
   display: block;
-  width: min(320px, 34vw);
-  height: auto;
-  opacity: .92;
+  width: auto;
+  height: 28px;
+  max-width: 140px;
+  object-fit: contain;
+  opacity: .85;
   filter: drop-shadow(0 2px 10px rgba(0,0,0,.65));
 }
 
@@ -2911,7 +2924,7 @@ body.space-site {
 }
 
 @media (max-width: 1100px) {
-  .orbit-stage { width: min(82vmin, 680px); height: min(82vmin, 680px); }
+  .orbit-stage { width: min(80vmin, 660px); height: min(80vmin, 660px); }
 }
 @media (max-width: 1100px) {
   .overview-stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
@@ -2934,12 +2947,8 @@ body.space-site {
 }
 @media (prefers-reduced-motion: reduce) {
   .spark, .spark-flash { animation: none; display: none; }
-  .orbit-node, .subwindow { transition: none; }
+  .orbit-node, .subwindow { transition: none; animation: none; }
 }
 
 /* space layout guard */
 body.space-site .main-area{max-width:none;padding:120px 24px 28px;width:100%;margin:0;}
-
-
-
-.orbit-ring { z-index: 6; }
