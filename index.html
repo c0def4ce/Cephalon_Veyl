@@ -45,28 +45,14 @@
 
   <header class="space-header">
     <div class="space-brand">
-      <div class="space-brand-mark" aria-hidden="true">
-        <img src="assets/warframe/prime/icon-cephalon.png" alt="" width="28" height="28">
-      </div>
       <div class="space-brand-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span>ORBITER COMMAND INTERFACE</div>
-        <h1 class="space-title">CEPHALON <span>VEYL</span></h1>
-        <p class="space-sub">Origin System // Uplink Online <span class="pulse-dot" aria-hidden="true"></span></p>
+        <h1 class="space-title">Cephalon <span>Veyl</span></h1>
+        <p class="space-sub space-corrupt">system op<span class="corrupt-tag">&lt;--CORRUPT--&gt;</span></p>
+        <p class="space-online">ONLINE:0</p>
       </div>
     </div>
     <div class="space-header-actions">
-      <div class="system-status" aria-label="System status">
-        <span class="pulse-dot"></span>
-        <span>SYSTEM ONLINE</span>
-      </div>
-      <div class="space-clock">
-        <span>LOCAL SHIP TIME</span>
-        <strong id="clock">--:--:--</strong>
-      </div>
-      <a class="hud-pill" href="https://discord.com/oauth2/authorize?client_id=1579898887999725610&permissions=268446736&integration_type=0&scope=bot+applications.commands" target="_blank" rel="noopener noreferrer" title="Add Cephalon Veyl to your Discord server">
-        <span class="pulse-dot" style="background:var(--gold);box-shadow:0 0 8px var(--gold);"></span>
-        ADD TO SERVER
-      </a>
+      <div class="space-clock"><span class="clock-label">Local Time: </span><strong id="localTime">--:--</strong></div>
     </div>
   </header>
 
@@ -181,11 +167,20 @@
       <div class="subwindow-head">
         <div class="subwindow-head-left">
           <span class="tiny-diamond" aria-hidden="true"></span>
-          <span class="subwindow-eyebrow">ORBITER RELAY // SYSTEM WINDOW</span>
+          <span class="subwindow-eyebrow">ORBITER RELAY // CHAT UPLINK</span>
         </div>
         <button class="subwindow-close" id="subwindowClose" type="button" aria-label="Close window">
           <span aria-hidden="true">&times;</span>
         </button>
+      </div>
+      <div class="chat-tabs" aria-hidden="true">
+        <span class="chat-tab active" data-tab="orbiter">ORBITER</span>
+        <span class="chat-tab" data-tab="clan">CLAN</span>
+        <span class="chat-tab" data-tab="region">REGION</span>
+        <span class="chat-tab" data-tab="squad">SQUAD</span>
+        <span class="chat-tab" data-tab="pm">PM</span>
+        <span class="chat-tabs-spacer"></span>
+        <span class="chat-channel-status">ONLINE:0 <span class="pulse-dot"></span></span>
       </div>
       <div class="subwindow-title-row">
         <h2 class="subwindow-title" id="subwindowTitle">System</h2>
@@ -193,6 +188,11 @@
       </div>
       <div class="subwindow-body" id="subwindowBody">
         <!-- module content renders here -->
+      </div>
+      <div class="chat-composer" aria-hidden="true">
+        <span class="chat-prompt">&gt;</span>
+        <span class="chat-composer-text">CEPHALON VEYL // ENCRYPTED CHANNEL</span>
+        <span class="chat-composer-meta">LOCAL UPLINK</span>
       </div>
     </div>
   </section>

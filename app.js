@@ -1216,6 +1216,14 @@ function setView(view) {
   document.querySelectorAll(".veyl-nav-node[data-view], .radial-icon[data-view]").forEach(item => item.classList.toggle("active", item.dataset.view === view));
   const bc = document.getElementById("breadcrumbCurrent");
   if (bc) bc.textContent = view.toUpperCase();
+  const chatChannels = {
+    Overview: "orbiter", Settings: "orbiter",
+    "Progress Tracker": "clan", Discord: "clan", Notifications: "clan",
+    "World State": "region", Market: "region", "Riven Watch": "region",
+    "Lich Intel": "region", "Relic Tracker": "region", "Drop Finder": "region"
+  };
+  const activeChannel = chatChannels[view] || "orbiter";
+  document.querySelectorAll(".chat-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === activeChannel));
 
   const title = document.getElementById("subwindowTitle");
   const sub = document.getElementById("subwindowSub");
@@ -1398,6 +1406,8 @@ function updateClock() {
   const time = now.toLocaleTimeString([], { hour12: false });
   const dateText = now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
   document.querySelectorAll("#clock,[data-clock]").forEach(el => { el.textContent = time; });
+  const localTime = document.getElementById("localTime");
+  if (localTime) localTime.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   document.querySelectorAll("#dateLabel,[data-date-label]").forEach(el => { el.textContent = dateText; });
 }
 
