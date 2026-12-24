@@ -21,7 +21,7 @@ test("design tokens and component overrides implement the new direction", () => 
   assert.match(css, /--red-glow:/);
   assert.match(css, /background:\s*var\(--red-bright\)/);
   assert.match(css, /@keyframes pulse/);
-  assert.match(css, /\.orbiter-ambient/);
+  assert.match(css, /\.void-ambient/);
 });
 
 test("responsive layout covers desktop, tablet and mobile breakpoints", () => {
@@ -37,7 +37,7 @@ test("navigation and skip link are keyboard accessible", () => {
   assert.match(html, /<a class="skip-link" href="#mainContent">/);
   assert.match(html, /<main[^>]*class="[^"]*main-area[^"]*"[^>]*id="mainContent"/);
   assert.match(html, /id="menuToggle"[^>]*aria-controls="[^"]+"[^>]*aria-expanded="false"/);
-  assert.match(html, /id="orbitNav"[^>]*aria-label=/);
+  assert.match(html, /id="radialStage"[^>]*aria-label=/);
   assert.match(css, /\.skip-link:focus/);
   assert.match(css, /:focus-visible/);
 });
@@ -51,7 +51,7 @@ test("public pages offer bot install instead of a personal Discord invite", () =
   assert.doesNotMatch(app, /follow community updates in Discord/i);
   assert.doesNotMatch(html, /Join the Cephalon Veyl Discord community/i);
   assert.match(app, /const CEPHALON_VEYL_ADD_TO_SERVER_URL = "https:\/\/discord\.com\/oauth2\/authorize/);
-  assert.match(html, /href="https:\/\/discord\.com\/oauth2\/authorize\?client_id=1579898887999725610/);
+  assert.match(app, /href="\$\{CEPHALON_VEYL_ADD_TO_SERVER_URL\}"/);
 });
 
 test("item icons have bounded dimensions and contain their artwork", () => {

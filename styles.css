@@ -13,7 +13,7 @@
   --panel-secondary: #18191d;
   --panel-raised: #202126;
 
-  --text: #eeeae2;
+  --text: #ffffff;
   --muted: #a09b91;
   --faint: #706c64;
 
@@ -203,14 +203,14 @@ textarea:focus-visible {
 
 /* Ambient background */
 
-.orbiter-ambient {
+.void-ambient {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
 
   background:
-    url('assets/warframe/prime/orbiter.jpg')
+    url('assets/CorpusInfestedSpace_Skybox_1920x1200.png')
     center / cover no-repeat;
 
   opacity: .055;
@@ -312,7 +312,7 @@ textarea:focus-visible {
 .brand-copy strong {
   font: 700 23px var(--display);
   letter-spacing: .13em;
-  color: #f4ead7;
+  color: #ffffff;
 }
 
 .brand-copy small {
@@ -908,7 +908,7 @@ textarea:focus-visible {
     );
 }
 
-.orbiter-backdrop {
+.void-backdrop {
   position: absolute;
   inset: 0;
 
@@ -918,7 +918,7 @@ textarea:focus-visible {
       rgba(10, 10, 12, .2),
       rgba(10, 10, 12, .25)
     ),
-    url('assets/warframe/prime/orbiter.jpg') center / cover;
+    url('assets/CorpusInfestedSpace_Skybox_1920x1200.png') center / cover;
 
   opacity: .18;
   mix-blend-mode: screen;
@@ -973,7 +973,7 @@ textarea:focus-visible {
 .hero-content h2 {
   margin: 17px 0 12px;
 
-  color: #f4efe5;
+  color: #ffffff;
   font: 600 clamp(32px, 4vw, 51px)/.98 var(--display);
   letter-spacing: .025em;
 }
@@ -1021,7 +1021,7 @@ textarea:focus-visible {
       #bd2532
     );
 
-  color: #fff4e8;
+  color: #ffffff;
 
   box-shadow: 0 0 20px rgba(185, 25, 39, .2);
 }
@@ -1629,7 +1629,7 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
-/* Orbiter console tiles */
+/* Console tiles */
 
 .console-modules {
   display: grid;
@@ -1755,7 +1755,7 @@ textarea:focus-visible {
   background: #191719;
   border: 1px solid var(--gold);
 
-  color: #f4ead7;
+  color: #ffffff;
 
   box-shadow: 0 12px 35px rgba(0, 0, 0, .4);
 
@@ -2172,7 +2172,7 @@ textarea:focus-visible {
 
 :root[data-theme="light"] .sidebar {
   background: linear-gradient(180deg, #252321, #191817);
-  color: #f1ede4;
+  color: #ffffff;
 }
 
 :root[data-theme="light"] .topbar {
@@ -2194,7 +2194,7 @@ textarea:focus-visible {
 }
 
 :root[data-theme="light"] .hero-content h2 {
-  color: #f4efe5;
+  color: #ffffff;
 }
 
 :root[data-theme="light"] .hero-content p {
@@ -2549,6 +2549,7 @@ body.space-site {
   background: linear-gradient(180deg, rgba(6,4,8,.78) 0%, rgba(6,4,8,0) 100%);
 }
 .space-brand { display: flex; align-items: flex-start; }
+.space-brand-copy { display: inline-flex; flex-direction: column; align-items: stretch; }
 .space-title {
   margin: 0;
   font-family: var(--display);
@@ -2569,7 +2570,13 @@ body.space-site {
   letter-spacing: .22em;
   text-transform: uppercase;
 }
-.space-corrupt { text-transform: none; letter-spacing: .14em; }
+.space-corrupt {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-transform: none;
+  letter-spacing: .14em;
+}
 .corrupt-tag {
   color: var(--veyl-red-bright);
   font-weight: 700;
@@ -2724,8 +2731,8 @@ body.space-site {
   margin: 0;
   border-radius: 9999px;
   background: rgba(10, 10, 14, .86);
-  border: 1px solid rgba(201, 164, 93, .34);
-  box-shadow: 0 0 16px rgba(0, 0, 0, .6), inset 0 0 12px rgba(201, 164, 93, .07);
+  border: 1px solid rgba(255, 46, 58, .8);
+  box-shadow: 0 0 10px rgba(255, 30, 45, .35), inset 0 0 10px rgba(255, 30, 45, .12);
   cursor: pointer;
   outline: none;
   transform: rotate(var(--angle)) translate(var(--radius)) rotate(calc(var(--angle) * -1));
@@ -2756,7 +2763,7 @@ body.space-site {
   font-size: 9px;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: #ece7de;
+  color: #ffffff;
   text-shadow: 0 2px 10px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.75);
   white-space: nowrap;
   transition: color .2s ease, text-shadow .2s ease;
@@ -2768,7 +2775,7 @@ body.space-site {
 .radial-icon:focus-visible,
 .radial-icon.active {
   outline: none;
-  border-color: rgba(255, 52, 66, .62);
+  border-color: rgba(255, 59, 71, 1);
   background: radial-gradient(circle, rgba(255, 26, 38, .24) 0%, rgba(120, 10, 16, .14) 58%, rgba(10, 10, 14, .92) 100%);
   box-shadow:
     0 0 18px rgba(255, 30, 45, .55),
@@ -2888,7 +2895,7 @@ body.space-site {
   filter: drop-shadow(0 2px 10px rgba(0,0,0,.65));
 }
 
-/* Sub-window — Warframe chat UI styling, carried into the Orbiter Command theme */
+/* Sub-window — Warframe chat UI styling, carried into the Veyl Void Relay theme */
 .subwindow {
   position: fixed;
   left: 50%;

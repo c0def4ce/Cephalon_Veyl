@@ -128,7 +128,7 @@ const PREF_OPTIONS = [
   ["prefs.toasts", "Confirmation messages", "Show short feedback after actions."],
 ];
 const viewCopy = {
-  "Overview": ["Welcome back, <em>Operator.</em>", "Orbiter systems nominal. Star Chart telemetry and relay status are standing by."],
+  "Overview": ["Welcome back, <em>Operator.</em>", "Void relay systems nominal. Star Chart telemetry and relay status are standing by."],
   "World State": ["Star Chart <em>Intel.</em>", "Track active alerts, cycles, rotations, and world-state signals across the Origin System."],
   "Progress Tracker": ["Operator <em>Progress.</em>", "Track mastery, goals, and verified clan progression from your command console."],
   "Market": ["Market <em>Intelligence.</em>", "Scan recent listings, then pull live PC order data for items you track."],
@@ -864,9 +864,9 @@ const modules = {
   "Notifications": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">LIVE ACTIVITY</div><h3 class="panel-title">Origin System updates</h3><p class="muted-note">World State displays current activities and rotation timers. Market and relic views refresh from their listed sources.</p><a class="external-link" href="#" data-view="World State">OPEN WORLD STATE ↗</a></section><section class="panel module-panel"><div class="eyebrow">SERVER DELIVERY</div><h3 class="panel-title">Cephalon Veyl in your server</h3><p class="muted-note">Add the bot to your server, then choose which channels receive world-state, market and clan updates.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER ↗</a></section></div>` },
   "Discord": { defaults:{}, markup:()=>`<div class="module-grid two-col"><section class="panel module-panel"><div class="eyebrow">ADD CEPHALON VEYL</div><h3 class="panel-title">Bring Cephalon Veyl to your server</h3><p class="muted-note">Add the bot to your Discord server, then sign in to the dashboard to configure reaction roles, moderation, logging and notification channels.</p><div class="module-actions"><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER &rarr;</a><a class="external-link" href="/dashboard" target="_blank" rel="noopener noreferrer">OPEN SERVER DASHBOARD &rarr;</a></div></section><section class="panel module-panel"><div class="eyebrow">ANOTHER SERVER</div><h3 class="panel-title">Install in a server you manage</h3><p class="muted-note">Use the same add link on any server where you can invite bots. Slash commands become available there after installation.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO ANOTHER SERVER &rarr;</a></section></div>
   <section class="panel module-panel"><div class="eyebrow">IN DISCORD</div><h3 class="panel-title">What Cephalon Veyl can do</h3><p class="muted-note">Slash commands and server tools, configured by server admins in the dashboard.</p><div class="goal-list"><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Warframe intel</strong><small>/warframe world state, alerts, fissures, sorties, archon hunt, nightwave, events, and /coda weapons. /where finds mission drop sources and chances.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Market and rivens</strong><small>/pc and /market for live prices, orders, watchlists and recent listings. /riven for weapon stats, attributes and tracked entries.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Moderation</strong><small>Warn, timeout, kick, ban, purge, slowmode, lock, cases and auto-moderation rules.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Roles and logs</strong><small>Reaction roles, join roles, message and member logs, with per-server dashboard controls.</small></div></span></article><article class="goal-row"><span class="goal-toggle"><span>&bull;</span><div><strong>Notifications</strong><small>Route world-state and market updates to the channels you choose from the dashboard.</small></div></span></article></div></section>` },
-  "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">CONNECTION</div><h3 class="panel-title">Add Cephalon Veyl to your server</h3><p class="muted-note">Install Cephalon Veyl in any Discord server you manage to use slash commands, clan tools, moderation and notifications.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER ↗</a></section>
+  "Settings": { defaults:{}, markup:()=>`<section class="panel module-panel connection-settings"><div class="eyebrow">DISCORD RELAY</div><h3 class="panel-title">Add Cephalon Veyl to your server</h3><p class="muted-note">Install Cephalon Veyl in any Discord server you manage to use slash commands, clan tools, moderation and notifications.</p><a class="external-link" href="${CEPHALON_VEYL_ADD_TO_SERVER_URL}" target="_blank" rel="noopener noreferrer">ADD CEPHALON VEYL TO YOUR SERVER ↗</a></section>
     ${renderWarframeAccountPanel()}
-    <section class="panel module-panel"><div class="eyebrow">ARTWORK &amp; AUDIO CREDITS</div><h3 class="panel-title">Warframe Fan Kit &amp; Creator Assets</h3><p class="muted-note">Icons, Orbiter imagery and audio cues are sourced from Digital Extremes’ Warframe Fan Kit, Creator Pack and Public Export. Cephalon Veyl is an unofficial fan companion and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>
+    <section class="panel module-panel"><div class="eyebrow">ARTWORK CREDITS</div><h3 class="panel-title">Warframe Fan Kit &amp; Creator Assets</h3><p class="muted-note">Icons and imagery are sourced from Digital Extremes’ Warframe Fan Kit, Creator Pack and Public Export. Cephalon Veyl is an unofficial fan companion and is not endorsed by Digital Extremes.</p><div class="module-actions"><a class="external-link" href="https://wiki.warframe.com/w/Category:Official_Image_Asset" target="_blank" rel="noopener noreferrer">OFFICIAL IMAGE ASSET CATEGORY ↗</a><a class="external-link" href="https://www.warframe.com/en/contentpolicy" target="_blank" rel="noopener noreferrer">WARFRAME CONTENT POLICY ↗</a></div></section>
     <section class="panel module-panel"><div class="eyebrow">DISPLAY AND BEHAVIOUR</div><h3 class="panel-title">Companion preferences</h3>${toggleList(PREF_OPTIONS)}<label class="select-field wide-field"><span>DEFAULT VIEW ON LAUNCH</span><select data-pref="prefs.defaultView">${Object.keys(viewCopy).map(v=>`<option value="${v}"${v===state.prefs.defaultView?" selected":""}>${v}</option>`).join("")}</select></label><p class="muted-note">Used when \"Remember last view\" is off.</p></section>
     <section class="panel module-panel"><div class="eyebrow">DATA</div><h3 class="panel-title">Reset</h3><p class="muted-note">Clears preferences, your local watchlist and manual progress log.</p><div class="module-actions"><button class="secondary-button" type="button" data-action="reset">RESET TO DEFAULTS</button></div></section>` }
 };
@@ -883,14 +883,13 @@ function moduleShell(view) {
     "Drop Finder": ["icon-simaris.png", "Drop table archive"],
     Notifications: ["icon-alert.png", "Alerts & signals"],
     Discord: ["icon-link.png", "Discord relay"],
-    Settings: ["icon-gear.png", "Orbiter settings"]
+    Settings: ["icon-gear.png", "Void relay settings"]
   }[view];
   return `<section class="welcome-row">
-      <div class="welcome-heading"><div class="eyebrow"><span class="eyebrow-line"></span> ORBITER // ${view.toUpperCase()}</div>
+      <div class="welcome-heading"><div class="eyebrow"><span class="eyebrow-line"></span> CEPHALON VEYL // ${view.toUpperCase()}</div>
       <h1>${title}</h1><p class="subheading">${subtitle}</p></div>
-      <div class="welcome-side">${artwork ? `<div class="welcome-artwork">${primeIcon(artwork[0], "welcome-icon")}<span>${artwork[1]}</span></div>` : ""}<div class="date-block"><span>ORBITER LOCAL TIME</span><strong data-clock>--:--:--</strong><small data-date-label>LOCAL TIME</small></div></div>
-    </section>${modules[view].markup(filters[view])}
-    <footer class="footer"><span>CEPHALON VEYL // OPERATIONAL RELAY AND DIGITAL INTELLIGENCE SYSTEM</span><span>UNOFFICIAL FAN-MADE COMPANION · WARFRAME ASSETS © DIGITAL EXTREMES</span></footer>`;
+      <div class="welcome-side">${artwork ? `<div class="welcome-artwork">${primeIcon(artwork[0], "welcome-icon")}<span>${artwork[1]}</span></div>` : ""}</div>
+    </section>${modules[view].markup(filters[view])}`;
 }
 
 function liveExpiry(value) {
@@ -1060,7 +1059,7 @@ function liveWorldState(data) {
     const expiry = item.expiry ? Date.parse(item.expiry) : null;
     return Number.isFinite(date) && date > now - 14 * DAY && (!expiry || expiry > now) && Boolean(item.message);
   }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 12);
-  news.forEach(item => add("News", item.message, item.update ? "UPDATE" : item.primeAccess ? "PRIME ACCESS" : item.stream ? "COMMUNITY BROADCAST" : "ORBITER SIGNAL", "Official Warframe news", "Official Warframe announcement", liveExpiry(item.expiry), null, { description: item.date ? `Posted ${new Date(item.date).toLocaleDateString()}.` : "Current Warframe announcement.", sourceUrl: item.link }));
+  news.forEach(item => add("News", item.message, item.update ? "UPDATE" : item.primeAccess ? "PRIME ACCESS" : item.stream ? "COMMUNITY BROADCAST" : "VOID SIGNAL", "Official Warframe news", "Official Warframe announcement", liveExpiry(item.expiry), null, { description: item.date ? `Posted ${new Date(item.date).toLocaleDateString()}.` : "Current Warframe announcement.", sourceUrl: item.link }));
   if (data.faceoffBonus && liveExpiry(data.faceoffBonus.expiry)) add("Global Boosts", "Faceoff Bonus", "ACTIVE BONUS", "Faceoff", "Current Faceoff bonus window", liveExpiry(data.faceoffBonus.expiry), null, { description: data.faceoffBonus.next ? `Next window ${new Date(data.faceoffBonus.next).toLocaleString()}.` : "Current bonus window from the live feed." });
   if (data.clanWeeklyInitiative && liveExpiry(data.clanWeeklyInitiative.expiry)) {
     const initiative = data.clanWeeklyInitiative;
@@ -1099,7 +1098,7 @@ function updateOperatorLabel() {
   const label = document.getElementById("operatorRankLabel");
   if (!label) return;
   const mr = String(state.progress?.masteryRank || "").trim();
-  label.textContent = mr ? `MASTERY RANK ${mr}` : "ORBITER LINKED";
+  label.textContent = mr ? `MASTERY RANK ${mr}` : "RELAY LINKED";
 }
 
 let relayHealthCache = null;
@@ -1228,7 +1227,7 @@ function setView(view, sourceEl) {
   const copy = viewCopy[view] || viewCopy["Overview"];
 
   if (view === "Overview") {
-    if (title) title.textContent = "Orbiter Overview";
+    if (title) title.textContent = "System Overview";
     if (sub) sub.textContent = "Live origin system summary.";
     if (content) {
       content.innerHTML = `

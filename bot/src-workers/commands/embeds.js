@@ -2,12 +2,12 @@ export const VEYL_COLOUR = 0xc03940; // Orokin red accent
 export const ERROR_COLOUR = 0xd46a6a;
 export const WARNING_COLOUR = 0xd8b77c;
 
-const FOOTER = "CEPHALON VEYL // ORBITER RELAY · unofficial Warframe companion";
+const FOOTER = "CEPHALON VEYL // VOID RELAY · unofficial Warframe companion";
 
 export function veylEmbed({ title, description, fields = [], colour = VEYL_COLOUR } = {}) {
   const embed = {
     color: colour,
-    author: { name: "CEPHALON VEYL // ORBITER COMMAND" },
+    author: { name: "CEPHALON VEYL // VOID RELAY" },
     footer: { text: FOOTER },
     timestamp: new Date().toISOString()
   };
