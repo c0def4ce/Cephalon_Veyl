@@ -1,0 +1,26 @@
+﻿{
+  "manifest_version": 3,
+  "name": "Cephalon Veyl Sync",
+  "version": "0.1.0",
+  "description": "Connect your Warframe account to Cephalon Veyl and sync public profile data.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://*.warframe.com/*",
+    "https://api.warframe.com/*",
+    "https://cephalon-veyl.c0def4ce.workers.dev/*"
+  ],
+  "action": {
+    "default_title": "Cephalon Veyl Sync",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.warframe.com/*", "https://api.warframe.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

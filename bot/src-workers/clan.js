@@ -245,6 +245,11 @@ async function getLinkedAccount(guildId, discordUserId) {
       lastSyncedAt: row.last_synced_at ?? null,
       lastSyncStatus: row.last_sync_status,
       lastSyncError: row.last_sync_error ?? null,
+      lastSnapshotId: row.last_snapshot_id ?? null,
+      nextSyncAt: row.next_sync_at ?? null,
+      lastAttemptAt: row.last_attempt_at ?? null,
+      consecutiveFailures: Number(row.consecutive_failures || 0),
+      syncSource: row.sync_source ?? null,
       updatedAt: row.updated_at
     };
   }

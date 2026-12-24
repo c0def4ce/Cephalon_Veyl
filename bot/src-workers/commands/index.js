@@ -10,6 +10,7 @@ import { moderationCommands } from "./moderation.js";
 import { roleCommands } from "./roles.js";
 import { linkCommands } from "./link.js";
 import { clanCommands } from "./clan.js";
+import { accountCommands } from "./profile.js";
 
 const helpCommand = {
   definition: command("help", "List CEPHALON VEYL commands."),
@@ -46,7 +47,8 @@ const allCommands = [
   ...moderationCommands,
   ...roleCommands,
   ...linkCommands,
-  ...clanCommands
+  ...clanCommands,
+  ...accountCommands
 ];
 
 const commands = new Map(allCommands.map(entry => [entry.definition.name, entry]));

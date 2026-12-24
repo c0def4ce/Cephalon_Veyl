@@ -485,6 +485,14 @@ export default {
     ctx.waitUntil(dispatchNotifications(env)
       .then(result => console.log("notification dispatch completed", result))
       .catch(error => console.error("notification dispatch crashed", error)));
+    if (env.CLAN_DB) {
+      ctx.waitUntil((async () => {
+        const { createSyncService } = await import("./sync.js");
+        const svc = createSyncService(env.CLAN_DB);
+        const result = await svc.processDueJobs({ limit: 5 });
+        console.log("profile sync jobs processed", result);
+      })().catch(error => console.error("profile sync jobs crashed", error)));
+    }
   }
 };
 

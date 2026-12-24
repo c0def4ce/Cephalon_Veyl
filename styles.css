@@ -2560,6 +2560,9 @@ body.space-site {
   color: var(--text);
 }
 .space-title span { color: var(--veyl-red-bright); text-shadow: 0 0 18px rgba(255, 45, 58, .35); }
+
+.space-title-logo-wrap { margin: 0; line-height: 0; }
+.space-title-logo { display: block; height: clamp(34px, 4.2vw, 62px); width: auto; max-width: min(72vw, 520px); }
 .space-sub {
   margin: 8px 0 0;
   display: inline-flex;

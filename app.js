@@ -1023,6 +1023,76 @@ function renderRivenSearch(q){
     return `<tr><td>${escapeHtml(name)}</td><td>${escapeHtml(pos)}${neg?` <small class="muted-note">Neg: ${escapeHtml(neg)}</small>`:''}</td><td>${escapeHtml(String(a.item?.mastery_level??'?'))}</td><td>${escapeHtml(String(a.item?.re_rolls??0))}</td><td>${price}P</td><td><button class="text-button" type="button" data-action="copy-riven-seller" data-id="${escapeHtml(seller)}">${escapeHtml(seller)}</button></td></tr>`;
   }));
 }
+
+function renderProgressTracker() {
+  const st = warframeLinkState;
+  if (!st.loaded && !st.loading) { fetchWarframeLinkState().then(() => { if (currentView === "Progress Tracker") setView(currentView); }); }
+  const guildOptions = (st.guilds || []).map(g => `<option value="${escapeHtml(g.id)}" ${g.id===st.guildId?'selected':''}>${escapeHtml(g.name || g.id)}</option>`).join("");
+  const guildPicker = (st.guilds && st.guilds.length) ? `<label class="search-field"><span>SERVER</span><select data-action="warframe-guild-select">${guildOptions}</select></label>` : "";
+  if (st.loading) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Loading</h3><p class="muted-note">Loading account status...</p></section>`;
+  if (!st.signedIn) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Sign in required</h3><p class="muted-note">Sign in to the dashboard to link and sync your Warframe account.</p><div class="module-actions"><a class="external-link" href="/auth/login">SIGN IN WITH DISCORD &#8599;</a></div></section>`;
+  if (!st.guildId) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Select a server</h3>${guildPicker}<p class="muted-note">Pick a Discord server where you use Cephalon Veyl.</p></section>`;
+
+  const linked = st.data?.linked;
+  const sync = st.data?.sync;
+  const snap = sync?.snapshot || {};
+  const name = linked?.warframeIgn || snap?.displayName || "Not linked";
+  const platform = linked?.platform || sync?.platform || "?";
+  const mr = (snap?.masteryRank ?? sync?.masteryRank);
+  const last = sync?.lastSyncedAt ? new Date(sync.lastSyncedAt).toLocaleString() : "Never";
+  const status = sync?.lastSyncStatus || "never";
+  const err = sync?.lastSyncError ? `<p class="muted-note">Last error: ${escapeHtml(String(sync.lastSyncError))}</p>` : "";
+  const changes = (window.__lastSyncChanges || []).map(c => `<li>${escapeHtml(c.label || c.field)}: ${escapeHtml(String(c.before ?? "?"))} ? ${escapeHtml(String(c.after ?? "?"))}</li>`).join("");
+  const tokenBlock = window.__veylSyncToken ? `
+    <div class="source-callout" style="margin-top:10px">
+      <strong>Sync token (paste into browser companion)</strong>
+      <span style="word-break:break-all">${escapeHtml(window.__veylSyncToken)}</span>
+      <small class="muted-note">Expires: ${escapeHtml(window.__veylSyncTokenExpires || "")}. Token is short-lived. Do not share it.</small>
+    </div>` : "";
+
+  const summaryRows = [
+    ["Display name", snap?.displayName ?? "?"],
+    ["Mastery Rank", mr ?? "?"],
+    ["Clan", snap?.clanName ?? "?"],
+    ["Missions completed", snap?.missionsCompleted ?? "Unavailable"],
+    ["Quests (count)", snap?.questCount ?? "Unavailable"],
+    ["Intrinsics (count)", snap?.intrinsicCount ?? "Unavailable"],
+    ["Warframes (count)", snap?.suitCount ?? "Unavailable"],
+    ["Weapons (count)", snap?.weaponCount ?? "Unavailable"],
+  ].map(([k,v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(String(v))}</td></tr>`).join("");
+
+  return `
+    <section class="panel module-panel">
+      <div class="eyebrow">ACCOUNT SYNC</div>
+      <h3 class="panel-title">Warframe account</h3>
+      ${guildPicker}
+      <div class="metric-grid" style="margin:12px 0">
+        <article class="metric-card"><span class="metric-label">ACCOUNT</span><strong class="metric-value">${escapeHtml(String(name))}</strong><small class="metric-note">${escapeHtml(String(platform))}</small></article>
+        <article class="metric-card"><span class="metric-label">MASTERY RANK</span><strong class="metric-value">${escapeHtml(String(mr ?? "?"))}</strong><small class="metric-note">From last snapshot</small></article>
+        <article class="metric-card"><span class="metric-label">LAST SYNC</span><strong class="metric-value" style="font-size:1rem">${escapeHtml(last)}</strong><small class="metric-note">Status: ${escapeHtml(String(status))}</small></article>
+        <article class="metric-card"><span class="metric-label">LINK</span><strong class="metric-value" style="font-size:1rem">${linked ? "VERIFIED" : "NOT LINKED"}</strong><small class="metric-note">${linked ? "Officer-witnessed link" : "Link via Discord /link"}</small></article>
+      </div>
+      ${err}
+      <div class="module-actions" style="margin:10px 0; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="text-button" type="button" data-action="sync-generate-token">GENERATE SYNC TOKEN</button>
+        <button class="text-button" type="button" data-action="sync-queue-refresh">QUEUE REFRESH</button>
+        <button class="text-button" type="button" data-action="sync-refresh-status">REFRESH STATUS</button>
+        <button class="text-button" type="button" data-action="sync-unlink">UNLINK</button>
+      </div>
+      ${tokenBlock}
+      <div class="source-callout" style="margin-top:10px">
+        <strong>Browser companion (no JSON copy/paste)</strong>
+        <span>Generate a token, open the Cephalon Veyl browser companion extension, paste the token, sign in to Warframe.com, open your profile, then click ?Send to Veyl?. The companion sends only the public profile payload needed for sync.</span>
+      </div>
+      ${changes ? `<div class="source-callout" style="margin-top:10px"><strong>Recent changes (last sync)</strong><ul style="margin:6px 0 0 18px">${changes}</ul></div>` : ""}
+    </section>
+    <section class="panel module-panel">
+      <div class="eyebrow">PROFILE SNAPSHOT</div>
+      <h3 class="panel-title">Latest synced data</h3>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>FIELD</th><th>VALUE</th></tr></thead><tbody>${summaryRows}</tbody></table></div>
+      <p class="muted-note" style="margin-top:10px">Only fields returned by the public profile are shown. ?Unavailable? means the profile did not expose that field; it is not treated as zero.</p>
+    </section>`;
+}
 function renderWarframes(query) {
   const q = String(query || "").trim().toLowerCase();
   const rows = WARFRAME_OVERFRAME.filter(w => !q || w.name.toLowerCase().includes(q));
@@ -1047,7 +1117,7 @@ function renderWarframes(query) {
 }
 const modules = {
   "World State": { defaults: { category: "All" }, markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()), results: f => { const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category); return rows.length ? `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>` : emptyState("No events in this category", "Choose another category to review current activity."); } },
-  "Progress Tracker": { defaults: {}, markup: () => `<section class="panel module-panel"><div class="eyebrow">PROGRESS TRACKER</div><h3 class="panel-title">Coming soon</h3><p class="muted-note">Feature Coming soon, be sure to check back later!</p></section>` },
+  "Progress Tracker": { defaults: {}, markup: () => renderProgressTracker() },
   "Market": {
     defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope) + `<div class="source-callout" style="margin-top:10px"><strong>Warframe.market quick links</strong><span>Live relay data when available. For direct trading, use warframe.market. Unofficial fan companion, not affiliated with Warframe.market or Digital Extremes.</span><div class="module-actions"><a class="external-link" href="https://warframe.market/" target="_blank" rel="noopener noreferrer">ITEMS MARKET &#8599;</a><a class="external-link" href="https://warframe.market/auctions" target="_blank" rel="noopener noreferrer">RIVENS / CONTRACTS &#8599;</a><a class="external-link" href="https://overframe.gg/" target="_blank" rel="noopener noreferrer">OVERFRAME BUILDS &#8599;</a></div></div>`, `${MARKET_ATTRIBUTION} ? LIVE RECENT ORDERS ? CACHED 60 SECONDS ? <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
     results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!q && f.scope === "All") return renderRecentMarketListings(); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market data unavailable</strong><span>Live catalogue unavailable. Open warframe.market for current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy||!recentMarketStreaming?" disabled":""}>${!recentMarketStreaming?"STREAM OFFLINE":busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
@@ -1393,6 +1463,13 @@ function openSubwindow() {
   sw.classList.add("open");
   sw.setAttribute("aria-hidden", "false");
 }
+function setAvatarActive(active) {
+  const img = document.getElementById('cephalonAvatar');
+  if (!img) return;
+  const next = active ? 'assets/cephalon-veyl_clicked.png' : 'assets/Cephalon_Veyl.png';
+  if (img.getAttribute('src') !== next) img.setAttribute('src', next);
+}
+
 function closeSubwindow() {
   const sw = document.getElementById("subwindow");
   if (!sw) return;
@@ -1400,6 +1477,7 @@ function closeSubwindow() {
   sw.setAttribute("aria-hidden", "true");
   document.querySelectorAll(".radial-icon[data-view], .nav-item[data-view], .veyl-nav-node[data-view]").forEach(item => item.classList.remove("active"));
   currentView = "Overview";
+  setAvatarActive(false);
   const bc = document.getElementById("breadcrumbCurrent");
   if (bc) bc.textContent = "OVERVIEW";
 }
@@ -1407,6 +1485,7 @@ function closeSubwindow() {
 function setView(view, sourceEl) {
   if (!(view in viewCopy)) view = "Overview";
   currentView = view;
+  setAvatarActive(view !== "Overview");
   if (state.prefs.rememberView) {
     state.lastView = view;
     saveState();
@@ -1493,7 +1572,7 @@ function resetState() {
 
 function onControl(event) {
   const el = event.target;
-  if (el.matches && el.matches("[data-warframe-guild]") && event.type === "change") {
+  if (el.matches && (el.matches("[data-warframe-guild]") || el.matches('[data-action="warframe-guild-select"]')) && event.type === "change") {
     fetchWarframeLinkState(el.value).then(() => { if (currentView === "Progress Tracker" || currentView === "Settings") setView(currentView); });
     return;
   }
@@ -1535,6 +1614,36 @@ function onAction(event) {
       button.setAttribute("aria-pressed", on);
     });
     refreshResults();
+  } else if (action === "sync-generate-token") {
+    const gid = warframeLinkState.guildId;
+    if (!gid) { showToast("Select a server first."); return; }
+    showToast("Generating sync token...");
+    fetch("/api/companion/token", { method:"POST", credentials:"include", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ guildId: gid, platform: warframeLinkState.data?.linked?.platform || "pc" }) })
+      .then(r => r.json().then(d => ({ ok:r.ok, d })))
+      .then(({ok,d}) => {
+        if (!ok || !d.ok) throw new Error(d?.error || d?.message || "Token creation failed");
+        window.__veylSyncToken = d.token;
+        window.__veylSyncTokenExpires = d.expiresAt;
+        showToast("Sync token generated.");
+        setView(currentView);
+      }).catch(e => showToast(String(e?.message||e)));
+  } else if (action === "sync-queue-refresh") {
+    const gid = warframeLinkState.guildId;
+    if (!gid) { showToast("Select a server first."); return; }
+    fetch("/api/me/sync", { method:"POST", credentials:"include", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ guildId: gid }) })
+      .then(r => r.json().then(d => ({ ok:r.ok, d })))
+      .then(({ok,d}) => { if(!ok||!d.ok) throw new Error(d?.error||d?.message||"Refresh failed"); showToast(d.message || (d.queued ? "Sync queued." : "Sync already pending.")); })
+      .catch(e => showToast(String(e?.message||e)));
+  } else if (action === "sync-refresh-status") {
+    fetchWarframeLinkState(warframeLinkState.guildId).then(() => setView(currentView));
+  } else if (action === "sync-unlink") {
+    const gid = warframeLinkState.guildId;
+    if (!gid) { showToast("Select a server first."); return; }
+    if (!confirm("Unlink your Warframe account from this server?")) return;
+    fetch("/api/me/warframe/unlink", { method:"POST", credentials:"include", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ guildId: gid }) })
+      .then(r => r.json().then(d => ({ ok:r.ok, d })))
+      .then(({ok,d}) => { if(!ok) throw new Error(d?.error||d?.message||"Unlink failed"); showToast("Account unlinked."); fetchWarframeLinkState(gid).then(()=>setView(currentView)); })
+      .catch(e => showToast(String(e?.message||e)));
   } else if (action === "watch") {
     toggleWatch(id);
   } else if (action === "copy-riven-seller") {

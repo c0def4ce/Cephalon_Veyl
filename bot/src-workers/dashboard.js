@@ -55,10 +55,16 @@ function clearCookie(name) {
   return `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
 
-function json(data, status = 200, headers = {}) {
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin") || "";
+  const allow = origin.startsWith("chrome-extension://") || origin.startsWith("moz-extension://") || origin.endsWith(".workers.dev") || origin === "https://warframe.com" || origin.endsWith(".warframe.com") ? origin : "";
+  return allow ? { "Access-Control-Allow-Origin": allow, "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" } : { "Vary": "Origin" };
+}
+function json(data, status = 200, headers = {}, request = null) {
+  const cors = request ? corsHeaders(request) : {};
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors, ...headers }
   });
 }
 
@@ -554,6 +560,77 @@ export async function handleDashboard(request, env) {
     });
     if (!result.ok) return json({ error: result.message || "Verification failed." }, 400);
     return json({ ok: true, message: `Linked ${result.linked.warframeIgn} (${result.linked.platform}) to your Discord account.`, linked: result.linked });
+  }
+
+  // Browser companion sync (token-authenticated; CORS allowed for extension)
+  if (path === "/api/companion/submit" && request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(request) });
+  }
+  if (path === "/api/companion/token" && request.method === "POST") {
+    const session = await currentSession(request, env);
+    if (!session) return json({ error: "Sign in to the dashboard first." }, 401, {}, request);
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503, {}, request);
+    const body = (request.headers.get("Content-Type") ?? "").includes("application/json") ? await request.json().catch(() => ({})) : {};
+    const guildId = String(body.guildId || "").trim();
+    if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guildId is required." }, 400, {}, request);
+    const inGuild = (session.guilds || []).some(g => g.id === guildId);
+    if (!inGuild) return json({ error: "You are not in that server." }, 403, {}, request);
+    const { createSyncService } = await import("./sync.js");
+    const svc = createSyncService(env.CLAN_DB);
+    const result = await svc.createSyncToken(guildId, session.user.id, { platform: body.platform });
+    return json(result, result.ok ? 200 : 400, {}, request);
+  }
+  if (path === "/api/companion/submit" && request.method === "POST") {
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503, {}, request);
+    const body = (request.headers.get("Content-Type") ?? "").includes("application/json") ? await request.json().catch(() => ({})) : {};
+    const { createSyncService } = await import("./sync.js");
+    const svc = createSyncService(env.CLAN_DB);
+    const result = await svc.recordCompanionSnapshot({
+      token: String(body.token || ""),
+      platform: body.platform,
+      accountId: body.accountId,
+      profilePayload: body.profile,
+      source: body.source || "browser_companion"
+    });
+    return json(result, result.ok ? 200 : 400, {}, request);
+  }
+  if (path === "/api/companion/status" && request.method === "GET") {
+    const token = String(url.searchParams.get("token") || "");
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503, {}, request);
+    const { createSyncService } = await import("./sync.js");
+    const svc = createSyncService(env.CLAN_DB);
+    const t = await svc.getActiveToken(token);
+    if (!t) return json({ ok: false, error: "invalid_token" }, 401, {}, request);
+    const status = await svc.getSyncStatus(t.guild_id, t.discord_user_id);
+    return json({ ok: true, guildId: t.guild_id, discordUserId: t.discord_user_id, platform: t.platform, expiresAt: t.expires_at, ...status }, 200, {}, request);
+  }
+  if (path === "/api/me/sync" && request.method === "POST") {
+    const session = await currentSession(request, env);
+    if (!session) return json({ error: "Sign in to the dashboard first." }, 401, {}, request);
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503, {}, request);
+    const body = (request.headers.get("Content-Type") ?? "").includes("application/json") ? await request.json().catch(() => ({})) : {};
+    const guildId = String(body.guildId || "").trim();
+    if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guildId is required." }, 400, {}, request);
+    const inGuild = (session.guilds || []).some(g => g.id === guildId);
+    if (!inGuild) return json({ error: "You are not in that server." }, 403, {}, request);
+    const { createSyncService } = await import("./sync.js");
+    const svc = createSyncService(env.CLAN_DB);
+    const result = await svc.queueSyncJob(guildId, session.user.id, { requestedBy: session.user.id, source: "dashboard" });
+    return json(result, result.ok ? 200 : 400, {}, request);
+  }
+  if (path === "/api/me/warframe/unlink" && request.method === "POST") {
+    const session = await currentSession(request, env);
+    if (!session) return json({ error: "Sign in to the dashboard first." }, 401, {}, request);
+    if (!env.CLAN_DB) return json({ error: "Clan database is not configured." }, 503, {}, request);
+    const body = (request.headers.get("Content-Type") ?? "").includes("application/json") ? await request.json().catch(() => ({})) : {};
+    const guildId = String(body.guildId || "").trim();
+    if (!/^\d{17,20}$/.test(guildId)) return json({ error: "A valid guildId is required." }, 400, {}, request);
+    const inGuild = (session.guilds || []).some(g => g.id === guildId);
+    if (!inGuild) return json({ error: "You are not in that server." }, 403, {}, request);
+    const { createClanStore } = await import("./clan.js");
+    const store = createClanStore(env.CLAN_DB);
+    const result = await store.unlinkWarframeAccount(guildId, session.user.id, session.user.id, body.reason || "unlinked_from_dashboard");
+    return json(result, result.ok ? 200 : 400, {}, request);
   }
 
   const reactionMatch = /^\/api\/dashboard\/guilds\/(\d{17,20})\/reaction-roles$/.exec(path);

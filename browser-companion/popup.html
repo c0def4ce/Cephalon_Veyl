@@ -1,0 +1,47 @@
+﻿<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cephalon Veyl Sync</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Cephalon Veyl Sync</h1>
+    <p class="muted">Connect a verified Warframe account without copy/pasting profile JSON.</p>
+
+    <label>Veyl URL
+      <input id="veylUrl" type="url" placeholder="https://cephalon-veyl.c0def4ce.workers.dev">
+    </label>
+    <label>Sync token (from Veyl dashboard)
+      <input id="syncToken" type="text" placeholder="paste token">
+    </label>
+    <label>Platform
+      <select id="platform">
+        <option value="pc">PC</option>
+        <option value="psn">PlayStation</option>
+        <option value="xbox">Xbox</option>
+        <option value="switch">Switch</option>
+        <option value="mobile">Mobile</option>
+      </select>
+    </label>
+    <div class="row">
+      <button id="save">Save</button>
+      <button id="openProfile" class="secondary">Open Warframe.com</button>
+    </div>
+
+    <section class="box">
+      <div class="label">Captured profile</div>
+      <div id="captureStatus" class="muted">None yet. Open your Warframe profile page while logged in.</div>
+    </section>
+
+    <div class="row">
+      <button id="submit">Send to Veyl</button>
+    </div>
+    <div id="status" class="status"></div>
+    <p class="muted small">No passwords, session cookies, or credentials are collected or sent.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
