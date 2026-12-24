@@ -6,6 +6,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const CEPHALON_VEYL_ADD_TO_SERVER_URL = "https://discord.com/oauth2/authorize?client_id=1579898887999725610&scope=bot%20applications.commands&permissions=1099784612950&response_type=code&redirect_uri=https%3A%2F%2Fordis-bot.c0def4ce.workers.dev%2Fauth%2Fcallback";
 const WARFRAME_MARKET = "https://warframe.market";
+const WARFRAME_MARKET_WS = "wss://ws.warframe.market/socket";
 const WARFRAME_MARKET_AUCTIONS = "https://warframe.market/auctions";
 const RIVENS_WF = "https://rivens.wf/marketplace";
 const RIVEN_MARKET_LIST = "https://riven.market/list/ALL";
@@ -62,6 +63,129 @@ let recentMarketSource = null;
 let recentMarketStreaming = false;
 let recentMarketUpdatedAt = null;
 let recentMarketLoading = false;
+
+let wfmWs = null;
+let wfmWsStatus = "offline"; // offline | connecting | live | error
+let wfmWsOnline = null;
+let wfmWsLastEventAt = null;
+let wfmWsReconnectTimer = null;
+let wfmWsWanted = false;
+
+function wfmWsLabel() {
+  if (wfmWsStatus === "live") return `LIVE WS${wfmWsOnline?.connections ? ` ? ${wfmWsOnline.connections} online` : ""}`;
+  if (wfmWsStatus === "connecting") return "CONNECTING WS";
+  if (wfmWsStatus === "error") return "WS RETRYING";
+  return "WS OFFLINE";
+}
+
+function wfmOrderToListing(order) {
+  if (!order || typeof order !== "object") return null;
+  const type = String(order.type || order.order_type || "sell").toLowerCase();
+  const platinum = Number(order.platinum);
+  if (!Number.isFinite(platinum) || platinum <= 0) return null;
+  const itemId = order.itemId || order.item_id || order.item?.id || order.item || null;
+  const item = itemId ? marketById.get(String(itemId)) : null;
+  const itemName = item?.name || order.itemName || order.item?.name || order.item?.i18n?.en?.name || (itemId ? `Item ${String(itemId).slice(0, 8)}` : null);
+  if (!itemName) return null;
+  const user = order.user || order.owner || {};
+  return {
+    id: order.id || order.orderId || `${itemId || itemName}-${Date.now()}-${Math.random()}`,
+    itemId: itemId ? String(itemId) : null,
+    itemName,
+    itemUrl: item?.slug ? `${WARFRAME_MARKET}/items/${encodeURIComponent(item.slug)}` : undefined,
+    type,
+    platinum,
+    quantity: Number(order.quantity ?? order.qty ?? 1),
+    visible: order.visible !== false,
+    createdAt: order.createdAt || order.created_at || new Date().toISOString(),
+    user: {
+      ingameName: user.ingameName || user.ingame_name || user.name || "Unknown",
+      status: user.status || user.activity || ""
+    },
+    kind: item?.tags?.find(t => /weapon|warframe|mod|arcane|relic|companion|resource/i.test(t)) || item?.tags?.[0] || "Item"
+  };
+}
+
+function ingestWfmLiveOrder(order) {
+  const listing = wfmOrderToListing(order);
+  if (!listing || listing.type !== "sell" || listing.visible === false) return;
+  wfmWsLastEventAt = Date.now();
+  recentMarketListings = [listing, ...recentMarketListings.filter(x => (x.id || x.itemId) !== (listing.id || listing.itemId))].slice(0, 30);
+  recentMarketFetchedAt = Date.now();
+  recentMarketUnavailable = false;
+  recentMarketStreaming = true;
+  recentMarketSource = "warframe.market/ws";
+  recentMarketUpdatedAt = listing.createdAt;
+  if (currentView === "Market") {
+    const el = document.getElementById("moduleResults");
+    if (el) {
+      const f = filters["Market"] || modules["Market"].defaults;
+      const q = String(f.q || "").trim();
+      const scope = f.scope || "All";
+      if (!q && scope === "All") el.innerHTML = renderRecentMarketListings();
+    }
+  }
+}
+
+function closeWfmWs() {
+  if (wfmWsReconnectTimer) { clearTimeout(wfmWsReconnectTimer); wfmWsReconnectTimer = null; }
+  if (wfmWs) {
+    try { wfmWs.onopen = wfmWs.onmessage = wfmWs.onclose = wfmWs.onerror = null; wfmWs.close(); } catch {}
+    wfmWs = null;
+  }
+}
+
+function scheduleWfmWsReconnect() {
+  if (!wfmWsWanted || wfmWsReconnectTimer) return;
+  wfmWsStatus = "error";
+  wfmWsReconnectTimer = setTimeout(() => { wfmWsReconnectTimer = null; connectWfmWs(); }, 5000);
+}
+
+function connectWfmWs() {
+  if (!wfmWsWanted) return;
+  if (wfmWs && (wfmWs.readyState === 0 || wfmWs.readyState === 1)) return;
+  if (typeof WebSocket === "undefined") { wfmWsStatus = "error"; return; }
+  closeWfmWs();
+  wfmWsStatus = "connecting";
+  try {
+    wfmWs = new WebSocket("wss://ws.warframe.market/socket", "wfm");
+  } catch {
+    scheduleWfmWsReconnect();
+    return;
+  }
+  wfmWs.onopen = () => {
+    wfmWsStatus = "live";
+    try {
+      wfmWs.send(JSON.stringify({
+        route: "@wfm|cmd/subscribe/newOrders",
+        id: `sub-${Date.now()}`,
+        payload: { platform: "pc", crossplay: true }
+      }));
+    } catch {}
+    if (currentView === "Market") refreshResults();
+  };
+  wfmWs.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (!msg || typeof msg !== "object") return;
+    if (msg.route === "@wfm|event/reports/online") {
+      wfmWsOnline = msg.payload || wfmWsOnline;
+      if (currentView === "Market") refreshResults();
+      return;
+    }
+    if (msg.route === "@wfm|event/subscriptions/newOrder") {
+      ingestWfmLiveOrder(msg.payload);
+      return;
+    }
+  };
+  wfmWs.onerror = () => { wfmWsStatus = "error"; };
+  wfmWs.onclose = () => { wfmWs = null; if (wfmWsWanted) scheduleWfmWsReconnect(); };
+}
+
+function ensureWfmWs() {
+  wfmWsWanted = true;
+  connectWfmWs();
+}
 const marketQuotes = new Map();
 let marketQuoteLoading = new Set();
 let marketQuoteError = new Set();
@@ -132,6 +256,7 @@ const viewCopy = {
   "World State": ["Star Chart <em>Intel.</em>", "Track active alerts, cycles, rotations, and world-state signals across the Origin System."],
   "Progress Tracker": ["Operator <em>Progress.</em>", "Track mastery, goals, and verified clan progression from your command console."],
   "Market": ["Market <em>Intelligence.</em>", "Scan recent listings, then pull live PC order data for items you track."],
+  "Warframes": ["Warframe <em>Archive.</em>", "Browse every Warframe and jump straight to Overframe build pages for quick upgrade planning."],
   "Riven Watch": ["Riven <em>Intelligence.</em>", "Review live riven auctions next to weekly trade statistics for each weapon."],
   "Lich Intel": ["Coda <em>Foundry.</em>", "Track Eleanor's active Coda weapon rotation in the Höllvania Central Mall, then browse Lich and Sister contracts."],
   "Relic Tracker": ["Relic <em>Archive.</em>", "Browse current relic contents, refinement chances and vault status."],
@@ -428,11 +553,13 @@ async function loadRecentMarketListings() {
 }
 
 function renderRecentMarketListings() {
+  const ws = `<span class="tag" style="margin-left:8px">${escapeHtml(wfmWsLabel())}</span>`;
+  const wsNote = `<span>Browser WebSocket: ${escapeHtml(wfmWsLabel())}. ${wfmWsLastEventAt ? `Last live order ${escapeHtml(shortAge(new Date(wfmWsLastEventAt).toISOString()))}.` : "Waiting for live orders..."}</span>`;
   if (!marketItems.length && marketItemsUnavailable && !recentMarketListings.length) {
-    return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside Cephalon Veyl right now. Open the marketplace to check current listings.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
+    return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong>${ws}<span>The live Warframe.market catalogue is not available inside Cephalon Veyl right now. Open the marketplace to check current listings.</span>${wsNote}<a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
   }
-  if (recentMarketUnavailable && !recentMarketListings.length) return `<div class="source-callout"><strong>Recent listings unavailable</strong><span>The live recent-order feed could not be reached. Search the catalogue instead, or open Warframe.market directly.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
-  if (!recentMarketListings.length) return emptyState("Loading recent listings", "Fetching the newest direct-sale orders.");
+  if (recentMarketUnavailable && !recentMarketListings.length) return `<div class="source-callout"><strong>Recent listings unavailable</strong>${ws}<span>The live recent-order feed could not be reached. Search the catalogue instead, or open Warframe.market directly.</span>${wsNote}<a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`;
+  if (!recentMarketListings.length) return `<div class="source-callout"><strong>Live market feed</strong>${ws}${wsNote}<a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>` + emptyState("Waiting for live listings", "New sell orders will appear here in real time when posted on warframe.market.");
 
   const rivenFallback = recentMarketSource === "rivens.wf";
   const visibleListings = recentMarketListings
@@ -451,10 +578,8 @@ function renderRecentMarketListings() {
   });
 
   const note = rivenFallback
-    ? `<strong>Recently listed direct sales &middot; riven contracts</strong><span>The live Warframe.market feed could not be reached from this deployment, so the newest BUYOUT riven listings from rivens.wf are shown instead. Select a listing to open it, or search the catalogue above.</span><a href="${RIVENS_WF}" target="_blank" rel="noopener noreferrer">OPEN RIVENS.WF</a>`
-    : recentMarketStreaming
-      ? `<strong>Live PC/crossplay direct-sale orders</strong><span>New Warframe.market listings arrive through the official live order stream. This board refreshes every 15 seconds; select an item to open its live order book, or search above for prices.</span>`
-      : `<strong>Stream offline &middot; last update ${escapeHtml(shortAge(recentMarketUpdatedAt))}</strong><span>The official Warframe.market stream relay is between runs. Cached listings stay visible and per-item quotes resume automatically when it reconnects.</span><a href="${WARFRAME_MARKET}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a>`;
+    ? `<strong>Recently listed direct sales &middot; riven contracts</strong>${ws}<span>The live Warframe.market feed could not be reached from this deployment, so the newest BUYOUT riven listings from rivens.wf are shown instead. Select a listing to open it, or search the catalogue above.</span><a href="${RIVENS_WF}" target="_blank" rel="noopener noreferrer">OPEN RIVENS.WF</a>`
+    : `<strong>Live PC/crossplay direct-sale orders</strong>${ws}<span>Real-time new orders arrive via browser WebSocket (${escapeHtml(WARFRAME_MARKET_WS || "wss://ws.warframe.market/socket")}). Snapshot relay also refreshes every 15 seconds. Open an item for its live order book.</span>`;
   return `<div class="source-callout" style="margin-bottom:12px">${note}</div>` + table(["ITEM", "SELLER", "PRICE", "QTY", "LISTED", "OPEN"], rows);
 }
 
@@ -617,7 +742,7 @@ function renderDropFinder(value) {
 }
 
 async function loadViewData(view) {
-  if (view === "Market") await Promise.all([loadMarketCatalogue(), loadRecentMarketListings()]);
+  if (view === "Market") { ensureWfmWs(); await Promise.all([loadMarketCatalogue(), loadRecentMarketListings()]); }
   else if (view === "Riven Watch") await Promise.all([loadRivenReference(), loadRivenAuctions()]);
   else if (view === "Lich Intel") await loadCodaWeapons();
   else if (view === "Relic Tracker") await loadRelics();
@@ -850,13 +975,38 @@ function progressModuleMarkup() {
   </section>`;
 }
 
+const WARFRAME_OVERFRAME = [{"name": "Excalibur", "id": 18, "slug": "excalibur", "url": "https://overframe.gg/items/arsenal/18/excalibur/"}, {"name": "Volt", "id": 60, "slug": "volt", "url": "https://overframe.gg/items/arsenal/60/volt/"}, {"name": "Mag", "id": 33, "slug": "mag", "url": "https://overframe.gg/items/arsenal/33/mag/"}, {"name": "Ember", "id": 16, "slug": "ember", "url": "https://overframe.gg/items/arsenal/16/ember/"}, {"name": "Loki", "id": 31, "slug": "loki", "url": "https://overframe.gg/items/arsenal/31/loki/"}, {"name": "Rhino", "id": 49, "slug": "rhino", "url": "https://overframe.gg/items/arsenal/49/rhino/"}, {"name": "Trinity", "id": 58, "slug": "trinity", "url": "https://overframe.gg/items/arsenal/58/trinity/"}, {"name": "Ash", "id": 42, "slug": "ash", "url": "https://overframe.gg/items/arsenal/42/ash/"}, {"name": "Frost", "id": 22, "slug": "frost", "url": "https://overframe.gg/items/arsenal/22/frost/"}, {"name": "Nyx", "id": 28, "slug": "nyx", "url": "https://overframe.gg/items/arsenal/28/nyx/"}, {"name": "Saryn", "id": 52, "slug": "saryn", "url": "https://overframe.gg/items/arsenal/52/saryn/"}, {"name": "Banshee", "id": 8, "slug": "banshee", "url": "https://overframe.gg/items/arsenal/8/banshee/"}, {"name": "Vauban", "id": 56, "slug": "vauban", "url": "https://overframe.gg/items/arsenal/56/vauban/"}, {"name": "Nova", "id": 1, "slug": "nova", "url": "https://overframe.gg/items/arsenal/1/nova/"}, {"name": "Nekros", "id": 38, "slug": "nekros", "url": "https://overframe.gg/items/arsenal/38/nekros/"}, {"name": "Valkyr", "id": 11, "slug": "valkyr", "url": "https://overframe.gg/items/arsenal/11/valkyr/"}, {"name": "Oberon", "id": 43, "slug": "oberon", "url": "https://overframe.gg/items/arsenal/43/oberon/"}, {"name": "Zephyr", "id": 54, "slug": "zephyr", "url": "https://overframe.gg/items/arsenal/54/zephyr/"}, {"name": "Hydroid", "id": 46, "slug": "hydroid", "url": "https://overframe.gg/items/arsenal/46/hydroid/"}, {"name": "Mirage", "id": 25, "slug": "mirage", "url": "https://overframe.gg/items/arsenal/25/mirage/"}, {"name": "Limbo", "id": 36, "slug": "limbo", "url": "https://overframe.gg/items/arsenal/36/limbo/"}, {"name": "Mesa", "id": 14, "slug": "mesa", "url": "https://overframe.gg/items/arsenal/14/mesa/"}, {"name": "Chroma", "id": 15, "slug": "chroma", "url": "https://overframe.gg/items/arsenal/15/chroma/"}, {"name": "Equinox", "id": 62, "slug": "equinox", "url": "https://overframe.gg/items/arsenal/62/equinox/"}, {"name": "Atlas", "id": 13, "slug": "atlas", "url": "https://overframe.gg/items/arsenal/13/atlas/"}, {"name": "Wukong", "id": 37, "slug": "wukong", "url": "https://overframe.gg/items/arsenal/37/wukong/"}, {"name": "Ivara", "id": 48, "slug": "ivara", "url": "https://overframe.gg/items/arsenal/48/ivara/"}, {"name": "Nezha", "id": 40, "slug": "nezha", "url": "https://overframe.gg/items/arsenal/40/nezha/"}, {"name": "Inaros", "id": 51, "slug": "inaros", "url": "https://overframe.gg/items/arsenal/51/inaros/"}, {"name": "Titania", "id": 21, "slug": "titania", "url": "https://overframe.gg/items/arsenal/21/titania/"}, {"name": "Nidus", "id": 27, "slug": "nidus", "url": "https://overframe.gg/items/arsenal/27/nidus/"}, {"name": "Octavia", "id": 10, "slug": "octavia", "url": "https://overframe.gg/items/arsenal/10/octavia/"}, {"name": "Harrow", "id": 47, "slug": "harrow", "url": "https://overframe.gg/items/arsenal/47/harrow/"}, {"name": "Gara", "id": 24, "slug": "gara", "url": "https://overframe.gg/items/arsenal/24/gara/"}, {"name": "Khora", "id": 30, "slug": "khora", "url": "https://overframe.gg/items/arsenal/30/khora/"}, {"name": "Excalibur Umbra", "id": 20, "slug": "excalibur-umbra", "url": "https://overframe.gg/items/arsenal/20/excalibur-umbra/"}, {"name": "Revenant", "id": 1378, "slug": "revenant", "url": "https://overframe.gg/items/arsenal/1378/revenant/"}, {"name": "Garuda", "id": 1377, "slug": "garuda", "url": "https://overframe.gg/items/arsenal/1377/garuda/"}, {"name": "Baruuk", "id": 1462, "slug": "baruuk", "url": "https://overframe.gg/items/arsenal/1462/baruuk/"}, {"name": "Hildryn", "id": 2388, "slug": "hildryn", "url": "https://overframe.gg/items/arsenal/2388/hildryn/"}, {"name": "Wisp", "id": 2525, "slug": "wisp", "url": "https://overframe.gg/items/arsenal/2525/wisp/"}, {"name": "Gauss", "id": 2716, "slug": "gauss", "url": "https://overframe.gg/items/arsenal/2716/gauss/"}, {"name": "Grendel", "id": 2840, "slug": "grendel", "url": "https://overframe.gg/items/arsenal/2840/grendel/"}, {"name": "Protea", "id": 4633, "slug": "protea", "url": "https://overframe.gg/items/arsenal/4633/protea/"}, {"name": "Xaku", "id": 5002, "slug": "xaku", "url": "https://overframe.gg/items/arsenal/5002/xaku/"}, {"name": "Lavos", "id": 5346, "slug": "lavos", "url": "https://overframe.gg/items/arsenal/5346/lavos/"}, {"name": "Sevagoth", "id": 5429, "slug": "sevagoth", "url": "https://overframe.gg/items/arsenal/5429/sevagoth/"}, {"name": "Yareli", "id": 5532, "slug": "yareli", "url": "https://overframe.gg/items/arsenal/5532/yareli/"}, {"name": "Caliban", "id": 5617, "slug": "caliban", "url": "https://overframe.gg/items/arsenal/5617/caliban/"}, {"name": "Gyre", "id": 5776, "slug": "gyre", "url": "https://overframe.gg/items/arsenal/5776/gyre/"}, {"name": "Styanax", "id": 5927, "slug": "styanax", "url": "https://overframe.gg/items/arsenal/5927/styanax/"}, {"name": "Voruna", "id": 5985, "slug": "voruna", "url": "https://overframe.gg/items/arsenal/5985/voruna/"}, {"name": "Citrine", "id": 6066, "slug": "citrine", "url": "https://overframe.gg/items/arsenal/6066/citrine/"}, {"name": "Kullervo", "id": 6201, "slug": "kullervo", "url": "https://overframe.gg/items/arsenal/6201/kullervo/"}, {"name": "Dagath", "id": 6285, "slug": "dagath", "url": "https://overframe.gg/items/arsenal/6285/dagath/"}, {"name": "Qorvex", "id": 6383, "slug": "qorvex", "url": "https://overframe.gg/items/arsenal/6383/qorvex/"}, {"name": "Dante", "id": 6507, "slug": "dante", "url": "https://overframe.gg/items/arsenal/6507/dante/"}, {"name": "Jade", "id": 6572, "slug": "jade", "url": "https://overframe.gg/items/arsenal/6572/jade/"}, {"name": "Koumei", "id": 7091, "slug": "koumei", "url": "https://overframe.gg/items/arsenal/7091/koumei/"}, {"name": "Cyte-09", "id": 7199, "slug": "cyte-09", "url": "https://overframe.gg/items/arsenal/7199/cyte-09/"}, {"name": "Temple", "id": 7285, "slug": "temple", "url": "https://overframe.gg/items/arsenal/7285/temple/"}, {"name": "Oraxia", "id": 7400, "slug": "oraxia", "url": "https://overframe.gg/items/arsenal/7400/oraxia/"}, {"name": "Nokko", "id": 7472, "slug": "nokko", "url": "https://overframe.gg/items/arsenal/7472/nokko/"}, {"name": "Uriel", "id": 7511, "slug": "uriel", "url": "https://overframe.gg/items/arsenal/7511/uriel/"}, {"name": "Follie", "id": 7635, "slug": "follie", "url": "https://overframe.gg/items/arsenal/7635/follie/"}, {"name": "Sirius and Orion", "id": 7962, "slug": "sirius-orion", "url": "https://overframe.gg/items/arsenal/7962/sirius-orion/"}, {"name": "Narin", "id": 8025, "slug": "narin", "url": "https://overframe.gg/items/arsenal/8025/narin/"}, {"name": "Brysko", "id": 8095, "slug": "brysko", "url": "https://overframe.gg/items/arsenal/8095/brysko/"}];
+
+function renderWarframes(query) {
+  const q = String(query || "").trim().toLowerCase();
+  const rows = WARFRAME_OVERFRAME.filter(w => !q || w.name.toLowerCase().includes(q));
+  const links = rows.map(w => {
+    const market = `https://warframe.market/items/${encodeURIComponent(w.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '_set')}`;
+    return `<div class="wf-link-row">
+      <span class="wf-link-name">${escapeHtml(w.name)}</span>
+      <span class="wf-link-actions">
+        <a class="text-button" href="${w.url}" target="_blank" rel="noopener noreferrer">OVERFRAME &#8599;</a>
+        <a class="text-button" href="${market}" target="_blank" rel="noopener noreferrer">MARKET SET &#8599;</a>
+      </span>
+    </div>`;
+  }).join("");
+  return `
+    <section class="panel module-panel">
+      <div class="eyebrow">WARFRAME DIRECTORY</div>
+      <h3 class="panel-title">Build archive</h3>
+      <p class="muted-note">Pick a Warframe to open Overframe builds and the warframe.market set listing. Live market pricing is fetched by the Market relay where available; direct links always work. Unofficial fan companion, not affiliated with Overframe.gg, warframe.market, or Digital Extremes.</p>
+      <div class="source-callout" style="margin-top:10px"><strong>Live sources</strong><span>Overframe for builds. warframe.market for trading/prices.</span><div class="module-actions"><a class="external-link" href="https://overframe.gg/" target="_blank" rel="noopener noreferrer">OVERFRAME.GG &#8599;</a><a class="external-link" href="https://warframe.market/" target="_blank" rel="noopener noreferrer">WARFRAME.MARKET &#8599;</a></div></div>
+      <div class="wf-grid">${links || '<p class="muted-note">No Warframe matches that name.</p>'}</div>
+    </section>`;
+}
 const modules = {
   "World State": { defaults: { category: "All" }, markup: f => listModule(chipRow("category", WORLD_CATEGORIES, f.category), worldStateNote()), results: f => { const rows = SAMPLE.worldState.filter(e => f.category === "All" || e.category === f.category); return rows.length ? `<div class="world-state-grid">${rows.map(renderWorldEvent).join("")}</div>` : emptyState("No events in this category", "Choose another category to review current activity."); } },
   "Progress Tracker": { defaults: {}, markup: progressModuleMarkup },
   "Market": {
-    defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope), `${MARKET_ATTRIBUTION} · LIVE RECENT ORDERS · CACHED 60 SECONDS · <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
+    defaults: { q: "", scope: "All" }, markup: f => listModule(searchField("Search Warframe.market items", f.q) + chipRow("scope", ["All", "Watchlist"], f.scope) + `<div class="source-callout" style="margin-top:10px"><strong>Warframe.market quick links</strong><span>Live relay data is shown below when available. For full real-time trading, browse Warframe.market directly (unofficial fan companion; not affiliated with Warframe.market or Digital Extremes).</span><div class="module-actions"><a class="external-link" href="https://warframe.market/" target="_blank" rel="noopener noreferrer">ITEMS MARKET &#8599;</a><a class="external-link" href="https://warframe.market/auctions" target="_blank" rel="noopener noreferrer">RIVENS / CONTRACTS &#8599;</a><a class="external-link" href="https://overframe.gg/" target="_blank" rel="noopener noreferrer">OVERFRAME BUILDS &#8599;</a></div></div>`, `${MARKET_ATTRIBUTION} ? LIVE RECENT ORDERS ? CACHED 60 SECONDS ? <a href="${WARFRAME_MARKET_DOCS}" target="_blank" rel="noopener noreferrer">SOURCE</a>`),
     results: f => { const q = f.q.trim().toLowerCase(), watched = new Set(state.watchlist); if (!q && f.scope === "All") return renderRecentMarketListings(); if (!marketItems.length) { const slug=q.replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); const href=q.length>=2?`${WARFRAME_MARKET}/items/${encodeURIComponent(slug)}`:WARFRAME_MARKET; return `<div class="source-callout"><strong>Market relay temporarily unavailable</strong><span>The live Warframe.market catalogue is not available inside Cephalon Veyl right now. No stale or invented prices are shown; open the marketplace to check current listings.</span><a class="text-button" href="${href}" target="_blank" rel="noopener noreferrer">OPEN WARFRAME.MARKET</a></div>`; } const rows = marketItems.filter(m => (f.scope === "All" || watched.has(m.name)) && (!q || `${m.name} ${m.tags.join(" ")}`.toLowerCase().includes(q))); const shown = (q || f.scope === "Watchlist" ? rows : rows.filter(m => watched.has(m.name))).slice(0,25); if (!shown.length) return f.scope === "Watchlist" && !q ? emptyState("Watchlist is empty", "Search for an item and select WATCH to save it on this device.") : q.length < 2 ? emptyState("Search the market catalogue", "Enter at least two characters to find current items.") : emptyState("No matching items", "Try another item name."); return table(["ITEM","CATEGORY","BEST ONLINE SELL","BEST ONLINE BUY","LIVE ORDERS","WATCH"], shown.map(m => { const on=watched.has(m.name), orders=normalizeOrders(marketQuotes.get(m.slug)), sells=orders.filter(o=>o.type==="sell"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>a-b), buys=orders.filter(o=>o.type==="buy"&&/online|ingame/i.test(o.seller?.status||o.user?.status||"")).map(o=>Number(o.platinum)).filter(Number.isFinite).sort((a,b)=>b-a), busy=marketQuoteLoading.has(m.slug), kind=m.tags.find(t=>/weapon|warframe|mod|arcane|relic|companion|resource/i.test(t))||m.tags[0]||"Item"; return `<tr><td>${marketItemIcon(m)}${escapeHtml(m.name)}</td><td>${escapeHtml(kind)}</td><td>${sells.length?sells[0]+"p":"&mdash;"}</td><td>${buys.length?buys[0]+"p":"&mdash;"}</td><td><button class="text-button" type="button" data-action="market-price" data-id="${escapeHtml(m.slug)}"${busy||!recentMarketStreaming?" disabled":""}>${!recentMarketStreaming?"STREAM OFFLINE":busy?"LOADING…":marketQuotes.has(m.slug)?sells.length+" sell / "+buys.length+" buy":"CHECK LIVE"}</button> <a class="text-button" href="${WARFRAME_MARKET}/items/${encodeURIComponent(m.slug)}" target="_blank" rel="noopener noreferrer">OPEN MARKET &rarr;</a></td><td><button class="watch-toggle${on?" on":""}" type="button" data-action="watch" data-id="${escapeHtml(m.name)}" aria-pressed="${on}">${on?"WATCHING":"WATCH"}</button></td></tr>`; })); }
   },
+  "Warframes": { defaults: { q: "" }, markup: f => listModule(searchField("Search Warframes", f.q), `OVERFRAME.GG BUILD LINKS &#183; UNOFFICIAL DIRECTORY &#183; <a href="https://overframe.gg/" target="_blank" rel="noopener noreferrer">OVERFRAME.GG</a>`), results: f => renderWarframes(f.q) },
   "Riven Watch": { defaults: { q: "" }, markup: f => listModule(searchField("Search Riven weapon", f.q) + `<div class="source-callout"><strong>Weekly trade statistics</strong><span>Historical completed trades, not current asking prices. Live contracts from riven.market appear above; weekly averages come from Warframe Status.</span><a href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">BROWSE LIVE CONTRACTS ↗</a></div>`, `RIVEN.MARKET LIVE CONTRACTS · WARFRAME STATUS WEEKLY RIVEN STATS · <a href="https://docs.warframestat.us/" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(!q)return renderRivenAuctions()+emptyState("Search Riven weapons",`The reference catalogue contains ${rivenWeapons.length.toLocaleString()} weapons. Enter at least two characters to view weapon details and weekly trade statistics.`); const rows=rivenWeapons.filter(r=>r.name.toLowerCase().includes(q)).slice(0,20); if(!rows.length)return renderRivenAuctions()+emptyState("No matching Riven weapons","Try a different weapon name."); return renderRivenAuctions()+table(["WEAPON","TYPE","DISPOSITION","WEEKLY UNROLLED AVG.","WEEKLY REROLLED AVG.","CONTRACTS"],rows.map(r=>{const stats=rivenStats.filter(s=>s.weapon.toLowerCase()===r.name.toLowerCase()),u=stats.find(s=>s.rerolled===false)?.average,rr=stats.find(s=>s.rerolled===true)?.average;const icon=r.thumb?marketItemIcon(r):primeIcon("icon-riven.png","item-image");return `<tr><td>${icon}${escapeHtml(r.name)}</td><td>${escapeHtml(r.type)}</td><td>${Number.isFinite(r.disposition)?r.disposition.toFixed(2):"—"}</td><td>${Number.isFinite(u)?Math.round(u)+"p":"—"}</td><td>${Number.isFinite(rr)?Math.round(rr)+"p":"—"}</td><td><a class="text-button" href="${RIVEN_MARKET_LIST}" target="_blank" rel="noopener noreferrer">OPEN RIVEN.MARKET ↗</a></td></tr>`;})); } },
   "Lich Intel": { defaults: {}, markup: () => listModule(`<div class="source-callout"><strong>Eleanor's Coda foundry · Höllvania Central Mall</strong><span>Active Coda weapons rotate every 4 days at 00:00 UTC. Trade 10 Live Heartcells from a vanquished Technocyte Coda for one weapon.</span><a href="https://wiki.warframe.com/w/Coda_Weapons" target="_blank" rel="noopener noreferrer">CODA WEAPONS REFERENCE ↗</a></div>`,`LIVE CODA CATALOGUE · WARFRAME STATUS · ROTATION EVERY 4 DAYS`), results: () => renderCodaIntel()+`<div class="source-callout" style="margin-top:14px"><strong>Kuva Lich and Sister contracts</strong><span>Trade adversaries and their weapons directly on Warframe.market. Cephalon Veyl does not invent or mirror contract details.</span><a href="${WARFRAME_MARKET_AUCTIONS}" target="_blank" rel="noopener noreferrer">OPEN LICH & SISTER AUCTIONS ↗</a></div>` },
   "Relic Tracker": { defaults: { q:"", refinement:"Intact" }, markup: f => listModule(searchField("Search relic or reward",f.q)+selectField("refinement","REFINEMENT",REFINEMENTS,f.refinement,false),`WARFRAME STATUS + WFCD RELIC DATA · REFINEMENT CHANCES · VAULT STATUS · DROP LOCATIONS · <a href="https://github.com/WFCD/warframe-relic-data" target="_blank" rel="noopener noreferrer">SOURCE</a>`), results: f => { const q=f.q.trim().toLowerCase(); if(relicDataUnavailable&&!relicData.length)return emptyState("Relic data unavailable","The current catalogue could not be loaded. Try again later or consult official drop tables."); const rows=relicData.filter(r=>!q||`${r.name} ${Object.values(r.rewardsByRefinement).flat().map(x=>x.name).join(" ")}`.toLowerCase().includes(q)).slice(0,relicVisibleLimit); if(!rows.length)return emptyState(q?"No matching relics or rewards":"Relic data is loading",q?"Try another relic or reward name.":"Please wait while the current catalogue loads."); return rows.map(r=>{const rewards=r.rewardsByRefinement[f.refinement]||[],v=r.vaulted===true?"VAULTED":r.vaulted===false?"AVAILABLE":"VAULT STATUS UNKNOWN";return `<div class="relic-block"><div class="relic-head"><strong>${warframeItemIcon(r.tier)}${escapeHtml(r.name)} RELIC</strong><span class="tag${r.vaulted===true?" tag-red":""}">${v}</span></div>${rewards.length?table(["REWARD","RARITY",f.refinement.toUpperCase()+" CHANCE"],rewards.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.rarity)}</td><td>${Number.isFinite(x.chance)?x.chance+"%":"—"}</td></tr>`)):emptyState("No refinement data","The source record has no rewards for this refinement.")}${relicDetailBlock(r)}</div>`;}).join("")+(relicData.length>rows.length?`<div class="module-actions"><button class="secondary-button" type="button" data-action="relic-more">LOAD MORE RELICS</button><span class="muted-note">Showing ${rows.length} of ${relicData.length}</span></div>`:""); } },
@@ -876,6 +1026,7 @@ function moduleShell(view) {
   const artwork = {
     "World State": ["icon-command.png", "Origin System chart"],
     "Progress Tracker": ["icon-warframe.png", "Warframe collection"],
+    "Warframes": ["icon-warframe.png", "Warframe roster"],
     Market: ["icon-market.png", "Market inventory"],
     "Riven Watch": ["icon-riven.png", "Riven mod bench"],
     "Lich Intel": ["icon-lich.png", "Adversary & Coda"],
