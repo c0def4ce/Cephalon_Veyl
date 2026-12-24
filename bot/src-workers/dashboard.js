@@ -12,6 +12,7 @@ const API = "https://discord.com/api/v10";
 const SESSION_TTL_S = 12 * 60 * 60;
 const STATE_COOKIE = "veyl_oauth_state";
 const SESSION_COOKIE = "veyl_session";
+const NEXT_COOKIE = "veyl_oauth_next";
 const MANAGE_GUILD = 1n << 5n;
 const ADMINISTRATOR = 1n << 3n;
 const TEXT_CHANNEL = 0;
@@ -87,9 +88,17 @@ function canManage(session, guildId) {
   return (bits & ADMINISTRATOR) === ADMINISTRATOR || (bits & MANAGE_GUILD) === MANAGE_GUILD;
 }
 
+function safeNext(url) {
+  const raw = String(url.searchParams.get("next") || "").trim();
+  if (!raw) return "/";
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw.slice(0, 300);
+  return "/dashboard";
+}
+
 async function handleLogin(request, env) {
   const url = new URL(request.url);
   const state = randomId(16);
+  const next = safeNext(url);
   const params = new URLSearchParams({
     client_id: env.DISCORD_CLIENT_ID,
     redirect_uri: redirectUri(url),
@@ -97,7 +106,10 @@ async function handleLogin(request, env) {
     scope: "identify guilds",
     state
   });
-  return redirect(`${OAUTH_AUTHORIZE}?${params}`, [setCookie(STATE_COOKIE, state, { maxAge: 600 })]);
+  return redirect(`${OAUTH_AUTHORIZE}?${params}`, [
+    setCookie(STATE_COOKIE, state, { maxAge: 600 }),
+    setCookie(NEXT_COOKIE, encodeURIComponent(next), { maxAge: 600 })
+  ]);
 }
 
 async function completeBotInstall(code, url, env) {
@@ -173,9 +185,12 @@ async function handleCallback(request, env) {
     createdAt: new Date().toISOString()
   }), { expirationTtl: SESSION_TTL_S });
 
-  return redirect("/dashboard", [
+  const next = decodeURIComponent(cookieValue(request, NEXT_COOKIE) || "/dashboard");
+  const safe = (next.startsWith("/") && !next.startsWith("//")) ? next : "/dashboard";
+  return redirect(safe, [
     setCookie(SESSION_COOKIE, sessionId, { maxAge: SESSION_TTL_S }),
-    clearCookie(STATE_COOKIE)
+    clearCookie(STATE_COOKIE),
+    clearCookie(NEXT_COOKIE)
   ]);
 }
 

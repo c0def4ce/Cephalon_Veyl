@@ -1030,7 +1030,7 @@ function renderProgressTracker() {
   const guildOptions = (st.guilds || []).map(g => `<option value="${escapeHtml(g.id)}" ${g.id===st.guildId?'selected':''}>${escapeHtml(g.name || g.id)}</option>`).join("");
   const guildPicker = (st.guilds && st.guilds.length) ? `<label class="search-field"><span>SERVER</span><select data-action="warframe-guild-select">${guildOptions}</select></label>` : "";
   if (st.loading) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Loading</h3><p class="muted-note">Loading account status...</p></section>`;
-  if (!st.signedIn) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Sign in required</h3><p class="muted-note">Sign in to the dashboard to link and sync your Warframe account.</p><div class="module-actions"><a class="external-link" href="/auth/login">SIGN IN WITH DISCORD &#8599;</a></div></section>`;
+  if (!st.signedIn) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Sign in required</h3><p class="muted-note">Sign in to the dashboard to link and sync your Warframe account.</p><div class="module-actions"><a class="external-link" href="/auth/login?next=%2F%3Fopen%3Dprogress">SIGN IN WITH DISCORD &#8599;</a></div></section>`;
   if (!st.guildId) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Select a server</h3>${guildPicker}<p class="muted-note">Pick a Discord server where you use Cephalon Veyl.</p></section>`;
 
   const linked = st.data?.linked;
@@ -2022,6 +2022,15 @@ setInterval(() => {
   updateClock();
   updateTimers();
 }, 1000);
+
+
+// Auto-open Progress Tracker when returning from dashboard sign-in
+try {
+  const p = new URLSearchParams(location.search);
+  if ((p.get('open') || '').toLowerCase() === 'progress') {
+    setTimeout(() => { try { setView('Progress Tracker'); } catch {} }, 0);
+  }
+} catch {}
 
 /* Cephalon Veyl eye tracking (integrated from eyeball_test.html) */
 (() => {
