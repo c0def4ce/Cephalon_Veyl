@@ -2683,13 +2683,13 @@ body.space-site {
   z-index: 1;
   filter: drop-shadow(0 0 24px rgba(255, 30, 45, .12)) drop-shadow(0 16px 46px rgba(0, 0, 0, .72));
   user-select: none;
-  animation: veyl-float 7.92s ease-in-out infinite alternate;
+  animation: veyl-float 9.5s ease-in-out infinite alternate;
   will-change: transform;
 }
 @keyframes veyl-float {
-  0%   { transform: translate(-2px, 3px) rotate(-.45deg); }
-  50%  { transform: translate(2px, -2px) rotate(.35deg); }
-  100% { transform: translate(-1px, -4px) rotate(-.25deg); }
+  0%   { transform: translate(-2.4px, 3.6px) rotate(-.54deg); }
+  50%  { transform: translate(2.4px, -2.4px) rotate(.42deg); }
+  100% { transform: translate(-1.2px, -4.8px) rotate(-.3deg); }
 }
 
 /* Layer 2: Radial Icon Ring (spinning by default, 25% slower) */
