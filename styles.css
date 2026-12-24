@@ -2549,7 +2549,7 @@ body.space-site {
   background: linear-gradient(180deg, rgba(6,4,8,.78) 0%, rgba(6,4,8,0) 100%);
 }
 .space-brand { display: flex; align-items: flex-start; }
-.space-brand-copy { display: inline-flex; flex-direction: column; align-items: stretch; }
+.space-brand-copy { display: inline-flex; flex-direction: column; align-items: stretch; width: max-content; max-width: min(72vw, 420px); }
 .space-title {
   margin: 0;
   font-family: var(--display);
@@ -2562,7 +2562,7 @@ body.space-site {
 .space-title span { color: var(--veyl-red-bright); text-shadow: 0 0 18px rgba(255, 45, 58, .35); }
 
 .space-title-logo-wrap { margin: 0; line-height: 0; width: 100%; }
-.space-title-logo { display: block; width: 100%; height: auto; }
+.space-title-logo { display: block; width: 100%; height: auto; max-height: 72px; object-fit: contain; object-position: left center; }
 .space-sub {
   margin: 8px 0 0;
   display: inline-flex;
@@ -2576,6 +2576,7 @@ body.space-site {
 .space-corrupt {
   display: flex;
   justify-content: space-between;
+  gap: 14px;
   width: 100%;
   text-transform: none;
   letter-spacing: .14em;

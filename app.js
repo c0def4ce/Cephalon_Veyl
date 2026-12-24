@@ -1028,10 +1028,13 @@ function renderProgressTracker() {
   const st = warframeLinkState;
   if (!st.loaded && !st.loading) { fetchWarframeLinkState().then(() => { if (currentView === "Progress Tracker") setView(currentView); }); }
   const guildOptions = (st.guilds || []).map(g => `<option value="${escapeHtml(g.id)}" ${g.id===st.guildId?'selected':''}>${escapeHtml(g.name || g.id)}</option>`).join("");
-  const guildPicker = (st.guilds && st.guilds.length) ? `<label class="search-field"><span>SERVER</span><select data-action="warframe-guild-select">${guildOptions}</select></label>` : "";
+  const guildPicker = (st.guilds && st.guilds.length > 1) ? `<label class="search-field"><span>DISCORD SERVER</span><select data-action="warframe-guild-select">${guildOptions}</select></label>` : "";
   if (st.loading) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Loading</h3><p class="muted-note">Loading account status...</p></section>`;
-  if (!st.signedIn) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Sign in required</h3><p class="muted-note">Sign in to the dashboard to link and sync your Warframe account.</p><div class="module-actions"><a class="external-link" href="/auth/login?next=%2F%3Fopen%3Dprogress">SIGN IN WITH DISCORD &#8599;</a></div></section>`;
-  if (!st.guildId) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Select a server</h3>${guildPicker}<p class="muted-note">Pick a Discord server where you use Cephalon Veyl.</p></section>`;
+  if (!st.signedIn) return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Sign in required</h3><p class="muted-note">Sign in with Discord to link and sync your Warframe account.</p><div class="module-actions"><a class="external-link" href="/auth/login?next=%2F%3Fopen%3Dprogress">SIGN IN WITH DISCORD &#8599;</a></div></section>`;
+  if (!st.guildId) {
+    if (st.guilds && st.guilds.length === 1) { fetchWarframeLinkState(st.guilds[0].id).then(() => { if (currentView === "Progress Tracker") setView(currentView); }); return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Loading</h3><p class="muted-note">Loading account status...</p></section>`; }
+    return `<section class="panel module-panel"><div class="eyebrow">ACCOUNT SYNC</div><h3 class="panel-title">Link your Warframe account</h3>${guildPicker}<p class="muted-note">No linked Warframe account was found. Use <code>/link</code> in Discord to verify your Warframe account, then return here to sync.</p></section>`;
+  }
 
   const linked = st.data?.linked;
   const sync = st.data?.sync;
